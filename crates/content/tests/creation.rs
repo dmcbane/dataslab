@@ -1,5 +1,7 @@
 //! Makes characters with the content of the free edition. Expected numbers are worked out by hand from the book.
 
+mod made;
+
 use dataslab_content::built_in;
 use dataslab_core::content::Content;
 use dataslab_core::creation::{
@@ -7,6 +9,7 @@ use dataslab_core::creation::{
     Table, TableRoll, Training, review,
 };
 use dataslab_core::{Attribute, Total};
+use made::{focus, of_class, pick, scholar};
 
 fn content() -> Content {
     built_in().unwrap_or_else(|problems| panic!("{problems}"))
@@ -14,18 +17,6 @@ fn content() -> Content {
 
 fn check(creation: &Creation) -> Review {
     review(creation, &content())
-}
-
-fn pick(creation: &mut Creation, key: &str, chosen: &[&str]) {
-    let chosen = chosen.iter().map(ToString::to_string).collect();
-    creation.picks.insert(key.into(), chosen);
-}
-
-fn focus(name: &str) -> Option<FocusChoice> {
-    Some(FocusChoice {
-        name: name.into(),
-        again: false,
-    })
 }
 
 fn array(scores: [u8; 6]) -> Option<AttributeChoice> {
@@ -75,49 +66,6 @@ fn all_done(review: &Review) {
             step.notes
         );
     }
-}
-
-/// The numbers of the book's example, which runs through its whole chapter.
-fn scholar() -> Creation {
-    let mut made = Creation {
-        name: "Test Scholar".into(),
-        attributes: Some(AttributeChoice::Rolled {
-            scores: [10, 4, 13, 16, 8, 7].map(Some),
-            raised: Some(Attribute::Dexterity),
-        }),
-        background: Some("Scholar".into()),
-        training: Some(Training::Roll {
-            rolls: vec![
-                TableRoll {
-                    table: Table::Growth,
-                    result: 2,
-                },
-                TableRoll {
-                    table: Table::Learning,
-                    result: 4,
-                },
-                TableRoll {
-                    table: Table::Learning,
-                    result: 8,
-                },
-            ],
-        }),
-        class: Some(ClassChoice::Warrior),
-        hit_die: Some(4),
-        equipment: Some(Equipment::Package {
-            name: "Soldier".into(),
-        }),
-        ..Creation::default()
-    };
-    made.foci.free = focus("Sniper");
-    made.foci.warrior = focus("Gunslinger");
-    pick(
-        &mut made,
-        "Scholar/growth/1/2",
-        &["Intelligence", "Intelligence"],
-    );
-    pick(&mut made, "free skill", &["Sneak"]);
-    made
 }
 
 #[test]
@@ -694,12 +642,7 @@ fn every_class() {
         (ClassChoice::ExpertWarrior, 6, 1, None),
         (ClassChoice::PsychicWarrior, 6, 1, Some(1)),
     ] {
-        let mut made = scholar();
-        made.class = Some(class);
-        made.foci.expert = focus("Healer");
-        pick(&mut made, "class/1", &["Telepathy"]);
-        pick(&mut made, "class/2", &["Precognition"]);
-        let review = check(&made);
+        let review = check(&of_class(class));
         all_done(&review);
         assert_eq!(value(&review.sheet.hit_points), hit_points, "{class:?}");
         assert_eq!(value(&review.sheet.attack_bonus), attack, "{class:?}");

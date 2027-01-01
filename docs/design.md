@@ -26,7 +26,7 @@ Status: **draft for review**, 2027-01-01, third version. Steps 1 and 2 are done.
 
 ```
 crates/core/       Rules engine: pure Rust, no files, database or UI
-crates/data/       SQLite storage and migrations
+crates/data/       Campaign files (SQLite)
 crates/content/    Loads game content and checks it
 content/           Game content of the free edition with its effects
 crates/import/     Reads characters from other tools
@@ -54,7 +54,12 @@ Most of these come from bugs recorded in personafix's dev journal.
 2. **Dice are stored, not just totals.** New maximum hit points depend on the previous maximum, so they can't be worked out later.
 3. **Undo appends an event** that cancels the last one. Nothing is deleted.
 4. **Exports hold the creation record as stored**, never the computed character. Otherwise an import applies the history twice.
-5. **Campaign files aren't trusted.** They open with `trusted_schema` off, and no SQL found inside one is ever run.
+5. **Campaign files aren't trusted.** They open with `trusted_schema` off, and no SQL found inside one is ever run. As triggers would still run, a file
+   whose schema isn't exactly Dataslab's is refused.
+6. **Two versions are stored:** one for the tables and one for each character's record. Anything newer than the program is refused, never half read.
+7. **Every character has a revision**, which goes up with each change. Saving an old one is refused, so two windows can't overwrite each other.
+
+The ledger starts with step 4. Until then a level 1 character is its creation record, and can be changed freely.
 
 ## Rules that shape the model
 

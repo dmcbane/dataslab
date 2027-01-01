@@ -3,6 +3,13 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.7] - 2027-01-01
+
+### Added
+
+- Campaign files (`.slab`): one file holds the characters of a campaign, as their choices and rolls. Files of newer versions, files changed by other
+  programs, and characters that can't be read are reported.
+
 ## [0.0.6] - 2027-01-01
 
 ### Added
