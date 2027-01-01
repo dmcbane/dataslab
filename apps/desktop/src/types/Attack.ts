@@ -11,6 +11,14 @@ hit: Total | null, damage: string,
  */
 shock: string | null, 
 /**
+ * Normal and maximum, in meters.
+ */
+range: [number, number] | null, 
+/**
+ * How many rounds it holds.
+ */
+magazine: number | null, burst: boolean, suppresses: boolean, 
+/**
  * It has to be Readied first.
  */
 stowed: boolean, };

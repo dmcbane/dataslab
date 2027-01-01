@@ -5,7 +5,7 @@
 A character manager for *Stars Without Number: Revised Edition*. It's named after the in-game dataslab, the compad's larger
 sibling, and is a companion project to [personafix](https://github.com/dmcbane/personafix), which does the same for Shadowrun.
 
-> **Status: early development.** The app makes characters of every class, imports them from other tools, levels them up, tracks them during play and keeps them in campaign files. Printed sheets come next.
+> **Status: early development.** The app makes characters of every class, imports them from other tools, levels them up, tracks them during play, keeps them in campaign files, and puts them on paper or into notes.
 > The plan is in [docs/design.md](docs/design.md), and how unclear rules are read is in [docs/rulings.md](docs/rulings.md). There are no downloads yet,
 > so you have to build it yourself.
 
@@ -45,4 +45,5 @@ make help   # Show all commands
 The code is dual-licensed under [MIT](LICENSE-MIT) and [Apache 2.0](LICENSE-APACHE). These licences don't cover:
 
 - **Game content**, which belongs to Sine Nomine Publishing. See [content/LICENSE.md](content/LICENSE.md).
+- **The font of the printed sheets**, Noto Sans, which has [its own licence](apps/desktop/src-tauri/fonts/OFL.txt).
 - **The two pictures**, the cockpit and the slab. See [docs/images/LICENSE.md](docs/images/LICENSE.md).

@@ -1,7 +1,9 @@
 //! The app's commands. They're thin: rules are in `dataslab-core`, files in `dataslab-data`.
 
+mod pages;
+
 use std::fs::File;
-use std::io::Read;
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -12,11 +14,13 @@ use dataslab_core::content::Content;
 use dataslab_core::creation::{
     ClassChoice, Creation, Review, Status, Step, StepReport, at_random, review,
 };
+use dataslab_core::document::{Document, document};
 use dataslab_core::play::{Action, Outcome, Played, Playing, act, playing};
 use dataslab_core::snapshot::{Area, Snapshot, inspect};
 use dataslab_data::{Campaign, Error, Stored};
 use dataslab_import::{Claim, Difference, Import, compare, from_link, from_pdf};
-use serde::Serialize;
+use pages::Paper;
+use serde::{Deserialize, Serialize};
 use tauri::{Builder, Runtime, State};
 
 /// What the app has open.
@@ -266,13 +270,14 @@ fn draft(stored: Stored, content: &Content) -> Answer<Draft> {
     })
 }
 
-/// Adds `.slab`, as not every system's dialog does. A name can have other dots.
-fn with_extension(path: &Path) -> PathBuf {
-    if (path.extension()).is_some_and(|extension| extension.eq_ignore_ascii_case("slab")) {
+/// Adds the ending, such as `slab`, as not every system's dialog does. A name can have other dots.
+fn with_extension(path: &Path, ending: &str) -> PathBuf {
+    if (path.extension()).is_some_and(|extension| extension.eq_ignore_ascii_case(ending)) {
         return path.into();
     }
     let mut whole = path.as_os_str().to_owned();
-    whole.push(".slab");
+    whole.push(".");
+    whole.push(ending);
     whole.into()
 }
 
@@ -296,7 +301,7 @@ fn current_campaign(desk: State<'_, Desk>) -> Answer<Option<OpenCampaign>> {
 fn create_campaign(desk: State<'_, Desk>, path: PathBuf, name: String) -> Answer<OpenCampaign> {
     let mut open = desk.lock();
     nothing_open(&open)?;
-    let path = with_extension(&path);
+    let path = with_extension(&path, "slab");
     let campaign = Campaign::create(&path, name.trim())?;
     show(&mut open, (path, campaign), &desk.content)
 }
@@ -449,6 +454,118 @@ fn undo_play(desk: State<'_, Desk>, id: i64, revision: i64) -> Answer<Draft> {
     draft(campaign.character(id)?, &desk.content)
 }
 
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum SheetKind {
+    Pdf(Paper),
+    Markdown,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct SavedSheet {
+    path: PathBuf,
+    /// Letters that the PDF can't show.
+    missing: String,
+}
+
+fn sheet_of(desk: &Desk, id: i64, texts: bool) -> Answer<Document> {
+    let stored = there(&desk.lock())?.1.character(id)?;
+    let character = stored.character.map_err(Error::Unreadable)?;
+    Ok(document(&character, &desk.content, texts))
+}
+
+fn pages_of(sheet: &Document, paper: Paper) -> Answer<(Vec<u8>, String)> {
+    let missing = pages::missing(sheet).map_err(Failure::other)?;
+    let bytes = pages::pdf(sheet, paper).map_err(Failure::other)?;
+    Ok((bytes, missing.into_iter().collect()))
+}
+
+/// Writes all of it or nothing, so a full disk doesn't cost anybody the notes they wrote around a sheet.
+fn replace(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    // What a link leads to is replaced, and not the link.
+    let path = path.canonicalize()?;
+    let folder = path.parent().unwrap_or(Path::new("."));
+    let mut file = tempfile::NamedTempFile::new_in(folder)?;
+    file.write_all(bytes)?;
+    file.as_file().sync_all()?;
+    std::fs::set_permissions(file.path(), std::fs::metadata(&path)?.permissions())?;
+    file.persist(&path)?;
+    Ok(())
+}
+
+/// Saves the character as a sheet to print, or as a note. An older note is brought up to date.
+#[tauri::command(async)]
+fn save_sheet(
+    desk: State<'_, Desk>,
+    id: i64,
+    path: PathBuf,
+    kind: SheetKind,
+    texts: bool,
+) -> Answer<SavedSheet> {
+    let sheet = sheet_of(&desk, id, texts)?;
+    let ending = match kind {
+        SheetKind::Pdf(_) => "pdf",
+        SheetKind::Markdown => "md",
+    };
+    let asked = path;
+    let path = with_extension(&asked, ending);
+    let about = |e: std::io::Error| Failure::other(format!("{}: {e}", path.display()));
+    let old = match std::fs::read(&path) {
+        Ok(old) => Some(old),
+        Err(e) if e.kind() == ErrorKind::NotFound => None,
+        Err(e) => return Err(about(e)),
+    };
+    let (bytes, missing) = match kind {
+        SheetKind::Pdf(paper) => {
+            // The dialog has asked about the name without the ending.
+            if old.is_some() && path != asked {
+                let message = format!(
+                    "{} is there already. Choose that one to replace it",
+                    path.display()
+                );
+                return Err(Failure::other(message));
+            }
+            pages_of(&sheet, paper)?
+        }
+        SheetKind::Markdown => {
+            let note = match &old {
+                None => sheet.to_markdown(),
+                Some(old) => {
+                    let old = std::str::from_utf8(old).map_err(|_| {
+                        Failure::other(format!("{} isn't a text file", path.display()))
+                    })?;
+                    sheet.update(old).map_err(Failure::other)?
+                }
+            };
+            (note.into_bytes(), String::new())
+        }
+    };
+    match old {
+        Some(_) => replace(&path, &bytes),
+        None => std::fs::write(&path, &bytes),
+    }
+    .map_err(about)?;
+    Ok(SavedSheet { path, missing })
+}
+
+/// Opens the PDF in the computer's own program for them, which can print it. Answers with the letters that it
+/// can't show.
+#[tauri::command(async)]
+fn print_sheet(desk: State<'_, Desk>, id: i64, paper: Paper, texts: bool) -> Answer<String> {
+    let (bytes, missing) = pages_of(&sheet_of(&desk, id, texts)?, paper)?;
+    let about = |e: std::io::Error| Failure::other(format!("The sheet can't be opened: {e}"));
+    let mut file = (tempfile::Builder::new().prefix("dataslab-").suffix(".pdf"))
+        .tempfile()
+        .map_err(about)?;
+    file.write_all(&bytes).map_err(about)?;
+    // The other program reads it after this command is done, so it stays.
+    let (_, path) = file.keep().map_err(|e| about(e.error))?;
+    open::that_detached(path).map_err(about)?;
+    Ok(missing)
+}
+
 #[tauri::command(async)]
 fn delete_character(desk: State<'_, Desk>, id: i64, revision: i64) -> Answer<OpenCampaign> {
     let open = desk.lock();
@@ -487,6 +604,8 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             record_event,
             play,
             undo_play,
+            save_sheet,
+            print_sheet,
             delete_character,
             random_choices,
             read_sheet,

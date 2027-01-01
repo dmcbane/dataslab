@@ -407,3 +407,82 @@ fn the_content_is_there() {
             .contains("Kevin Crawford")
     );
 }
+
+fn notes_of(folder: &Path) -> String {
+    std::fs::read_to_string(folder.join("Vela.md")).unwrap()
+}
+
+#[test]
+fn a_sheet_is_kept_as_pdf_and_as_note() {
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
+    let desk = Desk::new();
+    create(&desk, folder);
+    let start = json!({"creation": made::of_class(ClassChoice::Psychic)});
+    let id = desk.ok("add_character", json!({"start": start}))["id"].clone();
+    let save = |name: &str, kind: Value, texts: bool| {
+        let args = json!({"id": id, "path": folder.join(name), "kind": kind, "texts": texts});
+        desk.call("save_sheet", args)
+    };
+
+    // The ending is added if it's missing.
+    let saved = save("Vela", json!({"pdf": "a4"}), true).unwrap();
+    assert_eq!(saved["path"], json!(folder.join("Vela.pdf")));
+    assert_eq!(saved["missing"], "");
+    let pdf = std::fs::read(folder.join("Vela.pdf")).unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+    // Nobody was asked about replacing that one.
+    assert!(save("Vela", json!({"pdf": "letter"}), true).is_err());
+    assert_eq!(std::fs::read(folder.join("Vela.pdf")).unwrap(), pdf);
+    save("Vela.pdf", json!({"pdf": "letter"}), true).unwrap();
+    assert_ne!(std::fs::read(folder.join("Vela.pdf")).unwrap(), pdf);
+
+    save("Vela", json!("markdown"), false).unwrap();
+    let first = notes_of(folder);
+    assert!(first.contains("Telepathy"));
+    std::fs::write(folder.join("Vela.md"), first.clone() + "Mine.\n").unwrap();
+    save("Vela.md", json!("markdown"), true).unwrap();
+    let second = notes_of(folder);
+    assert!(second.ends_with("Mine.\n") && second.len() > first.len());
+
+    // A note that isn't a sheet stays as it is, and so does one that isn't text.
+    for other in [&b"My own"[..], b"\xff\xfe"] {
+        std::fs::write(folder.join("Vela.md"), other).unwrap();
+        assert!(save("Vela.md", json!("markdown"), true).is_err());
+        assert_eq!(std::fs::read(folder.join("Vela.md")).unwrap(), other);
+    }
+    assert!(save("no/such/folder/Vela.md", json!("markdown"), true).is_err());
+    let gone = json!({"id": 99, "path": folder.join("x.md"), "kind": "markdown", "texts": true});
+    assert_eq!(desk.fails("save_sheet", gone), "no_character");
+    // Nothing else is left behind.
+    let mut all: Vec<_> = (std::fs::read_dir(folder).unwrap())
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| !name.starts_with("test.slab"))
+        .collect();
+    all.sort();
+    assert_eq!(all, ["Vela.md", "Vela.pdf"]);
+}
+
+/// A vault can have links to files that are elsewhere.
+#[cfg(unix)]
+#[test]
+fn a_note_behind_a_link_is_changed_there() {
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
+    let desk = Desk::new();
+    create(&desk, folder);
+    let start = json!({"creation": made::scholar()});
+    let id = desk.ok("add_character", json!({"start": start}))["id"].clone();
+    let save = |name: &str| {
+        let args = json!({"id": id, "path": folder.join(name), "kind": "markdown", "texts": false});
+        desk.ok("save_sheet", args)
+    };
+    save("real.md");
+    std::os::unix::fs::symlink(folder.join("real.md"), folder.join("link.md")).unwrap();
+    let old = std::fs::read_to_string(folder.join("real.md")).unwrap();
+    std::fs::write(folder.join("real.md"), old + "Mine.\n").unwrap();
+    save("link.md");
+    assert!(folder.join("link.md").is_symlink());
+    let now = std::fs::read_to_string(folder.join("real.md")).unwrap();
+    assert!(now.ends_with("Mine.\n"));
+}

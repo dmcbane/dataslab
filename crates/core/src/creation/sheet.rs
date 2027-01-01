@@ -73,6 +73,12 @@ pub struct Attack {
     pub damage: String,
     /// Such as "2 to AC 15 or less".
     pub shock: Option<String>,
+    /// Normal and maximum, in meters.
+    pub range: Option<[u32; 2]>,
+    /// How many rounds it holds.
+    pub magazine: Option<u32>,
+    pub burst: bool,
+    pub suppresses: bool,
     /// It has to be Readied first.
     pub stowed: bool,
 }
@@ -380,6 +386,10 @@ fn strike(
             let points = (shock.points + modifier + from_foci).max(0);
             format!("{points} to AC {} or less", shock.armor_class)
         }),
+        range: weapon.range,
+        magazine: weapon.magazine,
+        burst: weapon.burst,
+        suppresses: weapon.suppresses,
         stowed: false,
     }
 }

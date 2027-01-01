@@ -1,6 +1,6 @@
 # Dataslab: design plan
 
-Status: **draft for review**, 2027-01-01, fourth version. Steps 1 to 5 are done. What's still open is [at the end](#open-questions).
+Status: **draft for review**, 2027-01-01, fifth version. Steps 1 to 7 are done. What's still open is [at the end](#open-questions).
 
 ## Decided
 
@@ -53,7 +53,7 @@ Most of these come from bugs recorded in personafix's dev journal.
    Split events could be half undone.
 2. **Dice are stored, not just totals.** New maximum hit points depend on the previous maximum, so they can't be worked out later.
 3. **Undo appends an event** that cancels the last one. Nothing is deleted.
-4. **Exports hold the creation record as stored**, never the computed character. Otherwise an import applies the history twice.
+4. **Exports hold the creation record as stored**, never the computed character. Otherwise an import applies the history twice. Printed sheets and notes are for reading, and can't be imported.
 5. **Campaign files aren't trusted.** They open with `trusted_schema` off, and no SQL found inside one is ever run. As triggers would still run, a file
    whose schema isn't exactly Dataslab's is refused.
 6. **Two versions are stored:** one for the tables and one for each record of a character. Anything newer than the program is refused, never half read.
@@ -81,6 +81,20 @@ take back a session.
 - **Actions wait for each other** on the screen, as each needs the revision of the one before. Two quick clicks are two shots.
 
 **Version 3 of the tables** added play.
+
+## Sheets
+
+**One document, two kinds of sheet.** The engine turns a character into a plain list of what a sheet says, and both the PDF and the note are written from it, so they
+can't disagree.
+
+- **Printing goes through a PDF**, which the computer's own program opens. The windows that Tauri has on Linux, macOS and Windows each print in another way, as personafix
+  found out. [Typst](https://typst.app/) lays out the pages from a template that can read nothing but the character. Names and notes are data to it, never code.
+- **A note is updated in place.** The sheet is between two marks, and only that part and Dataslab's own properties are replaced. A file without exactly one sheet is refused. The new
+  file is complete before it takes the place of the old one.
+- **Letters that the font lacks** would be empty boxes on paper, so the app names them. It has Latin, Greek and Cyrillic ones.
+- **The rules text** is that of foci and techniques, up to the character's level. Gear only has its numbers.
+- **How pages look can't be tested**, only what's on them and how many there are.
+  `SHEETS=folder cargo test -p dataslab-desktop --lib -- --ignored` writes some to look at.
 
 ## Rules that shape the model
 
@@ -202,7 +216,7 @@ unusable, so content comes early here.
 | 6 | **Play.** Hit points, System Strain, Effort, gear, ammunition, credits | A whole session can be tracked without paper |
 | 7 | **Sheets.** Print, and Markdown for an Obsidian vault | A sheet can replace one kept by hand |
 
-**So far:** steps 1 to 6 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
+**So far:** steps 1 to 7 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
 Vehicles, drones and services aren't part of it, as version 1 is about characters.
 
 Not tracked: experience points, as groups award them in different ways (the app only shows how many the next level takes), dates, the rounds since somebody went down,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emphasis, explain, fileName, signed } from "./text.ts";
+import { emphasis, explain, fileName, paperFor, signed } from "./text.ts";
 
 test("numbers with their sign", () => {
   assert.deepEqual([2, 0, -1].map(signed), ["+2", "+0", "−1"]);
@@ -27,4 +27,11 @@ test("emphasis becomes parts, and HTML stays text", () => {
 test("file names have nothing a system refuses", () => {
   assert.equal(fileName(" Long: Haul/2? "), "Long- Haul-2-");
   assert.equal(fileName("..."), "campaign");
+  assert.equal(fileName("", "character"), "character");
+  // Obsidian can't link to names with these.
+  assert.equal(fileName("Vela #2 [old]|^"), "Vela -2 -old---");
+});
+
+test("the paper of the language's country", () => {
+  assert.deepEqual(["en-US", "fr-CA", "en-GB", "de", "en"].map(paperFor), ["letter", "letter", "a4", "a4", "a4"]);
 });

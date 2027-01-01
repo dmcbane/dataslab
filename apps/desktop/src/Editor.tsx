@@ -3,6 +3,7 @@ import * as api from "./api";
 import { Advancement, type Leaving } from "./Advancement";
 import { Trouble } from "./bits";
 import { CreationSteps } from "./CreationSteps";
+import { Export } from "./Export";
 import { AREAS, STEPS } from "./names";
 import { Play } from "./Play";
 import { isFailure, Saver, type SaveState } from "./saver";
@@ -19,7 +20,7 @@ import type { Start } from "./types/Start";
 import type { Status } from "./types/Status";
 import type { Step } from "./types/Step";
 
-export type Tab = "creation" | "levels" | "play";
+export type Tab = "creation" | "levels" | "play" | "export";
 
 /** Where the character was left: at the table, or with levels once there are any. */
 export const firstTab = ({ career, playing }: Draft): Tab => {
@@ -196,9 +197,16 @@ export function Editor(props: {
         </Trouble>
       )}
       <nav className="tabs" aria-label="Parts of the character">
-        {(["creation", "levels", "play"] as const).map((to) => (
+        {(["creation", "levels", "play", "export"] as const).map((to) => (
           <button key={to} aria-current={tab === to ? "page" : undefined} onClick={() => show(to)}>
-            {{ creation: imported ? "Imported sheet" : "Level 1", levels: "Levels and training", play: "Play" }[to]}
+            {
+              {
+                creation: imported ? "Imported sheet" : "Level 1",
+                levels: "Levels and training",
+                play: "Play",
+                export: "Print or export",
+              }[to]
+            }
           </button>
         ))}
       </nav>
@@ -230,6 +238,8 @@ export function Editor(props: {
             onRecord={record}
             onReload={props.onReload}
           />
+        ) : tab === "export" ? (
+          <Export id={draft.id} name={name} />
         ) : (
           <div className="steps">
             {locked && (

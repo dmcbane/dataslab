@@ -1,7 +1,7 @@
 // Makes characters in the real screens, with the real commands and a real file. Started by
 // src-tauri/tests/e2e.rs, which serves the app. Screenshots go to $E2E_SHOTS if set.
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch } from "./browser.mjs";
 
@@ -19,10 +19,17 @@ await page.send("Page.addScriptToEvaluateOnNewDocument", {
       invoke: async (cmd, args = {}) => {
         if (cmd === "plugin:dialog|save" || cmd === "plugin:dialog|open") {
           (window.dialogs ??= []).push(args);
+          // Where a sheet goes, which mustn't be one that's imported.
+          if (cmd === "plugin:dialog|save" && window.target !== undefined) return window.target;
           const isSheet = args.options.filters[0].extensions.includes("pdf");
           return isSheet ? window.sheet : ${JSON.stringify(file)};
         }
         if (cmd.startsWith("plugin:event|")) return 1;
+        // It would open a program on the computer that runs the test.
+        if (cmd === "print_sheet") {
+          window.printed = args;
+          return "名";
+        }
         if (window.unplugged) throw { kind: "other", message: "The disk is gone" };
         const reply = await fetch("/invoke", { method: "POST", body: JSON.stringify({ cmd, args }) });
         const value = await reply.json();
@@ -726,6 +733,58 @@ const scenarios = {
     await back();
   },
 
+  async "a sheet to print and to keep"() {
+    const target = (name) => page.evaluate((path) => void (window.target = path), name && join(temp, name));
+    const note = () => readFileSync(join(temp, "Vela.md"), "utf8");
+    await page.click("Open Adventurer: Psychic and Warrior");
+    await page.click("Print or export");
+    await shot("28-export");
+    await page.tick("Letter");
+    await page.click("Print…");
+    await page.text("open in your program for PDFs");
+    // Letters that would be boxes are told.
+    await page.text("so they're boxes: 名");
+    const printed = await page.evaluate(() => window.printed);
+    assert.deepEqual([printed.paper, printed.texts], ["letter", true]);
+
+    await target("Vela.pdf");
+    await page.click("Save as PDF…");
+    await page.text("Vela.pdf");
+    assert.equal(readFileSync(join(temp, "Vela.pdf")).subarray(0, 5).toString(), "%PDF-");
+    const { defaultPath } = (await page.evaluate(() => window.dialogs.at(-1))).options;
+    assert.equal(defaultPath, "Adventurer- Psychic and Warrior.pdf");
+
+    await target("Vela.md");
+    await page.click("Save as Markdown…");
+    await page.text("Vela.md");
+    const first = note();
+    appendFileSync(join(temp, "Vela.md"), "Mine.\n");
+    await page.click("Play");
+    await page.fill("Amount", 7);
+    await page.click("Receive");
+    await page.text("7 credits");
+    await saved();
+    await page.click("Print or export");
+    await page.click("Save as Markdown…");
+    await page.text("Vela.md");
+    assert.ok(note().endsWith("Mine.\n"));
+    assert.notEqual(note(), first + "Mine.\n");
+
+    // Cancelled, and then a file that isn't a sheet.
+    await target(null);
+    await page.click("Save as Markdown…");
+    await page.until("nothing to be said", () => document.querySelector("[aria-label='What was done']").textContent === "");
+    await target("Mine.md");
+    appendFileSync(join(temp, "Mine.md"), "My own");
+    await page.click("Save as Markdown…");
+    await page.text("has no sheet of Dataslab");
+    await shot("29-export-refused");
+    assert.equal(readFileSync(join(temp, "Mine.md"), "utf8"), "My own");
+    await page.click("Dismiss");
+    await page.evaluate(() => void delete window.target);
+    await back();
+  },
+
   async "deleting asks first"() {
     await page.click("Delete Ruled");
     await page.click("Keep");
@@ -762,6 +821,8 @@ const scenarios = {
     await page.evaluate(() => document.querySelectorAll("[aria-label^='More about']")[0].click());
     await page.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 2900, deviceScaleFactor: 1, mobile: false });
     await shot("9-narrow-play");
+    await page.click("Print or export");
+    await shot("9-narrow-export");
     await page.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 900, deviceScaleFactor: 1, mobile: false });
     await page.click("Level 1");
     await step("class");
@@ -774,6 +835,8 @@ const scenarios = {
     await page.evaluate(() => (document.querySelector("details.rare").open = true));
     await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 2100, deviceScaleFactor: 1, mobile: false });
     await shot("9-dark-play");
+    await page.click("Print or export");
+    await shot("9-dark-export");
     await page.send("Emulation.clearDeviceMetricsOverride");
     await back();
     await page.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 900, deviceScaleFactor: 1, mobile: false });

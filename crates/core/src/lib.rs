@@ -8,6 +8,7 @@ mod attributes;
 mod class;
 pub mod content;
 pub mod creation;
+pub mod document;
 mod encumbrance;
 mod error;
 mod hit_points;

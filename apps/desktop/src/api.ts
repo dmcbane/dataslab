@@ -10,9 +10,12 @@ import type { Draft } from "./types/Draft";
 import type { Event } from "./types/Event";
 import type { Import } from "./types/Import";
 import type { OpenCampaign } from "./types/OpenCampaign";
+import type { Paper } from "./types/Paper";
 import type { PlayAnswer } from "./types/PlayAnswer";
 import type { Preview } from "./types/Preview";
 import type { Saved } from "./types/Saved";
+import type { SavedSheet } from "./types/SavedSheet";
+import type { SheetKind } from "./types/SheetKind";
 import type { Start } from "./types/Start";
 import type { Step } from "./types/Step";
 
@@ -38,6 +41,12 @@ export const undoPlay = (id: number, revision: number) => invoke<Draft>("undo_pl
 export const deleteCharacter = (id: number, revision: number) =>
   invoke<OpenCampaign>("delete_character", { id, revision });
 
+/** Opens it in the computer's own program for PDFs. Answers with the letters that it can't show. */
+export const printSheet = (id: number, paper: Paper, texts: boolean) =>
+  invoke<string>("print_sheet", { id, paper, texts });
+export const saveSheet = (id: number, path: string, kind: SheetKind, texts: boolean) =>
+  invoke<SavedSheet>("save_sheet", { id, path, kind, texts });
+
 /** Neither keeps anything of what it reads. */
 export const readSheet = (path: string) => invoke<Import>("read_sheet", { path });
 export const readLink = (link: string) => invoke<Import>("read_link", { link });
@@ -49,6 +58,12 @@ export const randomChoices = (creation: Creation, step: Step | null) =>
 
 /** `null` if the dialog was cancelled. */
 export const askWhereToSave = (defaultPath: string) => save({ title: "New campaign", defaultPath, filters });
+export const askWhereToSaveSheet = (name: string, kind: "pdf" | "md") =>
+  save({
+    title: kind === "pdf" ? "Save the sheet as PDF" : "Save the sheet as a note",
+    defaultPath: `${name}.${kind}`,
+    filters: [kind === "pdf" ? { name: "PDF", extensions: ["pdf"] } : { name: "Markdown", extensions: ["md"] }],
+  });
 export const askWhatToOpen = () => open({ title: "Open a campaign", multiple: false, directory: false, filters });
 export const askForSheet = () =>
   open({

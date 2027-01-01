@@ -1,3 +1,4 @@
+import type { Paper } from "./types/Paper.ts";
 import type { Total } from "./types/Total.ts";
 
 const MINUS = "−";
@@ -26,8 +27,12 @@ export function emphasis(text: string): { text: string; strong: boolean }[] {
     );
 }
 
-/** A name for a file that Windows accepts too. */
-export function fileName(name: string) {
-  const safe = name.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").replace(/[. ]+$/, "");
-  return safe === "" ? "campaign" : safe;
+/** A name for a file that Windows accepts too, and that Obsidian can link to. */
+export function fileName(name: string, otherwise = "campaign") {
+  const safe = name.trim().replace(/[\\/:*?"<>|#^[\]\u0000-\u001f]/g, "-").replace(/[. ]+$/, "");
+  return safe === "" ? otherwise : safe;
 }
+
+/** What printers hold in most places where that language is spoken. */
+export const paperFor = (language: string): Paper =>
+  /-(US|CA|MX|PH|CL|CO|CR|GT|PA|PR|SV|VE)\b/i.test(language) ? "letter" : "a4";

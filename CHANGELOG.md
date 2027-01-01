@@ -3,6 +3,17 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2027-01-01
+
+### Added
+
+- **Print or export** in each character's tabs. A sheet for A4 or Letter opens in the computer's program for PDFs, or is saved as one. What changes during play gets a box to
+  write in.
+- The same sheet as a Markdown note for Obsidian, with the main numbers as properties. Saving it again only replaces the sheet, and keeps what was written around it and
+  other properties. Files without a sheet aren't touched.
+- Both can include the rules text of the character's foci and techniques.
+- Attacks show their range.
+
 ## [0.6.0] - 2027-01-01
 
 ### Added

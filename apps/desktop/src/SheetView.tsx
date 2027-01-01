@@ -74,6 +74,7 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
               <li key={`${at}/${attack.name}`}>
                 <strong>{attack.name}</strong> {attack.hit && `${signed(attack.hit.value)} to hit, `}
                 {attack.damage} damage{attack.shock && `, Shock ${attack.shock}`}
+                {attack.range && `, ${attack.range.join("/")} m`}
                 {attack.stowed && <span className="quiet">, stowed</span>}
                 {attack.hit && <small>To hit: {explain(attack.hit)}</small>}
               </li>

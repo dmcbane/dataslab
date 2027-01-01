@@ -22,15 +22,19 @@ dataslab-content = { workspace = true }
 dataslab-core = { workspace = true }
 dataslab-data = { workspace = true }
 dataslab-import = { workspace = true }
+open = "5"
 rand = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tempfile = { workspace = true }
 ts-rs = { workspace = true, optional = true }
+typst = { workspace = true }
+typst-layout = { workspace = true }
+typst-pdf = { workspace = true }
 
 [dev-dependencies]
 lopdf = { workspace = true }
 rusqlite = { workspace = true }
-serde_json = { workspace = true }
 tauri = { version = "2", features = ["test"] }
-tempfile = { workspace = true }
