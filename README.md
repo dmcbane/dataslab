@@ -42,5 +42,7 @@ make help   # Show all commands
 
 ## License
 
-The code is dual-licensed under [MIT](LICENSE-MIT) and [Apache 2.0](LICENSE-APACHE). These licences don't cover game content, which belongs to
-Sine Nomine Publishing.
+The code is dual-licensed under [MIT](LICENSE-MIT) and [Apache 2.0](LICENSE-APACHE). These licences don't cover:
+
+- **Game content**, which belongs to Sine Nomine Publishing. See [content/LICENSE.md](content/LICENSE.md).
+- **The two pictures**, the cockpit and the slab. See [docs/images/LICENSE.md](docs/images/LICENSE.md).
