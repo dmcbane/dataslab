@@ -690,3 +690,19 @@ fn every_class() {
         );
     }
 }
+
+/// Page 15: "Stab or Shoot".
+#[test]
+fn a_thug_learns_stab_or_shoot() {
+    let mut made = scholar();
+    made.background = Some("Thug".into());
+    made.training = Some(Training::Pick {
+        learning: [Some(6), Some(8)],
+    });
+    let slots = check(&made).slots;
+    let slot = slots.iter().find(|slot| slot.key == "Thug/learning/1/6");
+    assert_eq!(
+        slot.expect("there's a choice").options,
+        ["Stab", "Shoot"].map(String::from)
+    );
+}

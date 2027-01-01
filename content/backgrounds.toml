@@ -159,7 +159,7 @@ page = 15
 free_skill = "any combat"
 quick_skills = ["any combat", "Talk", "Connect"]
 growth = ["+1 any", "+2 mental", "+2 physical", "+2 physical", "Connect", "any"]
-learning = ["any combat", "Connect", "Exert", "Notice", "Sneak", "Stab", "Survive", "Talk"]
+learning = ["any combat", "Connect", "Exert", "Notice", "Sneak", ["Stab", "Shoot"], "Survive", "Talk"]
 text = "Your hero was a bruiser. They might have had a notional allegiance to some so-called “army”, or have been part of some crime boss' strongarm crew, or simply been a private contractor of misfortune for those who failed to pay up. They might have even been a fist in a righteous cause, defending their neighborhood from hostile outsiders or serving as informal muscle for a local leader in need of protection. Whatever the details, they've had to move on from their old life, and their new one is likely to involve a similar application of directed force."
 
 [[background]]

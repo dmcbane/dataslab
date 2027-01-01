@@ -1,4 +1,5 @@
-"""Compares content/ with your own copy of the free edition: every sentence, page and row of the equipment tables.
+"""Compares content/ with your own copy of the free edition: every sentence, page, row of the equipment tables and
+skill table of the backgrounds.
 
 Usage: python3 tools/check_book.py path/to/StarsWithoutNumberRevised-FreeEdition-122917.pdf
 Needs pdftotext. Lists what isn't in the book. Expected there: sentences with a mention of the setting taken out (also where an entry starts with one), two corrected misprints
@@ -63,6 +64,55 @@ def cells(kind, entry):
     return found
 
 
+def background_tables(pages):
+    """What stands beside each background, in the order of the book."""
+    tables = []
+    for line in "\n".join(pages).split("\n"):
+        if re.search(r"Free Skill\s+d6\s+Growth\s+d8\s+Learning", line):
+            tables.append({"skills": [], "growth": {}, "learning": {}})
+        if not tables:
+            continue
+        table = tables[-1]
+        grown = r"\+\d (?:Any Stat|Physical|Mental)|Any Skill|[A-Z][a-z]+"
+        learned = r"Any Combat|Any Skill|[A-Z][a-z]+(?: or [A-Z][a-z]+)?"
+        if row := re.search(rf"\s([1-6])\s+({grown})\s+([1-8])\s+({learned})\s*$", line):
+            table["growth"].setdefault(int(row[1]), row[2])
+            table["learning"].setdefault(int(row[3]), row[4])
+        elif row := re.search(rf"\s([78])\s+({learned})\s*$", line):
+            table["learning"].setdefault(int(row[1]), row[2])
+        if len(table["skills"]) < 4 and (skill := re.search(r"(?:^|\s)(Any Combat|[A-Z][a-z]+(?: or [A-Z][a-z]+)?)-0(?:\s|$)", line)):
+            table["skills"].append(skill[1])
+    return tables
+
+
+def same_skills(ours, book):
+    def plain(pick):
+        text = " or ".join(pick) if isinstance(pick, list) else pick
+        return text.lower().replace(" stat", "").replace(" skill", "")
+
+    return [plain(pick) for pick in ours] == [plain(pick) for pick in book]
+
+
+def check_backgrounds(pdf):
+    """The number of tables, and of those that differ."""
+    ours = tomllib.loads((CONTENT / "backgrounds.toml").read_text())["background"]
+    first, last = (entries(entry["page"] for entry in ours) + FRONT - 1 for entries in (min, max))
+    tables = background_tables(read(pdf, "-layout")[first : last + 1])
+    if len(tables) != len(ours):
+        sys.exit(f"{len(tables)} skill tables found for {len(ours)} backgrounds")
+    odd = 0
+    for entry, table in zip(ours, tables):
+        for name, mine, book in [
+            ("free and quick skills", [entry["free_skill"], *entry["quick_skills"]], table["skills"]),
+            ("growth", entry["growth"], [text for _, text in sorted(table["growth"].items())]),
+            ("learning", entry["learning"], [text for _, text in sorted(table["learning"].items())]),
+        ]:
+            if not same_skills(mine, book):
+                odd += 1
+                print(f"backgrounds.toml, {entry['name']}, {name}: {mine}, in the book {book}")
+    return 3 * len(ours), odd
+
+
 def main(pdf):
     pages = [body(page) for page in read(pdf)]
     lines = [" ".join(line.split()) for page in read(pdf, "-layout") for line in page.split("\n")]
@@ -89,7 +139,8 @@ def main(pdf):
                     if not any(all({c.lower() for c in cell} & set(tail) for cell in wanted) for tail in tails):
                         odd += 1
                         print(f"{file.name}, {entry['name']}: no row has {wanted}")
-    print(f"{sentences} sentences and {rows} table rows compared, {odd} not in the book")
+    tables, different = check_backgrounds(pdf)
+    print(f"{sentences} sentences, {rows} table rows and {tables} lists of skills compared, {odd + different} not in the book")
 
 
 if __name__ == "__main__":
