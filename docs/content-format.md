@@ -37,7 +37,7 @@ Fields in *italics* may be left out.
 
 **Skills**: `kind` is `"general"` or `"combat"`. Psychic skills are built in.
 
-**Backgrounds**: `free_skill`, three `quick_skills` including the free one, six results of `growth` and eight of `learning`. Growth can also raise attributes:
+**Backgrounds**: `free_skill` and three `quick_skills` including the free one, all picked as above. Then six results of `growth` and eight of `learning`. Growth can also raise attributes:
 `"+1 any"`, `"+2 physical"`, `"+2 mental"`.
 
 **Foci**: `kind` is `"combat"`, `"non_combat"` or `"psychic"`. *`audience`* is `"psychics"` or `"not_psychics"` if it isn't for everyone, and *`repeatable`* is
@@ -48,7 +48,9 @@ Core techniques have `by_level`, five texts for skill levels 0 to 4.
 
 **Armor**: `armor_class`, *`shield`*, and `protection`, which is `"primitive"`, `"modern"` or `"powered"`.
 
-**Weapons**: `kind` is `"melee"`, `"ranged"` or `"heavy"`. `skill`, `attributes` (the best one counts) and `damage` such as `"1d6+1"`. Ranged and heavy
+**Weapons**: `kind` is `"melee"`, `"ranged"` or `"heavy"`. `skills` and `attributes` are lists of which the best one
+counts, and at least one of the skills is a combat skill. Both are empty for what's placed instead of aimed. `damage` is such as `"1d6+1"`, and
+*`adds_skill`* adds the skill level to it, as for unarmed attacks. Ranged and heavy
 weapons need a `range` of `[normal, maximum]` in meters. *`shock`* is `{ points = 1, armor_class = 12 }`, for melee weapons only. Also *`magazine`*,
 *`reload_actions`* (1), *`burst`*, *`suppresses`* and *`hit_bonus`* (0).
 

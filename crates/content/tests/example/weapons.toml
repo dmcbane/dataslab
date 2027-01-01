@@ -3,7 +3,7 @@ name = "Apple Thrower"
 page = 9
 summary = "Three apples at a time, if need be."
 kind = "ranged"
-skill = "Lob"
+skills = ["Lob"]
 attributes = ["Dexterity"]
 damage = "1d6+1"
 range = [20, 60]
@@ -19,7 +19,7 @@ name = "Rolling Pin"
 page = 9
 summary = "Found in every galley."
 kind = "melee"
-skill = "Poke"
+skills = ["Poke"]
 attributes = ["Strength", "Dexterity"]
 damage = "1d4"
 shock = { points = 1, armor_class = 12 }
@@ -32,7 +32,7 @@ name = "Cider Cannon"
 page = 9
 summary = "Bolted to the deck."
 kind = "heavy"
-skill = "Lob"
+skills = ["Lob"]
 attributes = ["Dexterity"]
 damage = "4d10"
 range = [500, 1500]
@@ -42,3 +42,42 @@ reload_actions = 2
 cost = 9000
 encumbrance = "mounted"
 tech_level = 4
+
+[[weapon]]
+name = "Overripe Melon"
+page = 9
+summary = "Thrown by soldiers and jugglers alike."
+kind = "ranged"
+skills = ["Lob", "Juggling"]
+attributes = ["Dexterity"]
+damage = "1d4"
+range = [5, 15]
+cost = 1
+encumbrance = 1
+tech_level = 0
+
+[[weapon]]
+name = "Fermenting Barrel"
+page = 9
+summary = "Leave it somewhere and run. Nobody aims it."
+kind = "heavy"
+skills = []
+attributes = []
+damage = "3d6"
+range = [10, 20]
+cost = 90
+encumbrance = 3
+tech_level = 1
+
+[[weapon]]
+name = "Bare Hands"
+page = 9
+summary = "Always there."
+kind = "melee"
+skills = ["Slap"]
+attributes = ["Strength", "Dexterity"]
+damage = "1d2"
+adds_skill = true
+cost = "not listed"
+encumbrance = 0
+tech_level = 0

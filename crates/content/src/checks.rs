@@ -65,12 +65,12 @@ pub fn backgrounds(list: &List<Background>, skills: &List<Skill>, problems: &mut
             Growth::Skill(pick) => Some(pick),
             Growth::AnyAttribute(_) | Growth::Physical(_) | Growth::Mental(_) => None,
         });
-        let picks = (background.quick_skills.iter())
+        let picks = std::iter::once(&background.free_skill)
+            .chain(&background.quick_skills)
             .chain(grown)
             .chain(&background.learning);
-        let free = std::slice::from_ref(&background.free_skill);
         let mut mentioned = HashSet::new();
-        for name in free.iter().chain(picks.flat_map(SkillPick::names)) {
+        for name in picks.flat_map(SkillPick::names) {
             if mentioned.insert(name) {
                 expect_skill(name, skills, at, problems);
             }
@@ -81,8 +81,7 @@ pub fn backgrounds(list: &List<Background>, skills: &List<Skill>, problems: &mut
         if quick != 3 {
             add(format!("there are {quick} quick skills instead of 3"));
         }
-        let free = SkillPick::Skill(background.free_skill.clone());
-        if !background.quick_skills.contains(&free) {
+        if !background.quick_skills.contains(&background.free_skill) {
             add(format!(
                 "the quick skills leave out the free skill {}",
                 background.free_skill
@@ -186,30 +185,35 @@ pub fn equipment(
     common(weapons, &mut seen, problems);
     for entry in &weapons.entries {
         tech_level(entry.tech_level, (weapons.file, &entry.name), problems);
-        expect_skill(&entry.skill, skills, (weapons.file, &entry.name), problems);
-        let mut add = |what: String| problems.add(weapons.file, Some(&entry.name), what);
-        let skill = skills
-            .entries
-            .iter()
-            .find(|skill| skill.name == entry.skill);
-        if skill.is_some_and(|skill| skill.kind != SkillKind::Combat) {
-            add(format!("{} isn't a combat skill", entry.skill));
+        for skill in &entry.skills {
+            expect_skill(skill, skills, (weapons.file, &entry.name), problems);
         }
-        if entry.attributes.is_empty() {
-            add("no attribute is given".into());
+        let mut add = |what: &str| problems.add(weapons.file, Some(&entry.name), what);
+        match (entry.skills.is_empty(), entry.attributes.is_empty()) {
+            (true, false) => add("it has an attribute but no skill"),
+            (false, true) => add("it has a skill but no attribute"),
+            _ => {}
+        }
+        // Skills that are unknown or couldn't be read are reported elsewhere.
+        let kinds: Option<Vec<SkillKind>> = (entry.skills.iter())
+            .map(|name| skills.entries.iter().find(|skill| skill.name == *name))
+            .map(|skill| skill.map(|skill| skill.kind))
+            .collect();
+        if kinds.is_some_and(|kinds| !kinds.is_empty() && !kinds.contains(&SkillKind::Combat)) {
+            add("none of its skills is a combat skill");
         }
         match (entry.kind, entry.range) {
-            (WeaponKind::Melee, Some(_)) => add("a melee weapon has no range".into()),
+            (WeaponKind::Melee, Some(_)) => add("a melee weapon has no range"),
             (WeaponKind::Ranged | WeaponKind::Heavy, None) => {
-                add("a ranged or heavy weapon needs a range".into());
+                add("a ranged or heavy weapon needs a range");
             }
             (_, Some([normal, maximum])) if normal > maximum => {
-                add("the normal range is longer than the maximum".into());
+                add("the normal range is longer than the maximum");
             }
             _ => {}
         }
         if entry.kind != WeaponKind::Melee && entry.shock.is_some() {
-            add("only melee weapons have Shock".into());
+            add("only melee weapons have Shock");
         }
     }
     common(gear, &mut seen, problems);

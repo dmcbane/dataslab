@@ -3,6 +3,21 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.3] - 2027-01-01
+
+### Changed
+
+- Content format: a weapon has a list of `skills` instead of one `skill`.
+
+### Added
+
+- Weapons that are placed instead of aimed, and weapons that add the skill to their damage.
+
+### Fixed
+
+- A background's free skill can be a choice, such as any combat skill.
+- Dice and bonuses with a stray `+`, such as `1d6++1`, are reported.
+
 ## [0.0.2] - 2027-01-01
 
 ### Added

@@ -112,6 +112,19 @@ impl FromStr for SkillPick {
     }
 }
 
+impl fmt::Display for SkillPick {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Skill(name) => f.write_str(name),
+            Self::OneOf(names) => f.write_str(&names.join(" or ")),
+            Self::Any => f.write_str("any"),
+            Self::AnyCombat => f.write_str("any combat"),
+            Self::AnyNonCombat => f.write_str("any non-combat"),
+            Self::AnyPsychic => f.write_str("any psychic"),
+        }
+    }
+}
+
 impl<'de> Deserialize<'de> for SkillPick {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct Pick;
@@ -149,7 +162,7 @@ pub struct Background {
     pub name: String,
     pub page: u16,
     pub summary: String,
-    pub free_skill: String,
+    pub free_skill: SkillPick,
     /// Three, the free skill among them.
     pub quick_skills: Vec<SkillPick>,
     /// Results of a d6.
@@ -180,7 +193,7 @@ impl TryFrom<String> for Growth {
         };
         let unclear = || format!("`{text}` isn't like `+1 any`, `+2 physical` or `+2 mental`");
         let (points, attributes) = bonus.split_once(' ').ok_or_else(unclear)?;
-        let points = points.parse().map_err(|_| unclear())?;
+        let points = digits(points).ok_or_else(unclear)?;
         match attributes {
             "any" => Ok(Self::AnyAttribute(points)),
             "physical" => Ok(Self::Physical(points)),
@@ -337,6 +350,12 @@ impl<'de> Deserialize<'de> for Encumbrance {
     }
 }
 
+/// Digits only. Rust's own parsing also takes a leading `+`.
+fn digits<T: FromStr>(text: &str) -> Option<T> {
+    let plain = text.bytes().all(|byte| byte.is_ascii_digit());
+    plain.then(|| text.parse().ok()).flatten()
+}
+
 /// Such as 2d6+1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(try_from = "String")]
@@ -350,14 +369,13 @@ impl TryFrom<String> for Dice {
     type Error = String;
 
     fn try_from(text: String) -> Result<Self, String> {
-        let number = |part: &str| part.parse::<u32>().ok();
         let read = || {
             let (count, rest) = text.split_once('d')?;
             let (sides, bonus) = match rest.split_once('+') {
-                Some((sides, bonus)) => (sides, number(bonus)?),
+                Some((sides, bonus)) => (sides, digits(bonus)?),
                 None => (rest, 0),
             };
-            let (count, sides) = (number(count)?, number(sides)?);
+            let (count, sides) = (digits(count)?, digits(sides)?);
             (count > 0 && sides > 0).then_some(Self {
                 count,
                 sides,
@@ -411,10 +429,14 @@ pub struct Weapon {
     pub page: u16,
     pub summary: String,
     pub kind: WeaponKind,
-    pub skill: String,
+    /// The best of these counts. Empty, like the attributes, for what's placed instead of aimed.
+    pub skills: Vec<String>,
     /// The best of these counts.
     pub attributes: Vec<Attribute>,
     pub damage: Dice,
+    /// Adds the skill to the damage, but not to Shock.
+    #[serde(default)]
+    pub adds_skill: bool,
     /// Normal and maximum range in meters.
     pub range: Option<[u32; 2]>,
     pub shock: Option<Shock>,

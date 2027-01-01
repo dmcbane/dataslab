@@ -11,7 +11,7 @@ Status: **draft for review**, 2027-01-01, third version. Step 1 is done, step 2 
 | Code | A separate project. Ideas and fitting code are copied from personafix; no crates are shared |
 | House rules | None. The rulebook decides wherever an old sheet or template differs from it |
 | Repository | Public. Code under MIT or Apache 2.0, game content under its own notice |
-| Content | Free edition content ships with the app, which stays non-commercial |
+| Content | Free edition content is to ship with the app once Sine Nomine agrees. The app stays non-commercial |
 | Import | From swncharactercreator.com and swnfreebooter.net, not from the Obsidian vault |
 
 ## Scope of version 1
@@ -27,7 +27,8 @@ Status: **draft for review**, 2027-01-01, third version. Step 1 is done, step 2 
 ```
 crates/core/       Rules engine: pure Rust, no files, database or UI
 crates/data/       SQLite storage and migrations
-crates/content/    Game content of the free edition with its effects, and the code that loads it
+crates/content/    Loads game content and checks it
+content/           Game content of the free edition with its effects, not published yet
 crates/import/     Reads characters from other tools
 apps/desktop/      Tauri 2 app: thin Rust commands, React + TypeScript screens
 ```
@@ -88,7 +89,8 @@ about writing software for SWN Revised, Kevin Crawford (u/CardinalXimenes) answe
 **Limits of that answer.** He was replying to the maker of another tool, SWN Freebooter, about 10 years ago. It's an informal reply, not a licence, it wasn't given to Dataslab, and it
 doesn't mention copying text word for word. Asking Sine Nomine directly about Dataslab is planned.
 
-Until there's an answer:
+**Until there's an answer, no game content is published.** The format and loader are developed with made-up entries, and real ones stay in `/content/`,
+which git ignores. If the answer is yes:
 
 - **Backgrounds, skills, foci, techniques and gear of the free edition ship with the app**, as names, numbers, effects and summaries in our own words.
   No descriptions are copied.
@@ -98,7 +100,7 @@ Until there's an answer:
 - **Every entry is checked against the free edition.** Anything only in the deluxe edition or in supplements stays out of the repository, tests and screenshots.
 - Books and players' character sheets stay in `vendor/`, which git ignores.
 
-If Sine Nomine says no, the content comes out and is imported from the user's own copy instead.
+If Sine Nomine says no, the content stays out and is imported from the user's own copy instead.
 
 The illustrations of the publisher's art pack may be used royalty-free, also in other projects, with credit to the artists. Its `README.txt` says so.
 

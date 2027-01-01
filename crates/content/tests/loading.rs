@@ -70,7 +70,8 @@ fn skills_and_backgrounds() {
     assert_eq!(content.skills[4].kind, SkillKind::Combat);
 
     let background = &content.backgrounds[0];
-    assert_eq!(background.free_skill, "Gardening");
+    assert_eq!(background.free_skill, pick("Gardening"));
+    assert_eq!(content.backgrounds[1].free_skill, SkillPick::AnyCombat);
     assert_eq!(
         background.quick_skills,
         [pick("Gardening"), pick("Juggling"), SkillPick::AnyCombat]
@@ -136,8 +137,8 @@ fn armor_weapons_and_gear() {
     assert_eq!(content.armor[0].protection, Protection::Primitive);
     assert!(content.armor[1].shield);
 
-    let [thrower, pin, cannon] = &content.weapons[..] else {
-        panic!("three weapons")
+    let [thrower, pin, cannon, melon, barrel, hands] = &content.weapons[..] else {
+        panic!("six weapons")
     };
     assert_eq!(thrower.kind, WeaponKind::Ranged);
     assert_eq!(
@@ -154,6 +155,9 @@ fn armor_weapons_and_gear() {
     assert_eq!(pin.attributes, [Attribute::Strength, Attribute::Dexterity]);
     assert_eq!(pin.shock.unwrap().armor_class, 12);
     assert_eq!(pin.reload_actions, 1);
+    assert_eq!(melon.skills, ["Lob", "Juggling"]);
+    assert!(barrel.skills.is_empty() && barrel.attributes.is_empty());
+    assert_eq!((pin.adds_skill, hands.adds_skill), (false, true));
     assert_eq!(cannon.encumbrance, Encumbrance::Mounted);
     assert_eq!((cannon.suppresses, cannon.reload_actions), (true, 2));
 
@@ -311,6 +315,7 @@ fn picks_that_make_no_sense() {
     for (from, to, expected) in [
         ("\"+1 any\"", "\"+1 social\"", "+1 social"),
         ("\"+1 any\"", "\"+x any\"", "+x any"),
+        ("\"+1 any\"", "\"++1 any\"", "++1 any"),
         ("\"any\"]", "\"any sport\"]", "any sport"),
     ] {
         let found = problems("backgrounds.toml", from, to);
@@ -388,14 +393,29 @@ fn weapons_that_do_not_fit() {
             "Rolling Pin: a melee weapon has no range",
         ),
         (
-            "\"Lob\"",
-            "\"Juggling\"",
-            "Apple Thrower: Juggling isn't a combat skill",
+            "[\"Lob\"]",
+            "[\"Juggling\"]",
+            "Apple Thrower: none of its skills is a combat skill",
         ),
         (
             "[\"Dexterity\"]",
             "[]",
-            "Apple Thrower: no attribute is given",
+            "Apple Thrower: it has a skill but no attribute",
+        ),
+        (
+            "[\"Lob\"]",
+            "[]",
+            "Apple Thrower: it has an attribute but no skill",
+        ),
+        (
+            "[\"Lob\"]",
+            "[\"Lob\", \"Hurl\"]",
+            "Apple Thrower: no skill is called Hurl",
+        ),
+        (
+            "skills = [\"Lob\"]\n",
+            "",
+            "Apple Thrower: missing field `skills`",
         ),
     ] {
         one_problem(
@@ -405,7 +425,9 @@ fn weapons_that_do_not_fit() {
             &format!("weapons.toml, {expected}"),
         );
     }
-    for dice in ["6", "d6", "1d6+", "1d6+x", "0d6", "1d0", "1d6 + 1"] {
+    for dice in [
+        "6", "d6", "1d6+", "1d6+x", "0d6", "1d0", "1d6 + 1", "+1d6", "1d+6", "1d6++1",
+    ] {
         let found = problems("weapons.toml", "1d6+1", dice);
         assert!(
             found[0].starts_with("weapons.toml, Apple Thrower: ") && found[0].contains(dice),
@@ -492,5 +514,21 @@ fn title_and_notice_are_needed() {
         "\"Invented for the tests of Dataslab.\"",
         "\" \"",
         "about.toml: the notice is empty",
+    );
+}
+
+#[test]
+fn a_free_choice_is_among_the_quick_skills() {
+    one_problem(
+        "backgrounds.toml",
+        "quick_skills = [\"any combat\", \"Whistling\"",
+        "quick_skills = [\"Slap\", \"Whistling\"",
+        "backgrounds.toml, Bee Guard: the quick skills leave out the free skill any combat",
+    );
+    one_problem(
+        "backgrounds.toml",
+        "free_skill = \"any combat\"",
+        "free_skill = [\"Slap\", \"Poke\"]",
+        "backgrounds.toml, Bee Guard: the quick skills leave out the free skill Slap or Poke",
     );
 }

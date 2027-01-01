@@ -23,7 +23,7 @@ fn good_content_is_counted() {
         (code, out.as_str(), err.as_str()),
         (
             Some(0),
-            "The Tin Orchard: 7 skills, 1 background, 5 foci, 8 techniques, 2 armor, 3 weapons, 3 gear, 1 package\n",
+            "The Tin Orchard: 7 skills, 2 backgrounds, 5 foci, 8 techniques, 2 armor, 6 weapons, 3 gear, 1 package\n",
             ""
         )
     );
