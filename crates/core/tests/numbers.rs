@@ -297,10 +297,7 @@ fn a_penalty_counts_for_each_die_but_not_below_1() {
 fn a_third_level_warrior_adds_6() {
     let all = rolls(1, &[&[1], &[1, 1], &[4, 4, 4]]);
     let hp = maximum_hit_points(Class::Warrior, &all, &[]).unwrap();
-    assert_eq!(
-        hp.to_string(),
-        "21 = 12 rolled + 3 Constitution + 6 class"
-    );
+    assert_eq!(hp.to_string(), "21 = 12 rolled + 3 Constitution + 6 class");
 }
 
 #[test]
