@@ -1,6 +1,6 @@
 # Dataslab: design plan
 
-Status: **draft for review**, 2027-01-01. Nothing is built. Questions that need an answer are [at the end](#open-questions).
+Status: **draft for review**, 2027-01-01, second version. Nothing is built. What's still open is [at the end](#open-questions).
 
 ## Decided
 
@@ -9,10 +9,13 @@ Status: **draft for review**, 2027-01-01. Nothing is built. Questions that need 
 | Scope | Characters first, with room for ships, factions and GM tools later |
 | Rules | *Stars Without Number: Revised Edition* only |
 | Code | A separate project. Ideas and fitting code are copied from personafix; no crates are shared |
+| House rules | None. The rulebook decides wherever an old sheet or template differs from it |
+| Repository | Public, under MIT or Apache 2.0 |
+| Import | From swncharactercreator.com and swnfreebooter.net, not from the Obsidian vault |
 
 ## Scope of version 1
 
-**In:** character creation, advancement, tracking during play, sheets.
+**In:** character creation, advancement, import from two websites, tracking during play, sheets.
 
 **Later, maybe:** ships, factions, GM tools, and the deluxe edition's extra chapters (transhumans, space magic, true AIs).
 
@@ -24,6 +27,7 @@ Status: **draft for review**, 2027-01-01. Nothing is built. Questions that need 
 crates/core/       Rules engine: pure Rust, no files, database or UI
 crates/data/       SQLite storage and migrations
 crates/content/    Reads rules content from the user's own copy of the book
+crates/import/     Reads characters from other tools
 apps/desktop/      Tauri 2 app: thin Rust commands, React + TypeScript screens
 ```
 
@@ -75,21 +79,66 @@ Real characters need this: they carry GM rulings, rewards and old mistakes.
 
 ## Rules content
 
-**What may be included is unresolved.** No licence or fan-tool policy from Sine Nomine that covers the Revised Edition has been found so far; some of the
-likely pages couldn't be read. Until that's settled, Dataslab follows personafix's stricter rule:
+**What may be included is nearly settled.** Freebooter's FAQ says that Kevin Crawford allows fan-made content based on the *free* edition, not the deluxe
+one, and links [the post where he was asked](https://www.reddit.com/r/SWN/comments/6dp5er/ok_to_write_software_for_swn_revised/). The post itself hasn't been
+read yet. Until it has, Dataslab follows personafix's stricter rule:
 
 - The repository holds original code, including the arithmetic of the rules.
 - Backgrounds, foci, techniques and gear are imported from the user's own copy into `content/`, which git ignores.
 - No book text or tables in code, tests, documents or screenshots. Tests use made-up foci and gear.
+- Books and players' character sheets stay in `vendor/`, which git ignores too.
 
-If an open licence turns up, the content could ship with the app and the importer would matter less.
+If the post allows it, content from the free edition could ship with the app, and nobody would have to import anything. Deluxe content never ships.
+
+The illustrations of the publisher's art pack may be used royalty-free, also in other projects, with credit to the artists. Its `README.txt` says so.
 
 **Importing text isn't enough.** The engine also has to know what a focus *does*. So each entry has a small list of typed effects, such as
 "Effort +1", "2 hit points per level" or "bonus skill". An effect that fits no type is shown as text and left to the players.
 The list of effects is written by hand and kept with the imported content, so it needs its own backup.
 
-**Sources.** The deluxe edition has the last word, and the free edition serves as a cross-check. Gear comes from the rulebook's own equipment chapter. The separate
+**Sources.** The free edition comes first, since it's the one that may be shared and it covers all of version 1. The deluxe edition serves as a cross-check. Gear comes from the rulebook's own equipment chapter. The separate
 *Equipment Database* compendium is by another publisher and has optional rules, so it's left out at first.
+
+## Importing characters
+
+| | swncharactercreator.com | swnfreebooter.net |
+|---|---|---|
+| What there is | A share link, and a PDF with form fields | A PDF with plain text only |
+| Levels | 1 | Any |
+| Shows how the character was made | The link does: rolls, picks and foci. The PDF only has results | No, only results |
+| How it's read | Link: its parameters. PDF: its fields | By the labels and layout of the text |
+
+- **The link is the better source** for the first site, as it replays the creation steps. The PDF is the fallback.
+- **The official fillable sheet has nearly the same fields** as that PDF, so hand-filled ones can be read as well. People type anything into them, so
+  whatever isn't understood is shown for correction.
+- **Freebooter has no data export.** Its characters are stored in the user's account there, and Dataslab won't reach into it.
+- **Scanned sheets** aren't read.
+
+An imported result has no history. So a character can also begin with a **snapshot**: everything as it stood at that level. Its ledger starts from there. What
+later rules need but the sheet doesn't say, such as how many attribute boosts were bought, is asked for.
+
+After an import, Dataslab works out every number itself and lists where the sheet differs. The sheet's numbers are never silently changed or silently believed.
+
+swncharactercreator.com is GPL-3 and Freebooter's source isn't published. Their formats are read with original code, and nothing of theirs is copied.
+
+## Status of the creation steps
+
+swncharactercreator.com puts an icon beside the title of each step: a red cross, a green tick or a warning sign. They stay visible when a step is closed,
+so one look shows what's left. Dataslab does the same and adds the reason in words, as the icon there doesn't say what is missing.
+
+| Status | Meaning | Example |
+|---|---|---|
+| To do | Nothing chosen yet | "Choose a class" |
+| Unfinished | Something is still missing | "1 skill pick left" |
+| Breaks a rule | Complete, but not by the book | "Shoot is above level 1" |
+| Allowed | The GM accepted it, with a reason | "Reward from the last campaign" |
+| Done | Complete and by the book | |
+| Optional | Can stay empty | "No goal yet" |
+
+- **The rules engine decides the status**, from the same checks as the warnings, so the two can't disagree.
+- **Steps can be done in any order.** Changing an earlier choice updates the later steps at once: a new class may reopen foci.
+- **Icon, words and colour** together, never colour alone.
+- The level-up screen works the same way.
 
 ## Steps
 
@@ -100,22 +149,18 @@ unusable, so content comes early here.
 |---|---|---|
 | 1 | **Numbers.** Modifiers, saves, attack bonus, hit points, Effort, encumbrance, each with its parts | Made-up characters match results worked out by hand from the book |
 | 2 | **Content.** Import backgrounds, skills and foci, with effects | Counts match the book, and anything that can't be read is reported, not skipped |
-| 3 | **Creation.** The app, a campaign file and the creation steps | A level 1 character of every class can be made, saved and opened again |
+| 3 | **Creation.** The app, a campaign file, the creation steps and their status | A level 1 character of every class can be made, saved and opened again |
 | 4 | **Advancement.** Ledger, level-up, undo, psychic techniques | A character goes from level 1 to 10; undo brings back the exact state before |
-| 5 | **Play.** Hit points, System Strain, Effort, gear, ammunition, credits | A whole session can be tracked without paper |
-| 6 | **Sheets.** Print, and Markdown in the layout of the existing vault template | A sheet can replace one kept by hand |
+| 5 | **Import.** Share links, form PDFs, Freebooter PDFs | Every sample in `vendor/characters/` is read, except scans, and its differences are listed |
+| 6 | **Play.** Hit points, System Strain, Effort, gear, ammunition, credits | A whole session can be tracked without paper |
+| 7 | **Sheets.** Print, and Markdown for an Obsidian vault | A sheet can replace one kept by hand |
 
 Steps 1 to 3 are the first version worth trying at the table, as 0.1.0.
 
+**Real sheets as a second check.** From step 1 on, tests that only run locally compare the engine with the sheets in `vendor/characters/`. They're marked as ignored
+with the reason, so nobody takes them for passed. The book decides when they disagree, since sheets contain mistakes. Committed tests use made-up characters.
+
 ## Open questions
 
-1. **Are these house rules, or slips in the vault's sheet template?** The plan follows the book.
-
-   | | Template | Book |
-   |---|---|---|
-   | Stowed items | Half of Strength | All of Strength |
-   | Hit points | One roll, times level | One die per level, rolled again at each level-up |
-   | Effort | Skill and attribute | Also bonuses from foci |
-
-2. **Will the repository be public, under MIT or Apache 2.0 like personafix?** The plan assumes yes.
-3. **Should existing characters be imported from the vault?** The plan assumes no. Most sheets are partly empty, so entering them by hand also tests the creation steps.
+1. **What exactly does the permission post allow?** Above all, whether rules text and tables of the free edition may be included, and only in non-commercial projects.
+   The plan works either way; the answer decides what step 2 looks like.
