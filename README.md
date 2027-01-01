@@ -19,10 +19,12 @@ Ships, factions and GM tools aren't part of the first version.
 
 ## Rules content
 
-Dataslab won't include text or tables from the rulebooks. You'll import them from your own copy, and they'll stay on your computer.
+Dataslab is planned to include content from the game's free edition, and will stay non-commercial. Its author has said informally that non-commercial tools may use that
+content; [docs/design.md](docs/design.md#rules-content) quotes him and explains the limits. Content from the deluxe edition and supplements won't be included.
 
 Dataslab is an unofficial fan project. *Stars Without Number* is by Kevin Crawford, published by Sine Nomine Publishing.
 
 ## License
 
-Dual-licensed under [MIT](LICENSE-MIT) and [Apache 2.0](LICENSE-APACHE).
+The code is dual-licensed under [MIT](LICENSE-MIT) and [Apache 2.0](LICENSE-APACHE). These licences don't cover game content, which belongs to
+Sine Nomine Publishing.

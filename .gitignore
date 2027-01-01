@@ -1,7 +1,5 @@
 # The user's own rulebooks, art and players' character sheets. Never commit.
 /vendor/
-# Rules content imported from them
-/content/
 
 /target/
 node_modules/

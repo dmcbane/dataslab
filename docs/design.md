@@ -1,6 +1,6 @@
 # Dataslab: design plan
 
-Status: **draft for review**, 2027-01-01, second version. Nothing is built. What's still open is [at the end](#open-questions).
+Status: **draft for review**, 2027-01-01, third version. Nothing is built. What's still open is [at the end](#open-questions).
 
 ## Decided
 
@@ -10,7 +10,8 @@ Status: **draft for review**, 2027-01-01, second version. Nothing is built. What
 | Rules | *Stars Without Number: Revised Edition* only |
 | Code | A separate project. Ideas and fitting code are copied from personafix; no crates are shared |
 | House rules | None. The rulebook decides wherever an old sheet or template differs from it |
-| Repository | Public, under MIT or Apache 2.0 |
+| Repository | Public. Code under MIT or Apache 2.0, game content under its own notice |
+| Content | Free edition content ships with the app, which stays non-commercial |
 | Import | From swncharactercreator.com and swnfreebooter.net, not from the Obsidian vault |
 
 ## Scope of version 1
@@ -26,7 +27,7 @@ Status: **draft for review**, 2027-01-01, second version. Nothing is built. What
 ```
 crates/core/       Rules engine: pure Rust, no files, database or UI
 crates/data/       SQLite storage and migrations
-crates/content/    Reads rules content from the user's own copy of the book
+crates/content/    Game content of the free edition with its effects, and the code that loads it
 crates/import/     Reads characters from other tools
 apps/desktop/      Tauri 2 app: thin Rust commands, React + TypeScript screens
 ```
@@ -79,24 +80,33 @@ Real characters need this: they carry GM rulings, rewards and old mistakes.
 
 ## Rules content
 
-**What may be included is nearly settled.** Freebooter's FAQ says that Kevin Crawford allows fan-made content based on the *free* edition, not the deluxe
-one, and links [the post where he was asked](https://www.reddit.com/r/SWN/comments/6dp5er/ok_to_write_software_for_swn_revised/). The post itself hasn't been
-read yet. Until it has, Dataslab follows personafix's stricter rule:
+**The author allows free edition content in non-commercial tools.** In a [Reddit thread](https://www.reddit.com/r/SWN/comments/6dp5er/ok_to_write_software_for_swn_revised/)
+about writing software for SWN Revised, Kevin Crawford (u/CardinalXimenes) answered:
 
-- The repository holds original code, including the arithmetic of the rules.
-- Backgrounds, foci, techniques and gear are imported from the user's own copy into `content/`, which git ignores.
-- No book text or tables in code, tests, documents or screenshots. Tests use made-up foci and gear.
-- Books and players' character sheets stay in `vendor/`, which git ignores too.
+> If the content's in the free version and the tool is non-commercial, then indeed, you can make it for SWN Revised.
 
-If the post allows it, content from the free edition could ship with the app, and nobody would have to import anything. Deluxe content never ships.
+**Limits of that answer.** He was replying to the maker of another tool, SWN Freebooter, about 10 years ago. It's an informal reply, not a licence, it wasn't given to Dataslab, and it
+doesn't mention copying text word for word. Asking Sine Nomine directly about Dataslab is planned.
+
+Until there's an answer:
+
+- **Backgrounds, skills, foci, techniques and gear of the free edition ship with the app**, as names, numbers, effects and summaries in our own words.
+  No descriptions are copied.
+- **Dataslab stays free of charge**, without ads or paid features.
+- **The content isn't under MIT or Apache**, as those allow commercial use. It sits in a folder of its own, with a notice that says whose it is, quotes the
+  reply above and states its limits.
+- **Every entry is checked against the free edition.** Anything only in the deluxe edition or in supplements stays out of the repository, tests and screenshots.
+- Books and players' character sheets stay in `vendor/`, which git ignores.
+
+If Sine Nomine says no, the content comes out and is imported from the user's own copy instead.
 
 The illustrations of the publisher's art pack may be used royalty-free, also in other projects, with credit to the artists. Its `README.txt` says so.
 
-**Importing text isn't enough.** The engine also has to know what a focus *does*. So each entry has a small list of typed effects, such as
+**Text isn't enough.** The engine also has to know what a focus *does*. So each entry has a small list of typed effects, such as
 "Effort +1", "2 hit points per level" or "bonus skill". An effect that fits no type is shown as text and left to the players.
-The list of effects is written by hand and kept with the imported content, so it needs its own backup.
+The effects are written by hand and ship with the content.
 
-**Sources.** The free edition comes first, since it's the one that may be shared and it covers all of version 1. The deluxe edition serves as a cross-check. Gear comes from the rulebook's own equipment chapter. The separate
+**Sources.** Only the free edition, which covers all of version 1. Gear comes from the rulebook's own equipment chapter. The separate
 *Equipment Database* compendium is by another publisher and has optional rules, so it's left out at first.
 
 ## Importing characters
@@ -148,7 +158,7 @@ unusable, so content comes early here.
 | # | Step | Done when |
 |---|---|---|
 | 1 | **Numbers.** Modifiers, saves, attack bonus, hit points, Effort, encumbrance, each with its parts | Made-up characters match results worked out by hand from the book |
-| 2 | **Content.** Import backgrounds, skills and foci, with effects | Counts match the book, and anything that can't be read is reported, not skipped |
+| 2 | **Content.** Backgrounds, skills, foci, techniques and gear, with effects | Everything is there by count, each entry names its page in the free edition, and mistakes in the files are reported, not skipped |
 | 3 | **Creation.** The app, a campaign file, the creation steps and their status | A level 1 character of every class can be made, saved and opened again |
 | 4 | **Advancement.** Ledger, level-up, undo, psychic techniques | A character goes from level 1 to 10; undo brings back the exact state before |
 | 5 | **Import.** Share links, form PDFs, Freebooter PDFs | Every sample in `vendor/characters/` is read, except scans, and its differences are listed |
@@ -162,5 +172,4 @@ with the reason, so nobody takes them for passed. The book decides when they dis
 
 ## Open questions
 
-1. **What exactly does the permission post allow?** Above all, whether rules text and tables of the free edition may be included, and only in non-commercial projects.
-   The plan works either way; the answer decides what step 2 looks like.
+1. **Does Sine Nomine agree for Dataslab itself, and may descriptions be included word for word?** To be asked by email.
