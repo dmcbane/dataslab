@@ -27,6 +27,9 @@ export function Editor(props: {
   const [open, setOpen] = useState<Step | null>(
     () => draft.review.steps.find((s) => s.status !== "done" && s.status !== "optional")?.step ?? null,
   );
+  /** What was there before the last random choice. */
+  const [before, setBefore] = useState<Creation | null>(null);
+  const [trouble, setTrouble] = useState<unknown>(null);
   const latest = useRef(draft.creation);
   const [saver] = useState(
     () =>
@@ -37,10 +40,28 @@ export function Editor(props: {
       ),
   );
 
+  const put = (next: Creation) => {
+    latest.current = next;
+    setCreation(next);
+    saver.change(next);
+  };
   const change: Change = (make) => {
-    latest.current = { ...latest.current, ...make(latest.current) };
-    setCreation(latest.current);
-    saver.change(latest.current);
+    // Undoing would take this change back as well.
+    setBefore(null);
+    put({ ...latest.current, ...make(latest.current) });
+  };
+  const chooseAtRandom = async (step: Step | null) => {
+    setTrouble(null);
+    try {
+      const from = latest.current;
+      const made = await api.randomChoices(from, step);
+      // Whatever was chosen by hand in the meantime counts.
+      if (latest.current !== from) return;
+      setBefore(from);
+      put(made);
+    } catch (error) {
+      setTrouble(error);
+    }
   };
   const leave = async () => {
     if (await saver.flush()) props.onLeave();
@@ -63,7 +84,20 @@ export function Editor(props: {
           </button>
           <h1>{creation.name.trim() || "New character"}</h1>
         </div>
-        <p className="quiet" role="status">
+        <div className="row tools">
+          {before !== null && (
+            <button
+              onClick={() => {
+                setBefore(null);
+                put(before);
+              }}
+            >
+              Undo random choice
+            </button>
+          )}
+          <button onClick={() => void chooseAtRandom(null)}>Choose everything at random</button>
+        </div>
+        <p className="quiet saving" role="status">
           {{ saved: "Saved", saving: "Saving…", failed: "Not saved" }[state.kind]}
         </p>
       </header>
@@ -72,6 +106,11 @@ export function Editor(props: {
           {lost === null && <button onClick={() => void saver.flush()}>Try again</button>}
           {lost === "changed_elsewhere" && <button onClick={props.onReload}>Show the changed character</button>}
           <button onClick={props.onLeave}>Leave without saving</button>
+        </Trouble>
+      )}
+      {trouble !== null && (
+        <Trouble error={trouble}>
+          <button onClick={() => setTrouble(null)}>Dismiss</button>
         </Trouble>
       )}
       <div className="columns">
@@ -90,6 +129,15 @@ export function Editor(props: {
                 })
               }
             >
+              {(report.step !== "powers" || review.slots.some((slot) => slot.step === "powers")) && (
+                <button
+                  className="random"
+                  aria-label={`Choose at random: ${STEPS[report.step]}`}
+                  onClick={() => void chooseAtRandom(report.step)}
+                >
+                  Choose at random
+                </button>
+              )}
               <StepBody step={report.step} creation={creation} review={review} content={content} change={change} />
             </Section>
           ))}

@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::picks::{Picks, Slot, SlotKind, discipline};
 use super::sheet::{FocusLine, Made, Sheet};
@@ -8,7 +8,7 @@ use crate::content::{
 };
 use crate::{Attribute, Discipline, Score, Source, Total};
 
-const ARRAY: [u8; 6] = [14, 12, 11, 10, 9, 7];
+pub(super) const ARRAY: [u8; 6] = [14, 12, 11, 10, 9, 7];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -19,7 +19,7 @@ pub struct Review {
 }
 
 /// The steps in the order of the book.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum Step {

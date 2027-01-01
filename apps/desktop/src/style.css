@@ -206,6 +206,20 @@ select {
   min-width: 0;
 }
 
+.top > .tools {
+  flex: none;
+}
+
+.saving {
+  min-width: 4.5rem;
+  padding-top: 0.4rem;
+  text-align: right;
+}
+
+button.random {
+  justify-self: start;
+}
+
 .top > button {
   flex: none;
 }
@@ -537,6 +551,10 @@ summary {
 }
 
 @media (max-width: 40rem) {
+  .editor .top > div:first-child {
+    flex-basis: 100%;
+  }
+
   .step h2 button {
     grid-template-columns: 1.25rem minmax(0, 1fr) auto;
   }

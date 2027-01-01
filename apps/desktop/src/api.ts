@@ -6,6 +6,7 @@ import type { Creation } from "./types/Creation";
 import type { Draft } from "./types/Draft";
 import type { OpenCampaign } from "./types/OpenCampaign";
 import type { Saved } from "./types/Saved";
+import type { Step } from "./types/Step";
 
 const filters = [{ name: "Dataslab campaign", extensions: ["slab"] }];
 
@@ -20,6 +21,10 @@ export const saveCharacter = (id: number, revision: number, creation: Creation) 
   invoke<Saved>("save_character", { id, revision, creation });
 export const deleteCharacter = (id: number, revision: number) =>
   invoke<OpenCampaign>("delete_character", { id, revision });
+
+/** Without a step, everything is chosen. */
+export const randomChoices = (creation: Creation, step: Step | null) =>
+  invoke<Creation>("random_choices", { creation, step });
 
 /** `null` if the dialog was cancelled. */
 export const askWhereToSave = (defaultPath: string) => save({ title: "New campaign", defaultPath, filters });

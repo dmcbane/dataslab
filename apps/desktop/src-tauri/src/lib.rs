@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use dataslab_core::content::Content;
-use dataslab_core::creation::{ClassChoice, Creation, Review, Status, review};
+use dataslab_core::creation::{ClassChoice, Creation, Review, Status, Step, at_random, review};
 use dataslab_data::{Campaign, Error, Stored};
 use serde::Serialize;
 use tauri::{Builder, Runtime, State};
@@ -256,6 +256,14 @@ fn delete_character(desk: State<'_, Desk>, id: i64, revision: i64) -> Answer<Ope
     listed(open, &desk.content)
 }
 
+/// Chooses one step at random, or all of them. Nothing is saved yet.
+#[tauri::command(async)]
+fn random_choices(desk: State<'_, Desk>, creation: Creation, step: Option<Step>) -> Creation {
+    at_random(&creation, &desk.content, step, &mut |sides| {
+        rand::random_range(0..sides)
+    })
+}
+
 /// Everything but the window, so tests can use it without one.
 pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     let built_in = dataslab_content::built_in()
@@ -275,6 +283,7 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             read_character,
             save_character,
             delete_character,
+            random_choices,
         ])
 }
 

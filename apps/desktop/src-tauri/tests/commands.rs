@@ -159,6 +159,22 @@ fn a_broken_campaign_does_not_stay_open() {
 }
 
 #[test]
+fn random_choices_differ() {
+    let desk = Desk::new();
+    let empty = json!({"creation": {}, "step": null});
+    let first = desk.ok("random_choices", empty.clone());
+    assert_ne!(first["name"], "");
+    assert_ne!(first["class"], Value::Null);
+    assert_ne!(first, desk.ok("random_choices", empty));
+
+    let one = json!({"creation": {"name": "Vela"}, "step": "class"});
+    let made = desk.ok("random_choices", one);
+    assert_eq!(made["name"], "Vela");
+    assert_ne!(made["class"], Value::Null);
+    assert_eq!(made["background"], Value::Null);
+}
+
+#[test]
 fn the_content_is_there() {
     let content = Desk::new().ok("content", json!({}));
     assert_eq!(content["backgrounds"].as_array().unwrap().len(), 20);

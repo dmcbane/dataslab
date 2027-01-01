@@ -4,6 +4,7 @@
 //! step is, what can still be chosen, and the sheet. It never fails, as half-finished characters are normal.
 
 mod picks;
+mod random;
 mod review;
 mod sheet;
 
@@ -14,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::{Attribute, Class, Discipline, Mix};
 
 pub use picks::{Slot, SlotKind};
+pub use random::at_random;
 pub use review::{Note, Review, Status, Step, StepReport, review};
 pub use sheet::{Attack, AttributeLine, FocusLine, Item, Sheet, SkillLine};
 

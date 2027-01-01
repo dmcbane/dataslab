@@ -21,6 +21,7 @@ tauri-build = { version = "2", features = [] }
 dataslab-content = { workspace = true }
 dataslab-core = { workspace = true }
 dataslab-data = { workspace = true }
+rand = { workspace = true }
 serde = { workspace = true }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"

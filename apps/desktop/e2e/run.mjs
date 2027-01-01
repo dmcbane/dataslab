@@ -274,6 +274,47 @@ const scenarios = {
     assert.deepEqual(await characterOnDisk("Expert"), before);
   },
 
+  async "everything and single steps at random"() {
+    await page.click("New character");
+    await page.click("Choose everything at random");
+    for (const step of ["attributes", "background", "class", "foci", "free_skill", "hit_points", "equipment", "identity"]) {
+      await status(step, "done");
+    }
+    const first = await shown();
+    await shot("10-random");
+    await page.until("another character", (f) => {
+      const same = document.querySelector(".sheet").innerText === f;
+      if (same) [...document.querySelectorAll("button")].find((b) => b.innerText === "Choose everything at random").click();
+      return !same;
+    }, first.at(-1));
+    await saved();
+
+    // One step, and back again.
+    await step("identity");
+    await page.fill("Name", "Vela");
+    await saved();
+    await page.click("Choose at random: Name and goal");
+    await page.until("another name", () => document.querySelector("h1").textContent !== "Vela");
+    await page.click("Undo random choice");
+    await page.until("the name to be back", () => document.querySelector("h1").textContent === "Vela");
+    await saved();
+    const creation = await characterOnDisk("Vela");
+    await step("background");
+    await page.click("Choose at random: Background");
+    await page.text("Undo random choice");
+    await saved();
+    await shot("11-random-step");
+    const after = await characterOnDisk("Vela");
+    assert.deepEqual([after.name, after.class, after.foci], [creation.name, creation.class, creation.foci]);
+    // A change by hand can't be undone by accident.
+    await step("identity");
+    await page.fill("Goal", "By hand");
+    await page.until("no undo", () => !document.body.innerText.includes("Undo random choice"));
+    await saved();
+    await back();
+    await page.text("New character");
+  },
+
   async "deleting asks first"() {
     await page.click("Delete Ruled");
     await page.click("Keep");

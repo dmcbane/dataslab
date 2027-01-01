@@ -3,6 +3,12 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2027-01-01
+
+### Added
+
+- Choose a single step or the whole character at random, always by the book. The last random choice can be undone.
+
 ## [0.1.1] - 2027-01-01
 
 ### Fixed

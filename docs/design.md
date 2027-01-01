@@ -152,6 +152,10 @@ so one look shows what's left. Dataslab does the same and adds the reason in wor
 - **Icon, words and colour** together, never colour alone.
 - The level-up screen works the same way.
 
+**At random.** Each step can be chosen at random, and so can the whole character. The engine tries until the step has nothing to complain about, so the
+rules are written down only once. Chance itself comes from the app. As every change is saved at once, the last random choice can be undone until something
+is changed by hand. Names and goals come from Dataslab's own short lists.
+
 ## Steps
 
 Each step starts with failing tests and ends with something usable. Personafix had a good rules engine for a while but no data, which made it
