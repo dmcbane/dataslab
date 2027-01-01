@@ -51,7 +51,17 @@ fn the_setting_is_left_out() {
         .chain(levels)
         .chain(cores);
     for (name, text) in all {
-        for word in ["Scream", "Silence", "Mandate", "Terra", "MES"] {
+        for word in [
+            "Scream",
+            "Silence",
+            "Mandate",
+            "Terra",
+            "MES",
+            "lostworld",
+            "lost world",
+            "psitech",
+            "manufactories",
+        ] {
             assert!(!text.contains(word), "{name} mentions {word}: {text}");
         }
     }

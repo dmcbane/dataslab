@@ -81,20 +81,20 @@ Real characters need this: they carry GM rulings, rewards and old mistakes.
 
 ## Rules content
 
-**Kevin Crawford allows it.** On 2027-01-01 he answered an email that described Dataslab as free, non-commercial and open source, with his content in a
+**Kevin Crawford allows it.** An email of 2027-01-01 answers one that described Dataslab as free, non-commercial and open source, with the game content in a
 folder of its own under its own notice:
 
-- **The free edition's text may be included as written**: psychic powers, foci, gear and backgrounds, much like what's in the SRDs of his other games.
+- **The free edition's text may be included as written**: psychic powers, foci, gear and backgrounds, much like what's in the SRDs of Sine Nomine's other games.
 - **Setting content stays out.** Mentions of the Scream and other setting details are trimmed from the texts.
 - **GM tools stay out.**
-- **Credit:** naming the source and his authorship in the folder with the data is enough.
+- **Credit:** naming the source and its author in the folder with the data is enough.
 
 So these are the rules for [`content/`](../content):
 
 - **Dataslab stays free of charge**, without ads or paid features.
 - **The content isn't under MIT or Apache**, as those allow commercial use. Its [notice](../content/LICENSE.md) says whose it is and what the permission covers.
 - **Everything comes from the free edition.** Anything only in the deluxe edition or in supplements stays out of the repository, tests and screenshots.
-  `make check-book` compares every sentence, page and table row with the PDF.
+  `make check-book` compares the sentences, pages and equipment tables with the PDF. Backgrounds' tables, packages and gear with two tech levels were compared separately.
 - Books and players' character sheets stay in `vendor/`, which git ignores.
 
 The illustrations of the publisher's art pack may be used royalty-free, also in other projects, with credit to the artists. Its `README.txt` says so.

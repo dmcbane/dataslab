@@ -1,7 +1,7 @@
 """Compares content/ with your own copy of the free edition: every sentence, page and row of the equipment tables.
 
 Usage: python3 tools/check_book.py path/to/StarsWithoutNumberRevised-FreeEdition-122917.pdf
-Needs pdftotext. Lists what isn't in the book. Expected there: sentences with a mention of the setting taken out, two corrected misprints
+Needs pdftotext. Lists what isn't in the book. Expected there: sentences with a mention of the setting taken out (also where an entry starts with one), two corrected misprints
 (Tinker, Punch), and one sentence that a table interrupts in the PDF (Demo Charge).
 """
 

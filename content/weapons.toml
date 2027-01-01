@@ -12,7 +12,7 @@ magazine = 1
 cost = 15
 encumbrance = 2
 tech_level = 1
-text = "Bows are uncommon weapons in the far future, though some lostworlder barbarians have nothing better. Some sophisticated “conversion bows” use special materials to convert the kinetic energy of the draw into a force field “glazing” around the arrow, improving penetration. Bows can be reloaded with a Move action, or faster if the *Gunslinger* focus is applied."
+text = "Bows are uncommon weapons in the far future, though some barbarians have nothing better. Some sophisticated “conversion bows” use special materials to convert the kinetic energy of the draw into a force field “glazing” around the arrow, improving penetration. Bows can be reloaded with a Move action, or faster if the *Gunslinger* focus is applied."
 
 [[weapon]]
 name = "Advanced Bow"
@@ -26,7 +26,7 @@ magazine = 1
 cost = 50
 encumbrance = 2
 tech_level = 3
-text = "Bows are uncommon weapons in the far future, though some lostworlder barbarians have nothing better. Some sophisticated “conversion bows” use special materials to convert the kinetic energy of the draw into a force field “glazing” around the arrow, improving penetration. Bows can be reloaded with a Move action, or faster if the *Gunslinger* focus is applied."
+text = "Bows are uncommon weapons in the far future, though some barbarians have nothing better. Some sophisticated “conversion bows” use special materials to convert the kinetic energy of the draw into a force field “glazing” around the arrow, improving penetration. Bows can be reloaded with a Move action, or faster if the *Gunslinger* focus is applied."
 
 [[weapon]]
 name = "Conversion Bow"
@@ -40,7 +40,7 @@ magazine = 1
 cost = 500
 encumbrance = 2
 tech_level = 4
-text = "Bows are uncommon weapons in the far future, though some lostworlder barbarians have nothing better. Some sophisticated “conversion bows” use special materials to convert the kinetic energy of the draw into a force field “glazing” around the arrow, improving penetration. Bows can be reloaded with a Move action, or faster if the *Gunslinger* focus is applied."
+text = "Bows are uncommon weapons in the far future, though some barbarians have nothing better. Some sophisticated “conversion bows” use special materials to convert the kinetic energy of the draw into a force field “glazing” around the arrow, improving penetration. Bows can be reloaded with a Move action, or faster if the *Gunslinger* focus is applied."
 
 [[weapon]]
 name = "Grenade"
@@ -332,7 +332,7 @@ hit_bonus = 1
 cost = 600
 encumbrance = 2
 tech_level = 5
-text = "Shear rifles are the product of a relatively few functioning pretech manufactories. These weapons use miniaturized grav projectors to create dangerous repulsor fields inside a target, tearing the object apart along perfectly smooth planes. Shear rifles are completely silent in operation."
+text = "Shear rifles use miniaturized grav projectors to create dangerous repulsor fields inside a target, tearing the object apart along perfectly smooth planes. Shear rifles are completely silent in operation."
 
 [[weapon]]
 name = "Thunder Gun"

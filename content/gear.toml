@@ -48,7 +48,7 @@ page = 71
 cost = 250
 encumbrance = 2
 tech_level = 4
-text = "While this device assumes the presence of a trained telekinetic, it isn't strictly psitech, as its operation is quite simple. A telekinetic user pushes a resistance bar within the generator, causing a flow of electricity to recharge an attached power cell. Any telekinetic with Telekinesis-1 skill or better can recharge a cell with fifteen minutes of concentration. In an emergency, a character with at least Strength 10 can operate the generator manually, though they need to succeed on a difficulty 8 Con/Exert skill check in order to keep up the pace for an hour. Failure means that the character must rest for at least an hour before trying again. The generator can charge one type A power cell at a time."
+text = "While this device assumes the presence of a trained telekinetic, its operation is quite simple. A telekinetic user pushes a resistance bar within the generator, causing a flow of electricity to recharge an attached power cell. Any telekinetic with Telekinesis-1 skill or better can recharge a cell with fifteen minutes of concentration. In an emergency, a character with at least Strength 10 can operate the generator manually, though they need to succeed on a difficulty 8 Con/Exert skill check in order to keep up the pace for an hour. Failure means that the character must rest for at least an hour before trying again. The generator can charge one type A power cell at a time."
 
 [[gear]]
 name = "Black slab"
@@ -168,7 +168,7 @@ page = 73
 cost = 1000
 encumbrance = 0
 tech_level = 5
-text = "(Heal-2) This psitech drug requires advanced TL5 facilities to compound, and doses are rarely available on the open market. Application of Brainwave gives a psychic 2 extra maximum Effort for one hour. At the end of that hour, they suffer 4 points of System Strain. If their Strain is maximized by this, they go unconscious for one hour. Only one dose can be active at a time."
+text = "(Heal-2) This drug requires advanced TL5 facilities to compound, and doses are rarely available on the open market. Application of Brainwave gives a psychic 2 extra maximum Effort for one hour. At the end of that hour, they suffer 4 points of System Strain. If their Strain is maximized by this, they go unconscious for one hour. Only one dose can be active at a time."
 
 [[gear]]
 name = "Hush"
@@ -386,7 +386,7 @@ page = 75
 cost = 200
 encumbrance = 0
 tech_level = 4
-text = "A collation of survey scans and merchant reports on a particular lost world or isolated colony. Scouting reports are available for all but the most unknown worlds and provide maps, basic information, and note any critical cultural taboos."
+text = "A collation of survey scans and merchant reports on a particular world or isolated colony. Scouting reports are available for all but the most unknown worlds and provide maps, basic information, and note any critical cultural taboos."
 
 [[gear]]
 name = "Survey scanner"
@@ -436,7 +436,7 @@ cost = 10
 encumbrance = 1
 bundle = 3
 tech_level = 4
-text = "The fruit of common TL4 asteroid mining, trade metals include gold, platinum, artificial gemstones, and other substances precious on many lost worlds and trivially valuable on spacefaring ones. A kilo worth of trade metals can be exchanged for as much as a thousand credits worth of local products on metal-poor worlds isolated from interstellar trade. Markets flood rapidly, however, and it usually doesn't take more than a few merchant trips to persuade the locals to demand trade goods or credits."
+text = "The fruit of common TL4 asteroid mining, trade metals include gold, platinum, artificial gemstones, and other substances precious on many primitive worlds and trivially valuable on spacefaring ones. A kilo worth of trade metals can be exchanged for as much as a thousand credits worth of local products on metal-poor worlds isolated from interstellar trade. Markets flood rapidly, however, and it usually doesn't take more than a few merchant trips to persuade the locals to demand trade goods or credits."
 
 [[gear]]
 name = "Vacc fresher"

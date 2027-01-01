@@ -18,6 +18,8 @@ Where the rulebook leaves something open or says it in two ways, this is how Dat
 - **Techniques that stand alone.** *Wild Psychic Talent* allows only level 1 techniques that don't augment another. The book names two examples. By this reading, these
   don't stand alone: *Mastered Succor*, *Organic Purification Protocols*, *Remote Repair*, *Synthetic Adaptation*, *Terminal Reflection*, *Facile Mind*, *Transmit Thought* and
   *Proficient Apportation*.
+- **Setting terms.** The permission leaves out the setting, so mentions of the Scream, the Mandate, lost worlds, psitech and MES are trimmed. Words that the rules or the
+  names of things need stay: pretech and postech (salvage, toolkits), spike drives and drills, sectors, and metadimensional energy.
 - **Unarmed attacks** have no tech level, cost or encumbrance in the book. They're entered as level 0, not listed and 0.
 
 ## Not built yet

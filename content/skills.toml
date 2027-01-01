@@ -22,7 +22,7 @@ text = "Apply trained speed, strength, or stamina in some feat of physical exert
 name = "Fix"
 page = 8
 kind = "general"
-text = "Create and repair devices both simple and complex. How complex will depend on your character's background; a lostworlder blacksmith is going to need some study time before he's ready to fix that broken fusion reactor, though he can do it eventually. Roll it to fix things, build things, and identify what something is supposed to do."
+text = "Create and repair devices both simple and complex. How complex will depend on your character's background; a primitive blacksmith is going to need some study time before he's ready to fix that broken fusion reactor, though he can do it eventually. Roll it to fix things, build things, and identify what something is supposed to do."
 
 [[skill]]
 name = "Heal"
