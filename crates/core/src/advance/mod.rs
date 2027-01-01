@@ -12,16 +12,20 @@ use serde::{Deserialize, Serialize};
 use crate::Attribute;
 use crate::content::Content;
 use crate::creation::{Creation, FocusChoice, Note, Sheet, Status, StepReport, review};
+use crate::play::{Played, belongings};
 use crate::snapshot::{Snapshot, inspect};
 
+use run::Outcome;
+pub(crate) use run::Progress;
 pub(crate) use run::{HIGHEST_SKILL, LAST_LEVEL, MINIMUM, MOST_BOOSTS};
-use run::{Outcome, Progress};
 
 /// A character as it's stored. Events are only ever added.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Character {
     pub start: Start,
     pub events: Vec<Event>,
+    /// What happened at the table. It's undone by itself, whatever levels come between.
+    pub play: Vec<Played>,
 }
 
 /// What a ledger begins with.
@@ -62,6 +66,15 @@ impl Start {
             _ => false,
         }
     }
+
+    /// Whether they begin with the same belongings and credits.
+    pub fn has_same_gear(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Creation(one), Self::Creation(other)) => one.equipment == other.equipment,
+            (Self::Snapshot(one), Self::Snapshot(other)) => one.has_same_gear(other),
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +92,14 @@ pub enum Event {
     Training {
         gains: Vec<Gain>,
         accepted: BTreeMap<String, String>,
+    },
+    /// Loses points of an attribute, or regains them if they're negative. It's in here and not in the play, as
+    /// the hit points of later levels depend on when it happened.
+    Harm {
+        attribute: Attribute,
+        points: i32,
+        /// What did it. It can be empty.
+        what: String,
     },
     /// Cancels the last event that still counts.
     Undo,
@@ -121,6 +142,8 @@ pub enum AdvanceStep {
     Focus,
     /// Skills, techniques and attributes.
     Points,
+    /// Attribute points lost or regained.
+    Harm,
 }
 
 /// Skill points that aren't spent yet, by what they can be spent on.
@@ -220,6 +243,7 @@ impl Character {
         Self {
             start: start.into(),
             events: Vec::new(),
+            play: Vec::new(),
         }
     }
 
@@ -227,7 +251,7 @@ impl Character {
     pub fn has_advanced(&self) -> bool {
         let count = |before: usize, event: &Event| match event {
             Event::Undo => before.saturating_sub(1),
-            Event::LevelUp { .. } | Event::Training { .. } => before + 1,
+            Event::LevelUp { .. } | Event::Training { .. } | Event::Harm { .. } => before + 1,
         };
         self.events.iter().fold(0, count) > 0
     }
@@ -277,7 +301,14 @@ pub fn obstacles(character: &Character, event: &Event, content: &Content) -> Vec
             false => vec!["There's nothing to undo".into()],
         };
     }
-    let (mut found, unfinished) = match &character.start {
+    let mut found = unfinished(&character.start, content);
+    found.extend(against(&preview(character, event, content).steps));
+    found
+}
+
+/// What the start still needs before anything can happen.
+pub(crate) fn unfinished(start: &Start, content: &Content) -> Vec<String> {
+    let (mut found, unfinished) = match start {
         Start::Creation(creation) => (
             against(&review(creation, content).steps),
             "Level 1 isn't finished. ",
@@ -290,7 +321,6 @@ pub fn obstacles(character: &Character, event: &Event, content: &Content) -> Vec
     for text in &mut found {
         text.insert_str(0, unfinished);
     }
-    found.extend(against(&preview(character, event, content).steps));
     found
 }
 
@@ -308,13 +338,22 @@ fn against<S>(steps: &[StepReport<S>]) -> Vec<String> {
 }
 
 /// The states that can still be gone back to, the start first, and everything that happened.
-fn replay<'a>(character: &Character, content: &'a Content) -> (Vec<Progress<'a>>, Vec<Entry>) {
-    let mut past = vec![Progress::new(&character.start, content)];
+pub(crate) fn replay<'a>(
+    character: &Character,
+    content: &'a Content,
+) -> (Vec<Progress<'a>>, Vec<Entry>) {
+    let mut start = Progress::new(&character.start, content);
+    // No level changes what somebody has, so it may as well be there from the start.
+    if let Some(now) = belongings(character) {
+        start.state.items = now.things;
+        start.state.credits = Some(now.credits);
+    }
+    let mut past = vec![start];
     let mut history: Vec<Entry> = Vec::new();
     // The entries of the states after the first.
     let mut counting: Vec<usize> = Vec::new();
     for (at, event) in character.events.iter().enumerate() {
-        let title = match event {
+        match event {
             Event::Undo => {
                 if let Some(last) = counting.pop() {
                     history[last].undone = true;
@@ -322,9 +361,8 @@ fn replay<'a>(character: &Character, content: &'a Content) -> (Vec<Progress<'a>>
                 }
                 continue;
             }
-            Event::LevelUp { .. } => "Level",
-            Event::Training { .. } => "Training",
-        };
+            Event::LevelUp { .. } | Event::Training { .. } | Event::Harm { .. } => {}
+        }
         let before = past.last().expect("the start is never undone");
         let Outcome {
             now, steps, lines, ..
@@ -333,8 +371,14 @@ fn replay<'a>(character: &Character, content: &'a Content) -> (Vec<Progress<'a>>
         history.push(Entry {
             at,
             title: match event {
-                Event::LevelUp { .. } => format!("{title} {}", now.state.level),
-                _ => title.into(),
+                Event::LevelUp { .. } => format!("Level {}", now.state.level),
+                Event::Harm {
+                    attribute, points, ..
+                } => match points.is_negative() {
+                    true => format!("Regained {} {attribute}", points.unsigned_abs()),
+                    false => format!("Lost {points} {attribute}"),
+                },
+                _ => "Training".into(),
             },
             lines,
             notes: steps.into_iter().flat_map(|step| step.notes).collect(),

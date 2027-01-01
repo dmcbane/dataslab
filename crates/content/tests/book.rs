@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use dataslab_content::load_folder;
-use dataslab_core::content::{Content, Effect, Entry, Focus, SkillPick};
+use dataslab_core::content::{Ammunition, Content, Effect, Entry, Focus, SkillPick};
 
 fn book() -> Content {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
@@ -112,4 +112,39 @@ fn other_effects() {
         effects("Wild Psychic Talent", 2),
         [Effect::FixedEffort(2), Effect::LoneTechniques(1)]
     );
+}
+
+/// Pages 66 to 71.
+#[test]
+fn what_weapons_fire() {
+    let book = book();
+    let takes = |name: &str| {
+        let weapon = book.weapons.iter().find(|w| w.name == name).unwrap();
+        weapon.ammunition.clone()
+    };
+    let item = |name: &str| Some(Ammunition::Item(name.into()));
+    // Any bullet fits any projectile weapon, and mag weapons need no cells.
+    for name in [
+        "Primitive Bow",
+        "Revolver",
+        "Void Carbine",
+        "Mag Rifle",
+        "Spike Thrower",
+    ] {
+        assert_eq!(takes(name), item("Ammo, 20 rounds"), "{name}");
+    }
+    for name in ["Laser Pistol", "Shear Rifle", "Distortion Cannon"] {
+        assert_eq!(takes(name), item("Power cell, type A"), "{name}");
+    }
+    assert_eq!(takes("Anti-Vehicle Laser"), item("Power cell, type B"));
+    assert_eq!(takes("Rocket Launcher"), item("Ammo, missile"));
+    for (name, credits) in [
+        ("Heavy Machine Gun", 25),
+        ("Railgun", 50),
+        ("Hydra Array", 150),
+        ("Wheatcutter Belt", 200),
+    ] {
+        assert_eq!(takes(name), Some(Ammunition::Credits(credits)), "{name}");
+    }
+    assert_eq!(takes("Grenade"), None);
 }

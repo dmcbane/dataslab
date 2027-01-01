@@ -170,6 +170,7 @@ pub fn belonging(content: &Content, text: &str) -> Belonging {
                     name: known,
                     called: otherwise.then(|| shorter.to_owned()),
                     count,
+                    place: None,
                 };
             }
         }
@@ -182,6 +183,7 @@ pub fn belonging(content: &Content, text: &str) -> Belonging {
         name: name.to_owned(),
         called: None,
         count,
+        place: None,
     }
 }
 

@@ -510,6 +510,8 @@ pub struct Weapon {
     pub shock: Option<Shock>,
     /// None for what's used up or needs no ammunition.
     pub magazine: Option<u32>,
+    /// What fills it.
+    pub ammunition: Option<Ammunition>,
     #[serde(default = "one")]
     pub reload_actions: u32,
     #[serde(default)]
@@ -521,6 +523,16 @@ pub struct Weapon {
     pub cost: Price,
     pub encumbrance: Encumbrance,
     pub tech_level: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum Ammunition {
+    /// Gear by name.
+    Item(String),
+    /// What each shot costs, if nothing in the gear fits.
+    Credits(u32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -553,6 +565,14 @@ pub struct Gear {
     /// How many together have that encumbrance.
     #[serde(default = "one")]
     pub bundle: u32,
+    /// Counts as Readied while it's used.
+    #[serde(default)]
+    pub worn: bool,
+    /// How many loose rounds it holds.
+    pub rounds: Option<u32>,
+    /// A cell, which fills a magazine whatever its size.
+    #[serde(default)]
+    pub rechargeable: bool,
     pub tech_level: u8,
 }
 

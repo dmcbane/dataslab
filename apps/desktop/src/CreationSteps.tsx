@@ -13,13 +13,16 @@ export function CreationSteps(props: {
   review: Review;
   content: Content;
   locked: boolean;
+  /** Gear and credits are tracked during play. */
+  gearLocked: boolean;
   change: Change;
   onRandom: (step: Step) => void;
 }) {
-  const { creation, review, content, locked, change } = props;
+  const { creation, review, content, locked, gearLocked, change } = props;
   const [open, setOpen] = useState<Step | null>(
     () => review.steps.find((s) => s.status !== "done" && s.status !== "optional")?.step ?? null,
   );
+  const isLocked = (step: Step) => (locked && step !== "identity") || (gearLocked && step === "equipment");
   return review.steps.map((report, at) => (
     <Section
       key={report.step}
@@ -27,7 +30,7 @@ export function CreationSteps(props: {
       title={`${at + 1}. ${STEPS[report.step]}`}
       report={report}
       open={open === report.step}
-      locked={locked && report.step !== "identity"}
+      locked={isLocked(report.step)}
       onToggle={() => setOpen(open === report.step ? null : report.step)}
       onAllow={(key, reason) =>
         change(({ accepted }) => {
@@ -36,7 +39,7 @@ export function CreationSteps(props: {
         })
       }
     >
-      {!locked && (report.step !== "powers" || review.slots.some((slot) => slot.step === "powers")) && (
+      {!locked && !isLocked(report.step) && (report.step !== "powers" || review.slots.some((slot) => slot.step === "powers")) && (
         <button
           className="random"
           aria-label={`Choose at random: ${STEPS[report.step]}`}

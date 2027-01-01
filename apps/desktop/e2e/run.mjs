@@ -38,6 +38,8 @@ const chooseSheet = (name) => page.evaluate((path) => void (window.sheet = path)
 const shot = async (name) => {
   if (!process.env.E2E_SHOTS) return;
   mkdirSync(process.env.E2E_SHOTS, { recursive: true });
+  // What a changed window size uncovers has to be drawn first.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100))));
   await page.screenshot(join(process.env.E2E_SHOTS, `${name}.png`));
 };
 
@@ -580,6 +582,150 @@ const scenarios = {
     await back();
   },
 
+  async "a whole session"() {
+    const hitPoints = (text) => page.until(`hit points ${text}`, (t) => document.querySelector("[aria-label='Hit points'] .meter strong")?.textContent === t, text);
+    const last = (text) => page.until(`"${text}" to be the last thing done`, (t) => document.querySelector("[role=log]")?.textContent.includes(t), text);
+    const gear = () => page.evaluate(() => document.querySelector("section[aria-label=Gear]").innerText.replace(/\s+/g, " "));
+    const playing = async () => {
+      const { characters } = await call("current_campaign");
+      return (await call("read_character", { id: characters.find((c) => c.name === "Adventurer: Psychic and Warrior").id })).playing;
+    };
+    await page.click("Open Adventurer: Psychic and Warrior");
+    await page.click("Play");
+    await hitPoints("6 of 6");
+    assert.match(await gear(), /Readied 5 of 5, Stowed 3 of 10. Unencumbered, 10 m/);
+    await shot("24-play");
+
+    // A fight. Two quick clicks are two shots, and what's typed elsewhere stays.
+    await page.fill("Credits for", "Docking");
+    await page.evaluate(() => {
+      const fire = document.querySelector("[aria-label='Burst Combat Rifle']");
+      fire.click();
+      fire.click();
+    });
+    await page.text("24 of 30 loaded");
+    await page.click("Reload Combat Rifle");
+    await page.text("30 of 30 loaded");
+    await page.text("74 rounds");
+    assert.equal(await page.valueOf("Credits for"), "Docking");
+    await page.fill("Damage", 2);
+    await page.click("Take damage");
+    await hitPoints("4 of 6");
+    // Or the next hit would begin with the last one.
+    assert.equal(await page.valueOf("Damage"), "");
+
+    // Effort, until there's none left.
+    const { effort } = await playing();
+    for (let n = 0; n < effort.maximum; n++) await page.click("For the scene");
+    await page.until("no Effort left", (of) => document.querySelector("[aria-label=Effort] .meter strong").textContent === `0 of ${of}`, effort.maximum);
+    await page.fill("Commit Effort for", "One more");
+    await page.click("For the day");
+    await page.text("There's no Effort left");
+    await shot("25-play-breaks-a-rule");
+    await page.click("Leave it");
+    assert.equal((await playing()).effort.committed.length, effort.maximum);
+    await page.click("For the day");
+    await page.fill("The GM allows it because", "A last effort");
+    await page.click("Do it anyway");
+    await last("One more");
+    await page.click("End of the scene");
+    await last("End of the scene");
+    assert.deepEqual((await playing()).effort.committed, [{ what: "One more", until: "day" }]);
+
+    // Shopping, and a stim.
+    await page.select("New gear", "Lift");
+    await page.click("Buy");
+    await last("Bought Lift for 50 credits");
+    await page.fill("Amount", 20);
+    await page.click("Pay");
+    await last("-20 credits: Docking");
+    await page.select("Uses up", "Lift");
+    await page.fill("Healing", 1);
+    await page.fill("Its System Strain", 1);
+    await page.click("Heal");
+    await hitPoints("5 of 6");
+    await page.select("New gear", "Something that isn't");
+    await page.fill("What it is", "Lucky coin");
+    await page.fill("Encumbrance of one", 0);
+    await page.click("Get it for free");
+    await last("Got Lucky coin");
+
+    // Down, and up again.
+    await page.fill("Damage", 9);
+    await page.click("Take damage");
+    await page.text("Mortally wounded.");
+    await shot("26-play-dying");
+    await page.click("Stabilized");
+    await page.click("Ten minutes later");
+    await hitPoints("1 of 6");
+    await page.click("Nursed for a week or more");
+    await page.click("A night's rest");
+    await hitPoints("2 of 6");
+    await page.click("More about Combat Rifle");
+    await page.click("Stow");
+    await page.until("the rifle to be stowed", () => document.querySelector("[data-place=stowed]")?.innerText.includes("Combat Rifle"));
+    assert.match(await gear(), /Readied 3 of 5, Stowed 5 of 10/);
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 1900, deviceScaleFactor: 1, mobile: false });
+    await shot("27-play-later");
+    await page.send("Emulation.clearDeviceMetricsOverride");
+
+    // The same after reopening, and it opens where it was left.
+    const before = await playing();
+    await back();
+    await reopen();
+    await page.click("Open Adventurer: Psychic and Warrior");
+    await hitPoints("2 of 6");
+    assert.deepEqual(await playing(), before);
+
+    // A level in between: the damage stays. So does the play when it's undone.
+    await page.click("Level 1");
+    await page.text("tracked under Play now");
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll("button")].some((b) => b.textContent === "Choose everything at random")), false);
+    await step("equipment");
+    assert.equal(await page.evaluate(() => document.querySelector("#step-equipment").disabled), true);
+    await page.click("Levels and training");
+    await page.click("Level up to 2");
+    for (const die of [1, 2]) await page.fill(`Die ${die}`, 6);
+    await page.select("Focus", "Die Hard");
+    await status("focus", "done");
+    await page.click("Record level 2");
+    await page.text("Undo Level 2");
+    await page.click("Play");
+    // 12, and 2 a level from the class and Die Hard each. 4 are missing.
+    await hitPoints("16 of 20");
+    await page.click("Levels and training");
+    await page.click("Undo Level 2");
+    await page.click("Undo it");
+    await page.text("Undone");
+    await page.click("Play");
+    await hitPoints("2 of 6");
+
+    // Radiation goes into the other history.
+    await page.evaluate(() => (document.querySelector("details.rare").open = true));
+    await page.select("Attribute", "Constitution");
+    await page.fill("Points", 6);
+    await page.click("Lose");
+    // Constitution 7 takes 1 for the one die.
+    await hitPoints("1 of 5");
+    await page.click("Levels and training");
+    await page.click("Undo Lost 6 Constitution");
+    await page.click("Undo it");
+    await page.text("Undone");
+    await page.click("Play");
+    await hitPoints("2 of 6");
+
+    // All the way back.
+    const count = before.log.length;
+    for (let undone = 1; undone <= count; undone++) {
+      await page.click("Undo");
+      await page.until("it to be undone", (n) => document.querySelectorAll("[aria-label=Log] li.undone").length >= n, Math.min(undone, 20));
+    }
+    await hitPoints("6 of 6");
+    await page.until("nothing to undo", () => document.querySelector("[role=log]") === null);
+    assert.equal((await playing()).tracks_gear, false);
+    await back();
+  },
+
   async "deleting asks first"() {
     await page.click("Delete Ruled");
     await page.click("Keep");
@@ -608,6 +754,15 @@ const scenarios = {
     await page.click("Roll all 4");
     await shot("9-narrow-level-up");
     await page.click("Cancel");
+    await page.click("Play");
+    await page.fill("Damage", 3);
+    await page.click("Take damage");
+    await page.click("For the scene");
+    await page.select("New gear", "Lift");
+    await page.evaluate(() => document.querySelectorAll("[aria-label^='More about']")[0].click());
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 2900, deviceScaleFactor: 1, mobile: false });
+    await shot("9-narrow-play");
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 900, deviceScaleFactor: 1, mobile: false });
     await page.click("Level 1");
     await step("class");
     await shot("9-narrow-class");
@@ -615,6 +770,11 @@ const scenarios = {
     await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
     await step("powers");
     await shot("9-dark");
+    await page.click("Play");
+    await page.evaluate(() => (document.querySelector("details.rare").open = true));
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 2100, deviceScaleFactor: 1, mobile: false });
+    await shot("9-dark-play");
+    await page.send("Emulation.clearDeviceMetricsOverride");
     await back();
     await page.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 900, deviceScaleFactor: 1, mobile: false });
     await page.click("Import a character");

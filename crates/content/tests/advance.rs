@@ -832,3 +832,94 @@ fn offers_and_checks_agree() {
         }
     }
 }
+
+// Lost attribute points
+
+fn harm(attribute: Attribute, points: i32) -> Event {
+    Event::Harm {
+        attribute,
+        points,
+        what: "Radiation".into(),
+    }
+}
+
+/// Page 58: "they lose any excess maximum hit points their former modifier granted".
+#[test]
+fn losing_constitution_takes_hit_points() {
+    let mut creation = of_class(ClassChoice::Warrior);
+    creation.attributes = Some(dataslab_core::creation::AttributeChoice::Rolled {
+        scores: [10, 14, 14, 10, 10, 10].map(Some),
+        raised: None,
+    });
+    let mut vela = Character::new(creation);
+    let points = |vela: &Character| now(vela).sheet.hit_points.unwrap().value();
+    // Rolled 4, and 2 from the class.
+    assert_eq!(points(&vela), 4 + 1 + 2);
+    take(&mut vela, level_up(&[3, 4], vec![focus("Alert", &[])]));
+    assert_eq!(points(&vela), 7 + 2 + 4);
+
+    take(&mut vela, harm(Attribute::Constitution, 1));
+    let sheet = now(&vela).sheet;
+    let constitution = &sheet.attributes[2];
+    assert_eq!(constitution.score.as_ref().unwrap().value(), 13);
+    assert_eq!(constitution.modifier, Some(0));
+    assert_eq!(points(&vela), 7 + 4);
+    // Below 8, the modifier is a penalty, but a die still counts at least 1.
+    take(&mut vela, harm(Attribute::Constitution, 6));
+    assert_eq!(points(&vela), 5 + 4);
+
+    // Hit dice rolled meanwhile count with the modifier of then.
+    take(&mut vela, level_up(&[3, 3, 3], vec![]));
+    assert_eq!(points(&vela), 6 + 6);
+    take(&mut vela, harm(Attribute::Constitution, -7));
+    // 13 from level 2 are more than 12 now, so the low roll gives 1.
+    assert_eq!(points(&vela), 14);
+    let last = now(&vela).history.pop().unwrap();
+    assert_eq!(last.title, "Regained 7 Constitution");
+    assert_eq!(last.lines, ["Constitution 14: Radiation"]);
+
+    take_back(&mut vela);
+    assert_eq!(points(&vela), 12);
+}
+
+#[track_caller]
+fn take_back(vela: &mut Character) {
+    assert!(obstacles(vela, &Event::Undo, &CONTENT).is_empty());
+    vela.events.push(Event::Undo);
+}
+
+#[test]
+fn attributes_have_their_limits() {
+    let vela = new(ClassChoice::Warrior);
+    let why = |attribute, points| obstacles(&vela, &harm(attribute, points), &CONTENT);
+    // Strength 10.
+    assert!(why(Attribute::Strength, 7).is_empty());
+    assert!(why(Attribute::Strength, 8)[0].contains("below 3"));
+    assert!(why(Attribute::Strength, 0)[0].contains("0 points"));
+    assert!(why(Attribute::Strength, -1)[0].contains("lost"));
+    assert!(why(Attribute::Strength, i32::MAX)[0].contains("below 3"));
+    assert!(!why(Attribute::Strength, i32::MIN).is_empty());
+}
+
+/// Nothing is known about single dice there.
+#[test]
+fn losing_constitution_after_an_import() {
+    use dataslab_core::snapshot::Snapshot;
+    let mut vela = Character::new(Snapshot {
+        name: "Test".into(),
+        background: Some("Soldier".into()),
+        class: Some(ClassChoice::Warrior),
+        level: 3,
+        scores: [10, 10, 14, 10, 10, 10].map(Some),
+        boosts: Some(0),
+        unspent: Some(Points::default()),
+        hit_points: Some(20),
+        credits: Some(0),
+        ..Snapshot::default()
+    });
+    take(&mut vela, harm(Attribute::Constitution, 1));
+    // The former modifier gave 1 for each of the 3 dice.
+    assert_eq!(now(&vela).sheet.hit_points.unwrap().value(), 17);
+    take(&mut vela, harm(Attribute::Constitution, -1));
+    assert_eq!(now(&vela).sheet.hit_points.unwrap().value(), 20);
+}

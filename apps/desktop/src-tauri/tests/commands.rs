@@ -167,6 +167,60 @@ fn a_character_advances_and_goes_back() {
 }
 
 #[test]
+fn a_character_plays() {
+    let folder = tempfile::tempdir().unwrap();
+    let desk = Desk::new();
+    create(&desk, folder.path());
+    let unfinished = desk.ok("add_character", json!({}));
+    assert_eq!(unfinished["playing"], Value::Null);
+    let id = unfinished["id"].clone();
+    let hurt = json!({"hurt": {"points": 2, "lethal": true}});
+    let play = |revision: &Value, action: &Value, reason: Option<&str>| json!({"id": id, "revision": revision, "action": action, "reason": reason});
+    let early = play(&unfinished["revision"], &hurt, None);
+    assert_eq!(desk.fails("play", early), "other");
+
+    let start = json!({"creation": made::of_class(ClassChoice::Warrior)});
+    let saved = desk.ok(
+        "save_character",
+        json!({"id": id, "revision": unfinished["revision"], "start": start}),
+    );
+    assert_eq!(saved["playing"]["hit_points"], 6);
+
+    let now = desk.ok("play", play(&saved["revision"], &hurt, None))["done"].clone();
+    assert_eq!(now["playing"]["hit_points"], 4);
+    assert_ne!(now["revision"], saved["revision"]);
+    let old = play(&saved["revision"], &hurt, None);
+    assert_eq!(desk.fails("play", old), "changed_elsewhere");
+
+    // A broken rule isn't recorded without a reason.
+    let pay = json!({"credits": {"change": -101, "what": "A bribe"}});
+    for reason in [None, Some("  ")] {
+        let answer = desk.ok("play", play(&now["revision"], &pay, reason));
+        let against = answer["against"].as_array().unwrap();
+        assert!(against[0].as_str().unwrap().contains("credits"), "{answer}");
+    }
+    assert_eq!(desk.ok("read_character", json!({"id": id})), now);
+    let owing = desk.ok("play", play(&now["revision"], &pay, Some(" A loan ")));
+    let owing = &owing["done"];
+    assert_eq!(owing["playing"]["credits"], -1);
+    assert_eq!(owing["career"]["sheet"]["credits"], -1);
+    assert_eq!(owing["playing"]["log"][1]["reason"], "A loan");
+
+    let nonsense = json!({"release": {"at": 0}});
+    assert_eq!(
+        desk.fails("play", play(&owing["revision"], &nonsense, None)),
+        "other"
+    );
+
+    let undo = |revision: &Value| json!({"id": id, "revision": revision});
+    let mut before = desk.ok("undo_play", undo(&owing["revision"]));
+    assert_eq!(before["playing"]["credits"], 100);
+    before = desk.ok("undo_play", undo(&before["revision"]));
+    assert_eq!(before["playing"]["hit_points"], 6);
+    assert_eq!(desk.fails("undo_play", undo(&before["revision"])), "other");
+}
+
+#[test]
 fn a_sheet_is_read_added_and_advanced() {
     let folder = tempfile::tempdir().unwrap();
     let desk = Desk::new();

@@ -54,9 +54,11 @@ Core techniques have `by_level`, five texts for skill levels 0 to 4.
 counts, and at least one of the skills is a combat skill. Both are empty for what's placed instead of aimed. `damage` is such as `"1d6+1"`, and
 *`adds_skill`* adds the skill level to it, as for unarmed attacks. Ranged and heavy
 weapons need a `range` of `[normal, maximum]` in meters. *`shock`* is `{ points = 1, armor_class = 12 }`, for melee weapons only. Also *`magazine`*,
-*`reload_actions`* (1), *`burst`*, *`suppresses`* and *`hit_bonus`* (0).
+*`reload_actions`* (1), *`burst`*, *`suppresses`* and *`hit_bonus`* (0). A weapon with a magazine needs `ammunition`: `{ item = "Apples" }` for
+gear that fills it, or `{ credits = 25 }` for what each shot costs if no gear does.
 
-**Gear**: *`bundle`* is how many together have the encumbrance (1).
+**Gear**: *`bundle`* is how many together have the encumbrance (1). *`worn`* is true for what counts as Readied while it's used, like a backpack. Ammunition has either *`rounds`*, how many loose rounds one holds, or
+*`rechargeable`*, true for a cell that fills a magazine of any size.
 
 **Armor, weapons and gear** all have `cost` in credits or `"not listed"`, `encumbrance` in items or `"mounted"`, and `tech_level` from 0 to 6.
 

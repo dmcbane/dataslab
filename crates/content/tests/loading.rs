@@ -5,8 +5,8 @@ use std::path::Path;
 
 use dataslab_content::{load, load_folder};
 use dataslab_core::content::{
-    Audience, Content, Dice, Effect, Encumbrance, FocusKind, Growth, Price, Protection, SkillKind,
-    SkillPick, WeaponKind,
+    Ammunition, Audience, Content, Dice, Effect, Encumbrance, FocusKind, Growth, Price, Protection,
+    SkillKind, SkillPick, WeaponKind,
 };
 use dataslab_core::{Attribute, Discipline};
 
@@ -160,6 +160,15 @@ fn armor_weapons_and_gear() {
     assert_eq!((pin.adds_skill, hands.adds_skill), (false, true));
     assert_eq!(cannon.encumbrance, Encumbrance::Mounted);
     assert_eq!((cannon.suppresses, cannon.reload_actions), (true, 2));
+
+    assert_eq!(thrower.ammunition, Some(Ammunition::Item("Apples".into())));
+    assert_eq!(cannon.ammunition, Some(Ammunition::Credits(40)));
+    assert_eq!(melon.ammunition, None);
+    let [apples, whistle, ..] = &content.gear[..] else {
+        panic!("more gear")
+    };
+    assert_eq!((apples.rounds, apples.rechargeable), (Some(4), false));
+    assert_eq!((whistle.rounds, whistle.rechargeable), (None, false));
 
     assert_eq!((content.gear[0].bundle, content.gear[1].bundle), (3, 1));
     assert_eq!(content.gear[0].encumbrance, Encumbrance::Items(1));
@@ -461,6 +470,51 @@ fn gear_that_does_not_fit() {
         "count = 0",
         "packages.toml, Harvest Hand: 0 of Apples",
     );
+}
+
+#[test]
+fn ammunition_that_does_not_fit() {
+    let takes = "ammunition = { item = \"Apples\" }\n";
+    for (from, to, expected) in [
+        (takes, "", "it has a magazine, but takes no ammunition"),
+        (
+            "magazine = 9\n",
+            "",
+            "it takes ammunition, but has no magazine",
+        ),
+        (
+            "magazine = 9",
+            "magazine = 0",
+            "a magazine holds at least 1",
+        ),
+        ("\"Apples\"", "\"Pears\"", "no gear is called Pears"),
+        // Nothing says how many shots it's good for.
+        (
+            "\"Apples\"",
+            "\"Whistle\"",
+            "Whistle has no rounds and can't be recharged, so it's no ammunition",
+        ),
+    ] {
+        one_problem(
+            "weapons.toml",
+            from,
+            to,
+            &format!("weapons.toml, Apple Thrower: {expected}"),
+        );
+    }
+    one_problem(
+        "gear.toml",
+        "rounds = 4",
+        "rounds = 0",
+        "gear.toml, Apples: 0 rounds",
+    );
+    one_problem(
+        "gear.toml",
+        "rounds = 4",
+        "rounds = 4\nrechargeable = true",
+        "gear.toml, Apples: it's either loose rounds or recharged, not both",
+    );
+    assert!(problems("gear.toml", "rounds = 4", "rechargeable = true").is_empty());
 }
 
 #[test]

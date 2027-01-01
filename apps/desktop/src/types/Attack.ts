@@ -9,4 +9,8 @@ hit: Total | null, damage: string,
 /**
  * Such as "2 to AC 15 or less".
  */
-shock: string | null, };
+shock: string | null, 
+/**
+ * It has to be Readied first.
+ */
+stowed: boolean, };

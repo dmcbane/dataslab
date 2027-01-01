@@ -576,7 +576,8 @@ fn buying_gear() {
     let review = check(&made);
     assert_eq!(status(&review, Step::Equipment), Status::Done);
     assert_eq!(review.sheet.credits, Some(230));
-    assert_eq!(review.sheet.attacks.len(), 1);
+    // With bare hands.
+    assert_eq!(review.sheet.attacks.len(), 2);
 
     made.equipment = Some(Equipment::Credits {
         dice: [Some(1), Some(2)],

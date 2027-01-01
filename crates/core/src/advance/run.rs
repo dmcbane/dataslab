@@ -22,7 +22,7 @@ pub(crate) const LAST_LEVEL: u8 = 10;
 
 /// A character at some point of the ledger.
 #[derive(Clone)]
-pub(super) struct Progress<'a> {
+pub(crate) struct Progress<'a> {
     pub state: State<'a>,
     pub points: Points,
     /// How many times attributes were raised.
@@ -201,7 +201,7 @@ pub(super) fn run<'a>(before: &Progress<'a>, event: &Event, content: &'a Content
             }
             (&gains[..], accepted)
         }
-        Event::Undo => (&[][..], &none),
+        Event::Harm { .. } | Event::Undo => (&[][..], &none),
     };
     let wanted = gains
         .iter()
@@ -213,7 +213,18 @@ pub(super) fn run<'a>(before: &Progress<'a>, event: &Event, content: &'a Content
     if run.foci > 0 || wanted.count() > 0 {
         steps.push(AdvanceStep::Focus);
     }
-    steps.push(AdvanceStep::Points);
+    let mut lines: Vec<String> = Vec::new();
+    if let Event::Harm {
+        attribute,
+        points,
+        what,
+    } = event
+    {
+        steps.push(AdvanceStep::Harm);
+        lines.extend(run.harm(*attribute, *points, what.trim()));
+    } else {
+        steps.push(AdvanceStep::Points);
+    }
 
     let reports: Vec<GainReport> = gains.iter().map(|gain| run.gain(gain)).collect();
     if run.foci > 0 {
@@ -228,7 +239,6 @@ pub(super) fn run<'a>(before: &Progress<'a>, event: &Event, content: &'a Content
         run.notes.broken(AdvanceStep::Points, key, text);
     }
 
-    let mut lines: Vec<String> = Vec::new();
     if let Event::LevelUp { dice, .. } = event {
         let dice: Vec<String> = dice.iter().flatten().map(u8::to_string).collect();
         if let Some(total) = Sheet::new(&run.now.state, content).hit_points {
@@ -305,6 +315,36 @@ impl<'a> Run<'a> {
             }
             Ok(_) => {}
         }
+    }
+
+    /// Returns what came of it, unless it makes no sense.
+    fn harm(&mut self, attribute: Attribute, points: i32, what: &str) -> Option<String> {
+        const STEP: AdvanceStep = AdvanceStep::Harm;
+        self.notes.start(STEP);
+        let Some(score) = self.now.score(attribute) else {
+            let text = format!("{attribute} isn't known yet");
+            self.notes.missing(STEP, text);
+            return None;
+        };
+        let lost = self.now.state.lost[attribute as usize];
+        let after = score.saturating_sub(points);
+        let problem = if points == 0 {
+            "0 points change nothing".into()
+        } else if after < 3 {
+            format!("With {attribute} below 3, nobody can go on")
+        } else if points < 0 && lost.saturating_add(points) < 0 {
+            format!("Only {lost} points of {attribute} are lost")
+        } else if after > 18 {
+            format!("{attribute} can't rise above 18")
+        } else {
+            self.now.state.lose(attribute, points);
+            return Some(match what {
+                "" => format!("{attribute} {after}"),
+                _ => format!("{attribute} {after}: {what}"),
+            });
+        };
+        self.notes.missing(STEP, problem);
+        None
     }
 
     fn gain(&mut self, gain: &Gain) -> GainReport {

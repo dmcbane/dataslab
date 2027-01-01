@@ -107,6 +107,8 @@ export function NumberField(props: {
   const { min = 0, max = 255, dice } = props;
   // Half-typed numbers stay in the field until the cursor leaves it.
   const [typed, setTyped] = useState<string | null>(null);
+  // Cleared from outside, as the number was used. What's typed always gives a number, unless it's nothing.
+  const shown = props.value === null ? "" : (typed ?? props.value);
   return (
     <div className="field number">
       <label htmlFor={id} className={props.hideLabel ? "unseen" : undefined}>
@@ -116,7 +118,7 @@ export function NumberField(props: {
         id={id}
         inputMode="numeric"
         autoComplete="off"
-        value={typed ?? props.value ?? ""}
+        value={shown}
         onBlur={() => setTyped(null)}
         onChange={(e) => {
           const text = e.target.value.trim();

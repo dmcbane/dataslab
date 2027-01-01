@@ -49,16 +49,19 @@ fn medium() -> Snapshot {
                 name: "Secure Clothing".into(),
                 called: None,
                 count: 1,
+                place: None,
             },
             Belonging {
                 name: "Small advanced weapon".into(),
                 called: Some("Lucky knife".into()),
                 count: 1,
+                place: None,
             },
             Belonging {
                 name: "Lucky coin".into(),
                 called: None,
                 count: 2,
+                place: None,
             },
         ],
         credits: Some(75),
@@ -85,6 +88,7 @@ fn character(snapshot: Snapshot) -> Character {
     Character {
         start: Start::Snapshot(snapshot),
         events: Vec::new(),
+        play: Vec::new(),
     }
 }
 
@@ -331,6 +335,7 @@ fn what_is_only_odd_gets_a_remark() {
         name: "Lucky coin".into(),
         called: None,
         count: 1,
+        place: None,
     });
     let expected: [(Area, &[&str]); 6] = [
         (

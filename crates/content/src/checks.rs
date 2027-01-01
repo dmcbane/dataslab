@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use dataslab_core::Discipline;
 use dataslab_core::content::{
-    Armor, Background, Effect, Entry, Focus, Gear, Growth, Package, Skill, SkillKind, SkillPick,
-    Technique, Weapon, WeaponKind,
+    Ammunition, Armor, Background, Effect, Entry, Focus, Gear, Growth, Package, Skill, SkillKind,
+    SkillPick, Technique, Weapon, WeaponKind,
 };
 
 use crate::{List, Problems};
@@ -205,12 +205,39 @@ pub fn equipment(
         if entry.kind != WeaponKind::Melee && entry.shock.is_some() {
             add("only melee weapons have Shock");
         }
+        match (entry.magazine, &entry.ammunition) {
+            (Some(0), _) => add("a magazine holds at least 1"),
+            (Some(_), None) => add("it has a magazine, but takes no ammunition"),
+            (None, Some(_)) => add("it takes ammunition, but has no magazine"),
+            _ => {}
+        }
+        if let Some(Ammunition::Item(name)) = &entry.ammunition {
+            // If the gear couldn't be read, or this entry of it, that's the problem to report.
+            if (gear.names.as_ref()).is_some_and(|names| !names.contains(name)) {
+                add(&format!("no gear is called {name}"));
+            }
+            let known = gear.entries.iter().find(|known| known.name == *name);
+            if known.is_some_and(|known| known.rounds.is_none() && !known.rechargeable) {
+                add(&format!(
+                    "{name} has no rounds and can't be recharged, so it's no ammunition"
+                ));
+            }
+        }
     }
     common(gear, &mut seen, problems);
     for entry in &gear.entries {
         tech_level(entry.tech_level, (gear.file, &entry.name), problems);
         if entry.bundle == 0 {
             problems.add(gear.file, Some(&entry.name), "a bundle holds at least 1");
+        }
+        match entry.rounds {
+            Some(0) => problems.add(gear.file, Some(&entry.name), "0 rounds"),
+            Some(_) if entry.rechargeable => problems.add(
+                gear.file,
+                Some(&entry.name),
+                "it's either loose rounds or recharged, not both",
+            ),
+            _ => {}
         }
     }
 }

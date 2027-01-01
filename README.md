@@ -5,7 +5,7 @@
 A character manager for *Stars Without Number: Revised Edition*. It's named after the in-game dataslab, the compad's larger
 sibling, and is a companion project to [personafix](https://github.com/dmcbane/personafix), which does the same for Shadowrun.
 
-> **Status: early development.** The app makes characters of every class, imports them from other tools, levels them up and keeps them in campaign files. Tracking play comes next.
+> **Status: early development.** The app makes characters of every class, imports them from other tools, levels them up, tracks them during play and keeps them in campaign files. Printed sheets come next.
 > The plan is in [docs/design.md](docs/design.md), and how unclear rules are read is in [docs/rulings.md](docs/rulings.md). There are no downloads yet,
 > so you have to build it yourself.
 

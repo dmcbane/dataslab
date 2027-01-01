@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use dataslab_core::advance::Points;
 use dataslab_core::content::Content;
 use dataslab_core::creation::ClassChoice;
+use dataslab_core::play::Place;
 use dataslab_core::snapshot::Belonging;
 use dataslab_core::{Attribute, Discipline};
 
@@ -192,15 +193,18 @@ impl Form {
 
     fn belongings(&mut self, content: &Content) {
         let mut items: Vec<Belonging> = Vec::new();
-        for (name, most) in [
-            ("Ready Item", 10),
-            ("Stowed Item", 18),
-            ("Stored Gear", 6),
-            ("Free Equipment", 5),
+        for (name, most, place) in [
+            ("Ready Item", 10, Some(Place::Readied)),
+            ("Stowed Item", 18, Some(Place::Stowed)),
+            ("Stored Gear", 6, Some(Place::Elsewhere)),
+            ("Free Equipment", 5, None),
         ] {
             for number in 1..=most {
                 if let Some(text) = self.take(&format!("{name} {number}")) {
-                    items.push(names::belonging(content, &text));
+                    items.push(Belonging {
+                        place,
+                        ..names::belonging(content, &text)
+                    });
                 }
             }
         }
@@ -220,8 +224,11 @@ impl Form {
                         && (other.called.as_deref().map(names::plain))
                             == item.called.as_deref().map(names::plain)
                 };
-                if !items.iter().any(same) {
-                    items.push(item);
+                // The Character Creator stows everything, also what these say is worn or wielded.
+                match items.iter().position(same) {
+                    Some(at) if items[at].place == Some(Place::Stowed) => items[at].place = None,
+                    Some(_) => {}
+                    None => items.push(item),
                 }
             }
         }

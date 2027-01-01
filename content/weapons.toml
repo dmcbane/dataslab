@@ -9,6 +9,7 @@ attributes = ["Dexterity"]
 damage = "1d6"
 range = [50, 75]
 magazine = 1
+ammunition = { item = "Ammo, 20 rounds" }
 cost = 15
 encumbrance = 2
 tech_level = 1
@@ -23,6 +24,7 @@ attributes = ["Dexterity"]
 damage = "1d6"
 range = [100, 150]
 magazine = 1
+ammunition = { item = "Ammo, 20 rounds" }
 cost = 50
 encumbrance = 2
 tech_level = 3
@@ -37,6 +39,7 @@ attributes = ["Dexterity"]
 damage = "1d8"
 range = [150, 300]
 magazine = 1
+ammunition = { item = "Ammo, 20 rounds" }
 cost = 500
 encumbrance = 2
 tech_level = 4
@@ -64,6 +67,7 @@ attributes = ["Dexterity"]
 damage = "1d6"
 range = [5, 15]
 magazine = 1
+ammunition = { item = "Ammo, 20 rounds" }
 reload_actions = 2
 cost = 20
 encumbrance = 1
@@ -79,6 +83,7 @@ attributes = ["Dexterity"]
 damage = "1d12"
 range = [25, 50]
 magazine = 1
+ammunition = { item = "Ammo, 20 rounds" }
 reload_actions = 2
 cost = 30
 encumbrance = 2
@@ -94,6 +99,7 @@ attributes = ["Dexterity"]
 damage = "1d8"
 range = [30, 100]
 magazine = 6
+ammunition = { item = "Ammo, 20 rounds" }
 cost = 50
 encumbrance = 1
 tech_level = 2
@@ -108,6 +114,7 @@ attributes = ["Dexterity"]
 damage = "1d10+2"
 range = [200, 400]
 magazine = 6
+ammunition = { item = "Ammo, 20 rounds" }
 cost = 75
 encumbrance = 2
 tech_level = 2
@@ -122,6 +129,7 @@ attributes = ["Dexterity"]
 damage = "3d4"
 range = [10, 30]
 magazine = 2
+ammunition = { item = "Ammo, 20 rounds" }
 cost = 50
 encumbrance = 2
 tech_level = 2
@@ -136,6 +144,7 @@ attributes = ["Dexterity"]
 damage = "1d6+1"
 range = [30, 100]
 magazine = 12
+ammunition = { item = "Ammo, 20 rounds" }
 cost = 75
 encumbrance = 1
 tech_level = 3
@@ -150,6 +159,7 @@ attributes = ["Dexterity"]
 damage = "1d8"
 range = [30, 100]
 magazine = 20
+ammunition = { item = "Ammo, 20 rounds" }
 burst = true
 cost = 200
 encumbrance = 1
@@ -165,6 +175,7 @@ attributes = ["Dexterity"]
 damage = "1d12"
 range = [100, 300]
 magazine = 30
+ammunition = { item = "Ammo, 20 rounds" }
 burst = true
 cost = 300
 encumbrance = 2
@@ -180,6 +191,7 @@ attributes = ["Dexterity"]
 damage = "3d4"
 range = [10, 30]
 magazine = 12
+ammunition = { item = "Ammo, 20 rounds" }
 burst = true
 cost = 300
 encumbrance = 2
@@ -195,6 +207,7 @@ attributes = ["Dexterity"]
 damage = "2d8"
 range = [1000, 2000]
 magazine = 1
+ammunition = { item = "Ammo, 20 rounds" }
 cost = 400
 encumbrance = 2
 tech_level = 3
@@ -209,6 +222,7 @@ attributes = ["Dexterity"]
 damage = "2d6"
 range = [100, 300]
 magazine = 10
+ammunition = { item = "Ammo, 20 rounds" }
 cost = 400
 encumbrance = 2
 tech_level = 4
@@ -223,6 +237,7 @@ attributes = ["Dexterity"]
 damage = "2d6+2"
 range = [100, 300]
 magazine = 6
+ammunition = { item = "Ammo, 20 rounds" }
 cost = 400
 encumbrance = 1
 tech_level = 4
@@ -237,6 +252,7 @@ attributes = ["Dexterity"]
 damage = "2d8+2"
 range = [300, 600]
 magazine = 10
+ammunition = { item = "Ammo, 20 rounds" }
 cost = 500
 encumbrance = 2
 tech_level = 4
@@ -251,6 +267,7 @@ attributes = ["Dexterity"]
 damage = "3d8"
 range = [20, 40]
 magazine = 15
+ammunition = { item = "Ammo, 20 rounds" }
 burst = true
 cost = 600
 encumbrance = 2
@@ -266,6 +283,7 @@ attributes = ["Dexterity"]
 damage = "1d6"
 range = [100, 300]
 magazine = 10
+ammunition = { item = "Power cell, type A" }
 hit_bonus = 1
 cost = 200
 encumbrance = 1
@@ -281,6 +299,7 @@ attributes = ["Dexterity"]
 damage = "1d10"
 range = [300, 500]
 magazine = 20
+ammunition = { item = "Power cell, type A" }
 burst = true
 hit_bonus = 1
 cost = 300
@@ -297,6 +316,7 @@ attributes = ["Dexterity"]
 damage = "2d6"
 range = [25, 50]
 magazine = 5
+ammunition = { item = "Power cell, type A" }
 hit_bonus = 1
 cost = 300
 encumbrance = 1
@@ -312,6 +332,7 @@ attributes = ["Dexterity"]
 damage = "2d8"
 range = [50, 100]
 magazine = 6
+ammunition = { item = "Power cell, type A" }
 hit_bonus = 1
 cost = 400
 encumbrance = 2
@@ -327,6 +348,7 @@ attributes = ["Dexterity"]
 damage = "2d8"
 range = [100, 300]
 magazine = 10
+ammunition = { item = "Power cell, type A" }
 burst = true
 hit_bonus = 1
 cost = 600
@@ -343,6 +365,7 @@ attributes = ["Dexterity"]
 damage = "2d10"
 range = [100, 300]
 magazine = 6
+ammunition = { item = "Power cell, type A" }
 hit_bonus = 1
 cost = 1000
 encumbrance = 2
@@ -358,6 +381,7 @@ attributes = ["Dexterity"]
 damage = "2d12"
 range = [100, 300]
 magazine = 6
+ammunition = { item = "Power cell, type A" }
 hit_bonus = 1
 cost = 1250
 encumbrance = 2
@@ -507,6 +531,7 @@ attributes = ["Dexterity"]
 damage = "3d6"
 range = [500, 2000]
 magazine = 10
+ammunition = { credits = 25 }
 suppresses = true
 cost = 5000
 encumbrance = 3
@@ -522,6 +547,7 @@ attributes = ["Dexterity"]
 damage = "3d10"
 range = [2000, 4000]
 magazine = 1
+ammunition = { item = "Ammo, missile" }
 cost = 4000
 encumbrance = 2
 tech_level = 3
@@ -549,6 +575,7 @@ attributes = ["Dexterity"]
 damage = "3d8"
 range = [4000, 8000]
 magazine = 20
+ammunition = { credits = 50 }
 suppresses = true
 cost = 8000
 encumbrance = "mounted"
@@ -564,6 +591,7 @@ attributes = ["Dexterity"]
 damage = "3d10"
 range = [2000, 4000]
 magazine = 15
+ammunition = { item = "Power cell, type B" }
 cost = 10000
 encumbrance = "mounted"
 tech_level = 4
@@ -578,6 +606,7 @@ attributes = ["Dexterity"]
 damage = "3d6"
 range = [4000, 8000]
 magazine = 10
+ammunition = { credits = 150 }
 suppresses = true
 cost = 20000
 encumbrance = "mounted"
@@ -593,6 +622,7 @@ attributes = ["Dexterity"]
 damage = "2d12"
 range = [10, 20]
 magazine = 5
+ammunition = { credits = 200 }
 cost = 10000
 encumbrance = "mounted"
 tech_level = 4
@@ -607,6 +637,7 @@ attributes = ["Dexterity"]
 damage = "5d12"
 range = [1000, 2000]
 magazine = 5
+ammunition = { item = "Power cell, type B" }
 cost = 75000
 encumbrance = "mounted"
 tech_level = 5

@@ -169,6 +169,7 @@ export function ImportScreen(props: {
                   inspection={report.inspection}
                   content={content}
                   locked={false}
+                  gearLocked={false}
                   change={(make) => {
                     const now = latest.current;
                     if (now && "snapshot" in now) void correct({ snapshot: { ...now.snapshot, ...make(now.snapshot) } });

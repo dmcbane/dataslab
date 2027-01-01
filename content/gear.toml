@@ -6,6 +6,7 @@ page = 71
 cost = 10
 encumbrance = 1
 bundle = 3
+rounds = 20
 tech_level = 2
 text = "A few worlds are too primitive or too resource-poor to manufacture ammunition, but the vast majority of worlds provide cartridges in almost every conceivable caliber and make. Most local gunsmiths can load ammunition to any specification required by a buyer."
 
@@ -14,6 +15,7 @@ name = "Ammo, missile"
 page = 71
 cost = 50
 encumbrance = 1
+rounds = 1
 tech_level = 3
 text = "Some characters might have reason to pack along a man-portable rocket launcher, or have one mounted on their favorite gravcar. Heavy weapons and their ammunition are usually outlawed for civilians on most worlds, but this price is for locales where missiles can be bought."
 
@@ -23,6 +25,7 @@ page = 71
 cost = 10
 encumbrance = 1
 bundle = 3
+rechargeable = true
 tech_level = 4
 text = "Power cells are small cylindrical objects designed to take and hold electrical charges. Type A cells are usually used for personal equipment, and the larger type B cells for vehicles and heavy gear. The engineering for the cells is substantially different, and they cannot be exchanged or recharge each other without a trained tech's modifications or a converter unit. Power cells can be recharged off a ship's power plant or other grid. Recharging requires 30 minutes for a type A cell or 24 hours for a type B cell."
 
@@ -31,6 +34,7 @@ name = "Power cell, type B"
 page = 71
 cost = 100
 encumbrance = 1
+rechargeable = true
 tech_level = 4
 text = "Power cells are small cylindrical objects designed to take and hold electrical charges. Type A cells are usually used for personal equipment, and the larger type B cells for vehicles and heavy gear. The engineering for the cells is substantially different, and they cannot be exchanged or recharge each other without a trained tech's modifications or a converter unit. Power cells can be recharged off a ship's power plant or other grid. Recharging requires 30 minutes for a type A cell or 24 hours for a type B cell."
 
@@ -239,6 +243,7 @@ name = "Backpack (TL0)"
 page = 75
 cost = 5
 encumbrance = 1
+worn = true
 tech_level = 0
 text = "TL4 versions of this item are effectively without encumbrance, albeit they cost 50 credits. A worn backpack counts as a readied item, though objects stowed inside it still require the usual round to dig free. Characters without backpacks or similar carrying devices might have difficulty justifying the hauling of large amounts of gear."
 

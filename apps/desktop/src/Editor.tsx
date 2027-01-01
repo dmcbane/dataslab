@@ -4,9 +4,11 @@ import { Advancement, type Leaving } from "./Advancement";
 import { Trouble } from "./bits";
 import { CreationSteps } from "./CreationSteps";
 import { AREAS, STEPS } from "./names";
+import { Play } from "./Play";
 import { isFailure, Saver, type SaveState } from "./saver";
 import { SheetView } from "./SheetView";
 import { SnapshotAreas } from "./SnapshotAreas";
+import type { Action } from "./types/Action";
 import type { Content } from "./types/Content";
 import type { Draft } from "./types/Draft";
 import type { Event } from "./types/Event";
@@ -17,10 +19,13 @@ import type { Start } from "./types/Start";
 import type { Status } from "./types/Status";
 import type { Step } from "./types/Step";
 
-export type Tab = "creation" | "levels";
+export type Tab = "creation" | "levels" | "play";
 
-/** Levels first, once there are any. */
-export const firstTab = ({ career }: Draft): Tab => (career.locked ? "levels" : "creation");
+/** Where the character was left: at the table, or with levels once there are any. */
+export const firstTab = ({ career, playing }: Draft): Tab => {
+  if (playing?.log.some((past) => !past.undone)) return "play";
+  return career.locked ? "levels" : "creation";
+};
 
 const isOpen = ({ status }: { status: Status }) => !["done", "optional", "allowed"].includes(status);
 
@@ -43,7 +48,9 @@ export function Editor(props: {
 }) {
   const { draft, content, tab } = props;
   const [career, setCareer] = useState(draft.career);
+  const [playing, setPlaying] = useState(draft.playing);
   const { locked } = career;
+  const gearLocked = playing?.tracks_gear ?? false;
   const [start, setStart] = useState(draft.start);
   const [report, setReport] = useState(draft.report);
   const [state, setState] = useState<SaveState>({ kind: "saved" });
@@ -66,6 +73,7 @@ export function Editor(props: {
           saved: (answer) => {
             setReport(answer.report);
             setCareer(answer.career);
+            setPlaying(answer.playing);
           },
         },
       ),
@@ -101,6 +109,20 @@ export function Editor(props: {
     if (!(await saver.flush())) return;
     props.onRecorded(await api.recordEvent(draft.id, saver.revision, event));
   };
+  /** What happens at the table doesn't begin anew, so nothing typed is lost. */
+  const played = (now: Draft) => {
+    setCareer(now.career);
+    setPlaying(now.playing);
+    return now.revision;
+  };
+  const play = (action: Action, reason: string | null) =>
+    saver.act(async (revision) => {
+      const answer = await api.play(draft.id, revision, action, reason);
+      if ("against" in answer) return { revision: null, answer: answer.against };
+      return { revision: played(answer.done), answer: null };
+    });
+  const undoPlay = () =>
+    saver.act(async (revision) => ({ revision: played(await api.undoPlay(draft.id, revision)), answer: null }));
   /** Does it at once, or asks first if there's a level-up that would be lost. */
   const unlessStarted = (next: () => void) => {
     if (started.current) setLeaving(() => next);
@@ -142,7 +164,7 @@ export function Editor(props: {
           </button>
           <h1>{name || (imported ? "Unnamed character" : "New character")}</h1>
         </div>
-        {tab === "creation" && !locked && !imported && (
+        {tab === "creation" && !locked && !gearLocked && !imported && (
           <div className="row tools">
             {before !== null && (
               <button
@@ -174,9 +196,9 @@ export function Editor(props: {
         </Trouble>
       )}
       <nav className="tabs" aria-label="Parts of the character">
-        {(["creation", "levels"] as const).map((to) => (
+        {(["creation", "levels", "play"] as const).map((to) => (
           <button key={to} aria-current={tab === to ? "page" : undefined} onClick={() => show(to)}>
-            {to === "levels" ? "Levels and training" : imported ? "Imported sheet" : "Level 1"}
+            {{ creation: imported ? "Imported sheet" : "Level 1", levels: "Levels and training", play: "Play" }[to]}
           </button>
         ))}
       </nav>
@@ -197,6 +219,17 @@ export function Editor(props: {
               started.current = isStarted;
             }}
           />
+        ) : tab === "play" ? (
+          <Play
+            playing={playing}
+            open={openParts(report)}
+            imported={imported}
+            content={content}
+            onPlay={play}
+            onUndo={undoPlay}
+            onRecord={record}
+            onReload={props.onReload}
+          />
         ) : (
           <div className="steps">
             {locked && (
@@ -205,12 +238,19 @@ export function Editor(props: {
                 them. Undo that to change them. {imported ? "Name, goal and notes" : "Name and goal"} can change any time.
               </p>
             )}
+            {gearLocked && !locked && (
+              <p className="notice">
+                Gear and credits are tracked under Play now, so what the character began with is locked. Undo what changed
+                them there to change it here.
+              </p>
+            )}
             {"creation" in start && "review" in report && (
               <CreationSteps
                 creation={start.creation}
                 review={report.review}
                 content={content}
                 locked={locked}
+                gearLocked={gearLocked}
                 change={(make) =>
                   change((from) => ("creation" in from ? { creation: { ...from.creation, ...make(from.creation) } } : from))
                 }
@@ -223,6 +263,7 @@ export function Editor(props: {
                 inspection={report.inspection}
                 content={content}
                 locked={locked}
+                gearLocked={gearLocked}
                 change={(make) =>
                   change((from) => ("snapshot" in from ? { snapshot: { ...from.snapshot, ...make(from.snapshot) } } : from))
                 }

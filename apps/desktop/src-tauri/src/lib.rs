@@ -12,6 +12,7 @@ use dataslab_core::content::Content;
 use dataslab_core::creation::{
     ClassChoice, Creation, Review, Status, Step, StepReport, at_random, review,
 };
+use dataslab_core::play::{Action, Outcome, Played, Playing, act, playing};
 use dataslab_core::snapshot::{Area, Snapshot, inspect};
 use dataslab_data::{Campaign, Error, Stored};
 use dataslab_import::{Claim, Difference, Import, compare, from_link, from_pdf};
@@ -115,6 +116,18 @@ pub struct Draft {
     start: Start,
     report: Report,
     career: Career,
+    /// Missing while the start isn't finished.
+    playing: Option<Playing>,
+}
+
+/// What came of an action at the table.
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum PlayAnswer {
+    Done(Box<Draft>),
+    /// The rules it breaks. It needs a reason of the GM.
+    Against(Vec<String>),
 }
 
 #[derive(Debug, Serialize)]
@@ -124,6 +137,7 @@ pub struct Saved {
     revision: i64,
     report: Report,
     career: Career,
+    playing: Option<Playing>,
 }
 
 /// How complete the start is. The screens have the start itself, so it isn't in here.
@@ -247,6 +261,7 @@ fn draft(stored: Stored, content: &Content) -> Answer<Draft> {
         revision: stored.revision,
         report: Report::of(&character.start, content),
         career: career(&character, content),
+        playing: playing(&character, content),
         start: character.start,
     })
 }
@@ -324,12 +339,14 @@ fn save_character(desk: State<'_, Desk>, id: i64, revision: i64, start: Start) -
         revision,
         report,
         career,
+        playing,
         ..
     } = draft(campaign.character(id)?, &desk.content)?;
     Ok(Saved {
         revision,
         report,
         career,
+        playing,
     })
 }
 
@@ -376,16 +393,59 @@ fn preview_event(desk: State<'_, Desk>, id: i64, event: Event) -> Answer<Preview
 fn record_event(desk: State<'_, Desk>, id: i64, revision: i64, event: Event) -> Answer<Draft> {
     let open = desk.lock();
     let campaign = &there(&open)?.1;
-    let stored = campaign.character(id)?;
-    if stored.revision != revision {
-        return Err(Error::ChangedElsewhere.into());
-    }
-    let character = stored.character.map_err(Error::Unreadable)?;
+    let character = current(campaign, id, revision)?;
     let against = obstacles(&character, &event, &desk.content);
     if !against.is_empty() {
         return Err(Failure::other(against.join(". ")));
     }
     campaign.append(id, revision, &event)?;
+    draft(campaign.character(id)?, &desk.content)
+}
+
+/// The character as it was read before.
+fn current(campaign: &Campaign, id: i64, revision: i64) -> Answer<Character> {
+    let stored = campaign.character(id)?;
+    if stored.revision != revision {
+        return Err(Error::ChangedElsewhere.into());
+    }
+    Ok(stored.character.map_err(Error::Unreadable)?)
+}
+
+/// Does something at the table. Without a reason, nothing that breaks a rule is done.
+#[tauri::command(async)]
+fn play(
+    desk: State<'_, Desk>,
+    id: i64,
+    revision: i64,
+    action: Action,
+    reason: Option<String>,
+) -> Answer<PlayAnswer> {
+    let open = desk.lock();
+    let campaign = &there(&open)?.1;
+    let character = current(campaign, id, revision)?;
+    let Outcome { mut deed, against } =
+        act(&character, &action, &desk.content).map_err(Failure::other)?;
+    if !against.is_empty() {
+        let reason = reason.map(|reason| reason.trim().to_owned());
+        deed.reason = reason.filter(|reason| !reason.is_empty());
+        if deed.reason.is_none() {
+            return Ok(PlayAnswer::Against(against));
+        }
+    }
+    campaign.play(id, revision, &Played::Deed(deed))?;
+    let now = draft(campaign.character(id)?, &desk.content)?;
+    Ok(PlayAnswer::Done(Box::new(now)))
+}
+
+/// Takes back the last thing that was done at the table.
+#[tauri::command(async)]
+fn undo_play(desk: State<'_, Desk>, id: i64, revision: i64) -> Answer<Draft> {
+    let open = desk.lock();
+    let campaign = &there(&open)?.1;
+    if !current(campaign, id, revision)?.has_played() {
+        return Err(Failure::other("There's nothing to undo"));
+    }
+    campaign.play(id, revision, &Played::Undo)?;
     draft(campaign.character(id)?, &desk.content)
 }
 
@@ -425,6 +485,8 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             save_character,
             preview_event,
             record_event,
+            play,
+            undo_play,
             delete_character,
             random_choices,
             read_sheet,

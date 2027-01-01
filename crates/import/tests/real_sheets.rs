@@ -27,12 +27,22 @@ fn pdfs(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
+fn pdf_text(path: &Path) -> String {
+    let output = std::process::Command::new("pdftotext")
+        .args([path.as_os_str(), "-".as_ref()])
+        .output()
+        .expect("pdftotext");
+    assert!(output.status.success(), "{}", path.display());
+    String::from_utf8(output.stdout).unwrap()
+}
+
 #[test]
 #[ignore = "needs the players' own sheets in vendor/characters/, see `make test-sheets`"]
 fn real_sheets_are_read() {
     let content = built_in().unwrap();
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/characters");
     let mut lines = Vec::new();
+    let mut weighed = 0;
     for path in pdfs(&folder) {
         let file = path.file_name().unwrap().to_string_lossy();
         let mut line = |text: String| lines.push(format!("{file}: {text}"));
@@ -59,6 +69,23 @@ fn real_sheets_are_read() {
         for report in inspect(&snapshot, &content) {
             for note in report.notes {
                 line(format!("{:?}: {}", report.step, note.text));
+            }
+        }
+
+        // Freebooter prints what it counts as Readied and Stowed.
+        let text = pdf_text(&path);
+        let printed = |label: &str| -> Option<u32> {
+            let after = text.split_once(label)?.1.trim_start();
+            let end = after.find(|c: char| !c.is_ascii_digit())?;
+            after[..end].parse().ok()
+        };
+        if let (Some(readied), Some(stowed)) = (printed("Readied Items:"), printed("Stowed Items:"))
+        {
+            let sheet = career(&Character::new(snapshot.clone()), &content).sheet;
+            weighed += 1;
+            let ours = sheet.carrying.unwrap().load;
+            if (ours.readied, ours.stowed) != (readied, stowed) {
+                line(format!("carries {readied} and {stowed}, here {ours:?}"));
             }
         }
 
@@ -90,6 +117,8 @@ fn real_sheets_are_read() {
         assert_eq!(next.level, level + 1);
         assert!(hit_points(next.sheet) > now, "{file}");
     }
+    assert!(weighed > 0, "no sheet says what's carried");
+    println!("{weighed} sheets compared by encumbrance");
     let found = lines.join("\n") + "\n";
     println!("{found}");
     let known = folder.join("known_import.txt");

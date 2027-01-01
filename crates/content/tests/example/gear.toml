@@ -5,6 +5,7 @@ text = "For eating or throwing."
 cost = 1
 encumbrance = 1
 bundle = 3
+rounds = 4
 tech_level = 0
 
 [[gear]]

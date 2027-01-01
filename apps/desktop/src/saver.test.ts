@@ -69,3 +69,49 @@ test("leaving waits for what isn't saved yet", async () => {
   await leaving;
   assert.equal(left, true);
 });
+
+test("quick clicks each happen, in order, with the revision of the one before", async () => {
+  const { calls, saver } = slow();
+  const revisions: number[] = [];
+  const hit = () =>
+    saver.act(async (revision) => {
+      revisions.push(revision);
+      await settle();
+      return { revision: revision + 1, answer: `hit ${revisions.length}` };
+    });
+  // What was changed before has to be there first.
+  saver.change("a");
+  const hits = [hit(), hit()];
+  let left = false;
+  const leaving = saver.flush().then(() => (left = true));
+  calls[0].done();
+  assert.equal(await hits[0], "hit 1");
+  assert.equal(left, false);
+  assert.equal(await hits[1], "hit 2");
+  assert.deepEqual(revisions, [2, 3]);
+  await leaving;
+  saver.change("b");
+  assert.equal(calls[1].revision, 4);
+});
+
+test("an action that fails doesn't keep the next from happening", async () => {
+  const { saver, states } = slow();
+  const fails = saver.act(() => Promise.reject(new Error("There's none left")));
+  // One that breaks a rule changes nothing either.
+  const asks = saver.act(async () => ({ revision: null, answer: "why?" }));
+  const works = saver.act(async (revision) => ({ revision: revision + 1, answer: revision }));
+  await assert.rejects(fails, /none left/);
+  assert.equal(await asks, "why?");
+  assert.equal(await works, 1);
+  assert.equal(saver.revision, 2);
+  // It's for the caller to show.
+  assert.ok(states.every((state) => state.kind !== "failed"));
+});
+
+test("nothing happens on top of what couldn't be saved", async () => {
+  const { calls, saver } = slow();
+  saver.change("a");
+  const hit = saver.act(async () => assert.fail("it isn't saved"));
+  calls[0].fail({ kind: "other", message: "The disk is full" });
+  await assert.rejects(hit, { message: "The disk is full" });
+});

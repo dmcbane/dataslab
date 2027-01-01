@@ -4,11 +4,12 @@ use serde::Serialize;
 
 use super::ClassChoice;
 use super::picks::discipline;
-use super::review::{Owned, Scores, Taken};
-use crate::content::{Armor, Content, Dice, Effect, Weapon};
+use super::review::{Scores, Taken, strength};
+use crate::content::{Armor, Content, Dice, Effect, Encumbrance, Price, Weapon};
+use crate::play::{Place, Thing, load};
 use crate::{
-    Attribute, Attributes, Bonus, Discipline, HitPointRoll, Level, Save, SkillLevel, Source, Total,
-    attack_bonus, maximum_effort, maximum_hit_points_since, save,
+    Attribute, Attributes, Bonus, Carrying, Discipline, HitPointRoll, Level, Save, SkillLevel,
+    Source, Total, attack_bonus, carrying, maximum_effort, maximum_hit_points_since, save,
 };
 
 /// A character as far as it's made. Numbers that can't be known yet are missing.
@@ -24,13 +25,16 @@ pub struct Sheet {
     pub hit_points: Option<Total>,
     /// Also missing for those without psychic powers.
     pub effort: Option<Total>,
-    /// With the best armor and shield owned.
+    /// With the best armor and shield that are Readied.
     pub armor_class: Option<Total>,
     /// By name, psychic ones last.
     pub skills: Vec<SkillLine>,
     pub foci: Vec<FocusLine>,
     pub techniques: Vec<String>,
+    /// With everything that's carried, and bare hands last.
     pub attacks: Vec<Attack>,
+    /// Missing while Strength is.
+    pub carrying: Option<Carrying>,
     pub items: Vec<Item>,
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub credits: Option<i64>,
@@ -69,6 +73,8 @@ pub struct Attack {
     pub damage: String,
     /// Such as "2 to AC 15 or less".
     pub shock: Option<String>,
+    /// It has to be Readied first.
+    pub stowed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -78,7 +84,11 @@ pub struct Item {
     /// What the book calls it, if the package has another name for it.
     pub of: Option<String>,
     pub count: u32,
+    pub place: Place,
 }
+
+/// A level and the hit points up to there.
+type Earlier = Option<(u8, i32)>;
 
 /// What a character is at some point, without the numbers that follow from it.
 #[derive(Clone)]
@@ -88,6 +98,8 @@ pub(crate) struct State<'a> {
     pub own: Option<Discipline>,
     pub level: u8,
     pub scores: Scores,
+    /// Points of each that are lost at the moment. The scores are without them.
+    pub lost: [i32; 6],
     /// Levels by skill or discipline.
     pub skills: BTreeMap<String, u8>,
     pub foci: Vec<Taken<'a>>,
@@ -96,14 +108,36 @@ pub(crate) struct State<'a> {
     pub wild: Option<Discipline>,
     /// The last level whose rolls aren't known, with the hit points of then, but for what class and foci add for
     /// each level.
-    pub before: Option<(u8, i32)>,
+    pub before: Earlier,
     /// One for each level after that.
     pub rolls: Vec<HitPointRoll>,
-    pub items: Vec<Owned>,
+    pub items: Vec<Thing>,
     pub credits: Option<i64>,
 }
 
 impl State<'_> {
+    /// Negative points come back.
+    pub fn lose(&mut self, attribute: Attribute, points: i32) {
+        let at = attribute as usize;
+        self.lost[at] += points;
+        self.scores[at] = (self.scores[at].take()).map(|score| score.plus(Source::Lost, -points));
+    }
+
+    /// While points of Constitution are lost, no die counts with a better modifier than the one that's left.
+    fn weakened(&self) -> Option<(Earlier, Vec<HitPointRoll>)> {
+        const AT: usize = Attribute::Constitution as usize;
+        let now = self.modifier(Attribute::Constitution)?;
+        if self.lost[AT] == 0 {
+            return None;
+        }
+        let whole = self.scores[AT].clone()?.plus(Source::Lost, self.lost[AT]);
+        let former = modifier(&whole)?;
+        let before = (self.before)
+            .map(|(level, points)| (level, points - i32::from(level) * (former - now).max(0)));
+        let rolls = self.rolls.iter().map(|roll| roll.at_most(now)).collect();
+        Some((before, rolls))
+    }
+
     /// The bonuses of foci, such as hit points per level.
     fn bonuses(&self, of: fn(&Effect) -> Option<i32>) -> Vec<Bonus> {
         (self.foci.iter())
@@ -150,7 +184,9 @@ impl Sheet {
                 return None;
             }
             let per_level = bonuses(hit_points_per_level);
-            maximum_hit_points_since(made.before, class?, &made.rolls, &per_level).ok()
+            let (before, rolls) =
+                (made.weakened()).unwrap_or_else(|| (made.before, made.rolls.clone()));
+            maximum_hit_points_since(before, class?, &rolls, &per_level).ok()
         };
         let effort = || {
             if !made.class?.is_psychic() {
@@ -191,23 +227,26 @@ impl Sheet {
             skills,
             foci: made.foci.iter().map(Taken::line).collect(),
             attacks: (made.items.iter())
-                .filter_map(|owned| {
-                    let weapon = content.weapons.iter().find(|w| w.name == owned.item)?;
-                    let name = owned.called.as_ref().unwrap_or(&weapon.name);
-                    Some(strike(
-                        name,
-                        weapon,
-                        made,
-                        attributes.as_ref(),
-                        attack.as_ref(),
-                    ))
+                .filter(|thing| thing.place != Place::Elsewhere)
+                .filter_map(|thing| {
+                    let weapon = thing.weapon(content)?;
+                    let stowed = thing.place == Place::Stowed;
+                    Some((thing.shown(), weapon, stowed))
+                })
+                .chain(unarmed(content).map(|weapon| (weapon.name.as_str(), weapon, false)))
+                .map(|(name, weapon, stowed)| Attack {
+                    stowed,
+                    ..strike(name, weapon, made, attributes.as_ref(), attack.as_ref())
                 })
                 .collect(),
+            carrying: strength(&made.scores)
+                .map(|strength| carrying(strength, load(&made.items, content))),
             items: (made.items.iter())
-                .map(|owned| Item {
-                    name: owned.called.as_ref().unwrap_or(&owned.item).clone(),
-                    of: owned.called.as_ref().map(|_| owned.item.clone()),
-                    count: owned.count,
+                .map(|thing| Item {
+                    name: thing.shown().to_owned(),
+                    of: thing.called.as_ref().map(|_| thing.name.clone()),
+                    count: thing.count,
+                    place: thing.place,
                 })
                 .collect(),
             attack_bonus: attack,
@@ -223,6 +262,13 @@ impl Sheet {
                 .collect(),
         }
     }
+}
+
+/// What everybody can always attack with: it has no price, and weighs nothing.
+fn unarmed(content: &Content) -> Option<&Weapon> {
+    (content.weapons.iter()).find(|weapon| {
+        (weapon.cost, weapon.encumbrance) == (Price::NotListed, Encumbrance::Items(0))
+    })
 }
 
 fn hit_points_per_level(effect: &Effect) -> Option<i32> {
@@ -251,12 +297,13 @@ fn armor_class(
     attributes: Option<&Attributes>,
     content: &Content,
 ) -> Option<Total> {
-    let owned = |shield: bool| {
+    let readied = |shield: bool| {
         (made.items.iter())
-            .filter_map(|owned| {
-                let armor: &Armor = content.armor.iter().find(|a| a.name == owned.item)?;
-                let name = owned.called.as_ref().unwrap_or(&armor.name);
-                (armor.shield == shield).then(|| (Source::Named(name.clone()), armor.armor_class))
+            .filter(|thing| thing.place == Place::Readied)
+            .filter_map(|thing| {
+                let armor: &Armor = content.armor.iter().find(|a| a.name == thing.name)?;
+                let name = Source::Named(thing.shown().to_owned());
+                (armor.shield == shield).then_some((name, armor.armor_class))
             })
             .max_by_key(|(_, armor_class)| *armor_class)
     };
@@ -273,12 +320,12 @@ fn armor_class(
             _ => None,
         })
         .max_by_key(|(_, armor_class)| *armor_class);
-    let (source, worn) = [Some((Source::Base, 10)), owned(false), innate]
+    let (source, worn) = [Some((Source::Base, 10)), readied(false), innate]
         .into_iter()
         .flatten()
         .max_by_key(|(_, armor_class)| *armor_class)?;
     let mut total = Total::default();
-    total = match owned(true) {
+    total = match readied(true) {
         Some((shield, armor_class)) if armor_class > worn => total.with(shield, armor_class),
         Some((shield, _)) => total.with(source, worn).with(shield, 1),
         None => total.with(source, worn),
@@ -333,6 +380,7 @@ fn strike(
             let points = (shock.points + modifier + from_foci).max(0);
             format!("{points} to AC {} or less", shock.armor_class)
         }),
+        stowed: false,
     }
 }
 

@@ -6,4 +6,16 @@ export type Gear = { name: string, page: number, text: string, cost: Price, encu
 /**
  * How many together have that encumbrance.
  */
-bundle: number, tech_level: number, };
+bundle: number, 
+/**
+ * Counts as Readied while it's used.
+ */
+worn: boolean, 
+/**
+ * How many loose rounds it holds.
+ */
+rounds: number | null, 
+/**
+ * A cell, which fills a magazine whatever its size.
+ */
+rechargeable: boolean, tech_level: number, };

@@ -1,5 +1,7 @@
 import { Figure, Prose } from "./bits";
+import { LOADS, PLACES } from "./names";
 import { explain, signed } from "./text";
+import type { Carrying } from "./types/Carrying";
 import type { Content } from "./types/Content";
 import type { Sheet } from "./types/Sheet";
 
@@ -72,6 +74,7 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
               <li key={`${at}/${attack.name}`}>
                 <strong>{attack.name}</strong> {attack.hit && `${signed(attack.hit.value)} to hit, `}
                 {attack.damage} damage{attack.shock && `, Shock ${attack.shock}`}
+                {attack.stowed && <span className="quiet">, stowed</span>}
                 {attack.hit && <small>To hit: {explain(attack.hit)}</small>}
               </li>
             ))}
@@ -81,12 +84,14 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
       {(sheet.items.length > 0 || sheet.credits !== null) && (
         <>
           <h3>Gear</h3>
+          {sheet.carrying && <Load carrying={sheet.carrying} />}
           <ul className="items">
             {sheet.items.map((item, at) => (
               <li key={`${at}/${item.name}`}>
                 {item.count > 1 && `${item.count} × `}
                 {item.name}
                 {item.of && <span className="quiet"> ({item.of})</span>}
+                {item.place !== "stowed" && <span className="quiet">, {PLACES[item.place].toLowerCase()}</span>}
               </li>
             ))}
             {sheet.credits !== null && <li>{sheet.credits} credits</li>}
@@ -94,6 +99,18 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
         </>
       )}
     </aside>
+  );
+}
+
+/** What's carried, and how far somebody gets with it. */
+export function Load({ carrying }: { carrying: Carrying }) {
+  const { load, readied, stowed, level } = carrying;
+  const metres = { unencumbered: 10, light: 7, heavy: 5, too_much: null }[level];
+  return (
+    <p className={level === "too_much" ? "warning" : undefined}>
+      Readied {load.readied} of {readied.unencumbered}, Stowed {load.stowed} of {stowed.unencumbered}. {LOADS[level]}
+      {metres !== null && `, ${metres} m with a Move action`}.
+    </p>
   );
 }
 

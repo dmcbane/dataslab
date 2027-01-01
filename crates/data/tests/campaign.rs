@@ -6,8 +6,9 @@ mod made;
 use std::path::PathBuf;
 
 use dataslab_content::built_in;
-use dataslab_core::advance::{Event, Gain, Points, Start, What, career, obstacles};
-use dataslab_core::creation::{ClassChoice, Creation, Status, Step, review};
+use dataslab_core::advance::{Character, Event, Gain, Points, Start, What, career, obstacles};
+use dataslab_core::creation::{ClassChoice, Creation, Equipment, Status, Step, review};
+use dataslab_core::play::{Action, Place, Played, Until, act, playing};
 use dataslab_core::snapshot::{Belonging, KnownFocus, Snapshot};
 use dataslab_data::{Campaign, Error, Stored};
 use made::{focus, of_class, scholar};
@@ -129,7 +130,7 @@ fn other_files_are_refused() {
 fn a_newer_campaign_is_refused() {
     let (_folder, path) = place();
     Campaign::create(&path, "Test").unwrap();
-    tamper(&path, "PRAGMA user_version = 3");
+    tamper(&path, "PRAGMA user_version = 4");
     let error = Campaign::open(&path).err().unwrap();
     assert!(matches!(error, Error::Newer), "{error}");
 }
@@ -143,6 +144,7 @@ fn a_changed_schema_is_refused() {
         "ALTER TABLE characters ADD COLUMN extra TEXT",
         "DROP TABLE campaign",
         "DROP TABLE events",
+        "DROP TABLE play",
         "CREATE TRIGGER t AFTER INSERT ON events BEGIN DELETE FROM characters; END",
     ] {
         let (_folder, path) = place();
@@ -226,13 +228,21 @@ fn unreadable_characters_are_reported() {
         ),
         // Leaving one out would change everything after it.
         ("DELETE FROM events WHERE number = 1", "event 1"),
+        ("UPDATE play SET format = 2 WHERE character = 1", "newer"),
+        (
+            "UPDATE play SET deed = '{\"party\": 7}' WHERE character = 1",
+            "party",
+        ),
+        ("DELETE FROM play WHERE number = 1", "deed 1"),
     ] {
         let (_folder, path) = place();
         let campaign = Campaign::create(&path, "Test").unwrap();
         let broken = campaign.add(scholar()).unwrap();
         campaign.add(scholar()).unwrap();
         let revision = campaign.append(1, 1, &level_2(3)).unwrap();
-        campaign.append(1, revision, &Event::Undo).unwrap();
+        let revision = campaign.append(1, revision, &Event::Undo).unwrap();
+        let revision = campaign.play(1, revision, &hurt(1)).unwrap();
+        campaign.play(1, revision, &Played::Undo).unwrap();
         campaign.close().unwrap();
         tamper(&path, sql);
 
@@ -323,16 +333,20 @@ fn an_event_needs_the_last_revision() {
     assert!(matches!(error, Err(Error::ChangedElsewhere)), "{error:?}");
     let kept = here.character(stored.id).unwrap();
     assert_eq!(kept.character.unwrap().events, [level_2(1)]);
-    here.delete(stored.id, kept.revision).unwrap();
+    let revision = here.play(stored.id, kept.revision, &hurt(1)).unwrap();
+    let error = here.play(stored.id, kept.revision, &hurt(1));
+    assert!(matches!(error, Err(Error::ChangedElsewhere)), "{error:?}");
+    here.delete(stored.id, revision).unwrap();
     let error = here.append(stored.id, kept.revision, &level_2(6));
     assert!(matches!(error, Err(Error::NoCharacter)), "{error:?}");
     here.close().unwrap();
     there.close().unwrap();
     let file = Connection::open(&path).unwrap();
-    let left = file.query_row("SELECT count(*) FROM events", [], |row| {
-        row.get::<_, i64>(0)
-    });
-    assert_eq!(left.unwrap(), 0);
+    for table in ["events", "play"] {
+        let sql = format!("SELECT count(*) FROM {table}");
+        let left = file.query_row(&sql, [], |row| row.get::<_, i64>(0));
+        assert_eq!(left.unwrap(), 0, "{table}");
+    }
 }
 
 /// The levels after it were built on it.
@@ -390,6 +404,107 @@ fn files_of_version_1_are_brought_up_to_date() {
     assert_eq!(again[1], all[1]);
 }
 
+/// The file was written by Dataslab 0.5.0.
+#[test]
+fn files_of_version_2_are_brought_up_to_date() {
+    let content = built_in().unwrap();
+    let (_folder, path) = place();
+    std::fs::copy("tests/files/version-2.slab", &path).unwrap();
+    let campaign = Campaign::open(&path).unwrap();
+    assert_eq!(campaign.name().unwrap(), "Made with 0.5.0");
+    let all = campaign.characters().unwrap();
+    let warrior = all[0].character.as_ref().unwrap();
+    assert_eq!(career(warrior, &content).level, 2);
+    let Start::Snapshot(clerk) = &all[1].character.as_ref().unwrap().start else {
+        panic!("it was made here")
+    };
+    // There was no place for things then.
+    assert_eq!((clerk.items[0].count, clerk.items[0].place), (2, None));
+    campaign.play(all[0].id, all[0].revision, &hurt(1)).unwrap();
+    campaign.close().unwrap();
+    let again = Campaign::open(&path).unwrap().characters().unwrap();
+    assert_eq!(again[0].character.as_ref().unwrap().play, [hurt(1)]);
+    assert_eq!(again[1], all[1]);
+}
+
+/// A deed as the rules make it.
+fn deed(character: &Character, action: Action) -> Played {
+    let content = built_in().unwrap();
+    Played::Deed(act(character, &action, &content).unwrap().deed)
+}
+
+fn hurt(points: u32) -> Played {
+    deed(
+        &Character::new(scholar()),
+        Action::Hurt {
+            points,
+            lethal: true,
+        },
+    )
+}
+
+#[test]
+fn play_is_the_same_after_reopening() {
+    let content = built_in().unwrap();
+    let (_folder, path) = place();
+    let campaign = Campaign::create(&path, "Test").unwrap();
+    let stored = campaign.add(of_class(ClassChoice::Psychic)).unwrap();
+    let mut made = stored.character.unwrap();
+    let mut revision = stored.revision;
+    for action in [
+        Action::Hurt {
+            points: 2,
+            lethal: true,
+        },
+        Action::Commit {
+            what: "Só \"said\" the GM'); --".into(),
+            until: Until::Day,
+        },
+        Action::Credits {
+            change: -5,
+            what: "Tea".into(),
+        },
+    ] {
+        made.play.push(deed(&made, action));
+        revision = (campaign.play(stored.id, revision, made.play.last().unwrap())).unwrap();
+    }
+    made.play.push(Played::Undo);
+    campaign.play(stored.id, revision, &Played::Undo).unwrap();
+    campaign.close().unwrap();
+
+    let again = Campaign::open(&path).unwrap().character(stored.id).unwrap();
+    let again = again.character.unwrap();
+    assert_eq!(again, made);
+    assert_eq!(playing(&again, &content), playing(&made, &content));
+}
+
+#[test]
+fn gear_is_locked_once_it_has_changed() {
+    let (_folder, path) = place();
+    let campaign = Campaign::create(&path, "Test").unwrap();
+    let Stored { id, revision, .. } = campaign.add(scholar()).unwrap();
+    // Anything else than gear locks nothing.
+    let revision = campaign.play(id, revision, &hurt(1)).unwrap();
+    let mut richer = scholar();
+    richer.equipment = Some(Equipment::Package {
+        name: "Blade".into(),
+    });
+    let revision = campaign.save(id, revision, richer.clone()).unwrap();
+    let pay = Action::Credits {
+        change: -1,
+        what: String::new(),
+    };
+    let pay = deed(&Character::new(richer.clone()), pay);
+    let revision = campaign.play(id, revision, &pay).unwrap();
+    let error = campaign.save(id, revision, scholar());
+    assert!(matches!(error, Err(Error::GearLocked)), "{error:?}");
+    let mut sturdier = richer;
+    sturdier.hit_die = Some(6);
+    let revision = campaign.save(id, revision, sturdier).unwrap();
+    let revision = campaign.play(id, revision, &Played::Undo).unwrap();
+    campaign.save(id, revision, scholar()).unwrap();
+}
+
 /// It's looked at before anything in it is used or changed.
 #[test]
 fn a_changed_file_of_version_1_is_refused() {
@@ -433,6 +548,7 @@ fn taken_over() -> Snapshot {
             name: "Lucky coin".into(),
             called: Some("Old Faithful".into()),
             count: 2,
+            place: Some(Place::Elsewhere),
         }],
         credits: Some(-5),
     }

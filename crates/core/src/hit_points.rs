@@ -18,6 +18,14 @@ impl HitPointRoll {
         })
     }
 
+    /// As if the Constitution modifier had been no better than this.
+    pub(crate) fn at_most(&self, constitution: i32) -> Self {
+        Self {
+            dice: self.dice.clone(),
+            constitution: self.constitution.min(constitution),
+        }
+    }
+
     /// What a class adds for each level.
     pub(crate) fn of_class(class: Class) -> i32 {
         match class {

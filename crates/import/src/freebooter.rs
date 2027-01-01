@@ -1,6 +1,7 @@
 //! The PDFs of SWN Freebooter. They have no fields, only text, which is read by its labels.
 
 use dataslab_core::content::Content;
+use dataslab_core::play::Place;
 use dataslab_core::snapshot::Belonging;
 use dataslab_core::{Attribute, creation::ClassChoice};
 
@@ -274,10 +275,18 @@ fn powers(entry: &str, reading: &mut Reading, content: &Content) -> Option<()> {
 }
 
 fn belongings(labels: &mut Labels<'_>, reading: &mut Reading, content: &Content) -> Option<()> {
-    for label in ["Stowed:", "Cached:", "Credits:"] {
-        let text = labels.before(label)?;
+    for (next, place) in [
+        ("Stowed:", Place::Readied),
+        ("Cached:", Place::Stowed),
+        ("Credits:", Place::Elsewhere),
+    ] {
+        let text = labels.before(next)?;
         if let Some(text) = filled(text) {
-            reading.snapshot.items.extend(items(text, content));
+            let items = items(text, content).into_iter().map(|item| Belonging {
+                place: Some(place),
+                ..item
+            });
+            reading.snapshot.items.extend(items);
         }
     }
     let credits = labels.word();

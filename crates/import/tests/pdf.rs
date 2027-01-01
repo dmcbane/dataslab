@@ -8,6 +8,7 @@ use dataslab_content::built_in;
 use dataslab_core::advance::{Points, Start};
 use dataslab_core::content::Content;
 use dataslab_core::creation::ClassChoice;
+use dataslab_core::play::Place;
 use dataslab_core::snapshot::Snapshot;
 use dataslab_import::{Error, Import, compare, from_pdf};
 use made::{PAGE, form, printed};
@@ -252,6 +253,38 @@ fn saved_points_of_a_form() {
     assert_eq!(of("Expert"), (None, asked));
 }
 
+/// Where a sheet says its things are.
+fn places(snapshot: &Snapshot) -> Vec<Option<Place>> {
+    snapshot.items.iter().map(|item| item.place).collect()
+}
+
+#[test]
+fn a_form_says_where_things_are() {
+    let (_, snapshot) = read(&form(&[
+        ("Name", "Test"),
+        ("Strength Score", "10"),
+        ("Ready Item 1", "Compad"),
+        ("Stowed Item 1", "Laser rifle"),
+        ("Stowed Item 2", "Lift"),
+        ("Stored Gear 1", "Metatool"),
+        ("Free Equipment 1", "Lucky coin"),
+        // Worn or wielded, whatever the other lists say.
+        ("Weapon 1", "Laser rifle"),
+        ("Armor 1", "Secure clothing"),
+    ]));
+    assert_eq!(
+        places(&snapshot),
+        [
+            Some(Place::Readied),
+            None,
+            Some(Place::Stowed),
+            Some(Place::Elsewhere),
+            None,
+            None,
+        ]
+    );
+}
+
 #[test]
 fn a_sheet_of_freebooter() {
     let notes = "Skills\nNotice (Level 1): A description.\nNotes\nWorks for the\nother side.";
@@ -287,6 +320,13 @@ fn a_sheet_of_freebooter() {
             "1 Low-light goggles",
             "1 Lucky coin",
             "2 Odd Thing",
+        ]
+    );
+    let (readied, stowed) = (Some(Place::Readied), Some(Place::Stowed));
+    assert_eq!(
+        places(&snapshot),
+        [
+            readied, readied, readied, readied, stowed, stowed, stowed, stowed
         ]
     );
     assert_eq!((snapshot.boosts, snapshot.unspent), (None, None));

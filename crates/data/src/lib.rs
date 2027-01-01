@@ -10,13 +10,18 @@ use std::mem::discriminant;
 use std::path::{Path, PathBuf};
 
 use dataslab_core::advance::{Character, Event, Start};
+use dataslab_core::play::Played;
 use rusqlite::config::DbConfig;
 use rusqlite::{
     Connection, ErrorCode, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
 };
 
 /// What each version of the tables added. SQLite keeps these texts, and they're compared, so they never change.
-const SCHEMA: [&str; 2] = [include_str!("schema.sql"), include_str!("events.sql")];
+const SCHEMA: [&str; 3] = [
+    include_str!("schema.sql"),
+    include_str!("events.sql"),
+    include_str!("play.sql"),
+];
 /// Tells campaigns from other SQLite files: "SLAB".
 const APPLICATION: i32 = 0x534C_4142;
 /// Of the tables.
@@ -27,6 +32,8 @@ const CREATION_FORMAT: i64 = 1;
 const SNAPSHOT_FORMAT: i64 = 2;
 /// Of a stored [`Event`].
 const EVENT_FORMAT: i64 = 1;
+/// Of a stored [`Played`].
+const PLAY_FORMAT: i64 = 1;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -48,6 +55,10 @@ pub enum Error {
         "While there are levels after the first, only name and goal can change. Undo them first"
     )]
     Locked,
+    #[error(
+        "The gear has changed during play, so what the character began with can't change anymore"
+    )]
+    GearLocked,
     #[error("A character that was made here can't be replaced by one from a sheet, or the reverse")]
     OtherKind,
     #[error("The character can't be read: {0}")]
@@ -175,6 +186,9 @@ impl Campaign {
         if before.has_advanced() && !before.start.has_same_choices(&start) {
             return Err(Error::Locked);
         }
+        if before.tracks_gear() && !before.start.has_same_gear(&start) {
+            return Err(Error::GearLocked);
+        }
         let sql = "UPDATE characters SET format = ?2, creation = ?3 WHERE id = ?1";
         let (format, text) = written(&start)?;
         transaction.execute(sql, params![id, format, text])?;
@@ -186,12 +200,30 @@ impl Campaign {
     /// Adds to the ledger of a character. Whether the event makes sense is for the caller to check. Returns the
     /// new revision.
     pub fn append(&self, id: i64, revision: i64, event: &Event) -> Result<i64> {
-        let transaction = writing(&self.connection)?;
-        let before = current(&transaction, id, revision)?;
         let sql = "INSERT INTO events (character, number, format, event) VALUES (?1, ?2, ?3, ?4)";
-        let number = before.events.len() as i64 + 1;
         let text = serde_json::to_string(event)?;
-        transaction.execute(sql, params![id, number, EVENT_FORMAT, text])?;
+        self.insert(id, revision, sql, |c| c.events.len(), EVENT_FORMAT, &text)
+    }
+
+    /// The same for what happens at the table.
+    pub fn play(&self, id: i64, revision: i64, played: &Played) -> Result<i64> {
+        let sql = "INSERT INTO play (character, number, format, deed) VALUES (?1, ?2, ?3, ?4)";
+        let text = serde_json::to_string(played)?;
+        self.insert(id, revision, sql, |c| c.play.len(), PLAY_FORMAT, &text)
+    }
+
+    fn insert(
+        &self,
+        id: i64,
+        revision: i64,
+        sql: &str,
+        there: fn(&Character) -> usize,
+        format: i64,
+        text: &str,
+    ) -> Result<i64> {
+        let transaction = writing(&self.connection)?;
+        let number = there(&current(&transaction, id, revision)?) as i64 + 1;
+        transaction.execute(sql, params![id, number, format, text])?;
         let revision = raise(&transaction, id)?;
         transaction.commit()?;
         Ok(revision)
@@ -204,6 +236,7 @@ impl Campaign {
             return Err(Error::ChangedElsewhere);
         }
         transaction.execute("DELETE FROM events WHERE character = ?1", [id])?;
+        transaction.execute("DELETE FROM play WHERE character = ?1", [id])?;
         transaction.execute("DELETE FROM characters WHERE id = ?1", [id])?;
         Ok(transaction.commit()?)
     }
@@ -262,30 +295,49 @@ fn read(connection: &Connection, id: i64) -> Result<Stored> {
     }))
     .optional()?;
     let (revision, format, creation) = found.ok_or(Error::NoCharacter)?;
-    let sql = "SELECT number, format, event FROM events WHERE character = ?1 ORDER BY number";
-    let events: Vec<(i64, i64, String)> = (connection.prepare(sql)?)
-        .query_map([id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
-        .collect::<rusqlite::Result<_>>()?;
+    let list = |sql: &str| -> Result<Vec<Row>> {
+        Ok((connection.prepare(sql)?)
+            .query_map([id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?)
+    };
+    let events =
+        list("SELECT number, format, event FROM events WHERE character = ?1 ORDER BY number")?;
+    let play = list("SELECT number, format, deed FROM play WHERE character = ?1 ORDER BY number")?;
     let character = || {
         let start = match format {
             SNAPSHOT_FORMAT => Start::Snapshot(parsed(true, &creation)?),
             _ => Start::Creation(parsed(format == CREATION_FORMAT, &creation)?),
         };
-        let events = (events.iter().zip(1..))
-            .map(|((number, format, event), expected)| {
-                if *number != expected {
-                    return Err(format!("event {expected} of its history is missing"));
-                }
-                parsed(*format == EVENT_FORMAT, event)
-            })
-            .collect::<std::result::Result<_, _>>()?;
-        Ok(Character { start, events })
+        Ok(Character {
+            start,
+            events: complete(&events, EVENT_FORMAT, "event")?,
+            play: complete(&play, PLAY_FORMAT, "deed")?,
+        })
     };
     Ok(Stored {
         id,
         revision,
         character: character(),
     })
+}
+
+/// Number, format and text.
+type Row = (i64, i64, String);
+
+/// All of a history, if nothing in it is missing.
+fn complete<T: serde::de::DeserializeOwned>(
+    rows: &[Row],
+    known: i64,
+    what: &str,
+) -> std::result::Result<Vec<T>, String> {
+    (rows.iter().zip(1..))
+        .map(|((number, format, text), expected)| {
+            if *number != expected {
+                return Err(format!("{what} {expected} of its history is missing"));
+            }
+            parsed(*format == known, text)
+        })
+        .collect()
 }
 
 fn parsed<T: serde::de::DeserializeOwned>(

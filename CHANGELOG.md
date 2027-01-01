@@ -3,6 +3,27 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2027-01-01
+
+### Added
+
+- A **Play** tab that tracks a session: damage, healing, being mortally wounded, System Strain, Effort, rest, gear, ammunition and credits. Everything goes into a log, and the
+  last entry can be undone, apart from the levels. What breaks a rule needs the GM's reason.
+- Gear is Readied, Stowed or elsewhere, and can be bought, sold, used up and moved. Magazines are counted, and reloading takes rounds or cells from what's carried.
+- Encumbrance, movement and the unarmed attack on the sheet.
+- Attribute points can be lost and regained. Losing Constitution takes the hit points of the former modifier.
+- Imports keep which gear is Readied, Stowed or elsewhere.
+
+### Changed
+
+- **Campaign files are brought up to date when they're opened. 0.5.0 and older can't open them after that.**
+- Only armor that's Readied counts for the armor class. At first, that's the best one.
+- Content files: weapons with a magazine need `ammunition`, and gear has `rounds`, `rechargeable` and `worn`.
+
+### Fixed
+
+- A number field is empty again once its number was used.
+
 ## [0.5.0] - 2027-01-01
 
 ### Added

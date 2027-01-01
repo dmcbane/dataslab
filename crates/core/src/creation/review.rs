@@ -8,6 +8,7 @@ use super::{AttributeChoice, ClassChoice, Creation, Equipment, FocusChoice, Tabl
 use crate::content::{
     Audience, Background, Content, Effect, Focus, FocusKind, Growth, Price, SkillPick,
 };
+use crate::play::{Place, placed};
 use crate::{Attribute, Discipline, HitPointRoll, Score, Source, Total};
 
 /// The scores to assign instead of rolling.
@@ -235,11 +236,13 @@ pub(crate) fn make<'a>(
         notes.start(Step::Identity);
     }
 
+    let items = placed(&items, strength(&scores), content);
     let mut state = State {
         class: creation.class,
         own,
         level: 1,
         scores,
+        lost: [0; 6],
         skills: picks.skills,
         foci,
         techniques,
@@ -258,6 +261,11 @@ pub(crate) fn make<'a>(
 
 /// A score with its parts, or nothing while it isn't known.
 pub(crate) type Scores = [Option<Total>; 6];
+
+pub(crate) fn strength(scores: &Scores) -> Option<Score> {
+    let score = scores[Attribute::Strength as usize].as_ref()?.value();
+    Score::new(u8::try_from(score).ok()?).ok()
+}
 
 fn attributes(creation: &Creation, notes: &mut Notes) -> Scores {
     const STEP: Step = Step::Attributes;
@@ -753,6 +761,8 @@ pub(crate) struct Owned {
     pub item: String,
     pub called: Option<String>,
     pub count: u32,
+    /// Where it is, if somebody has said so.
+    pub place: Option<Place>,
 }
 
 fn equipment(
@@ -781,6 +791,7 @@ fn equipment(
                     item: item.item.clone(),
                     called: item.called.clone(),
                     count: item.count,
+                    place: None,
                 })
                 .collect();
             (items, Some(package.credits.into()))
@@ -815,6 +826,7 @@ fn equipment(
                     item: name.clone(),
                     called: None,
                     count: purchase.count,
+                    place: None,
                 });
             }
             let left = credits.map(|credits| credits - spent);

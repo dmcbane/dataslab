@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import type { Action } from "./types/Action";
 import type { Checked } from "./types/Checked";
 import type { Claim } from "./types/Claim";
 import type { Content } from "./types/Content";
@@ -9,6 +10,7 @@ import type { Draft } from "./types/Draft";
 import type { Event } from "./types/Event";
 import type { Import } from "./types/Import";
 import type { OpenCampaign } from "./types/OpenCampaign";
+import type { PlayAnswer } from "./types/PlayAnswer";
 import type { Preview } from "./types/Preview";
 import type { Saved } from "./types/Saved";
 import type { Start } from "./types/Start";
@@ -29,6 +31,10 @@ export const saveCharacter = (id: number, revision: number, start: Start) =>
 export const previewEvent = (id: number, event: Event) => invoke<Preview>("preview_event", { id, event });
 export const recordEvent = (id: number, revision: number, event: Event) =>
   invoke<Draft>("record_event", { id, revision, event });
+/** Without a reason, nothing that breaks a rule is done. */
+export const play = (id: number, revision: number, action: Action, reason: string | null) =>
+  invoke<PlayAnswer>("play", { id, revision, action, reason });
+export const undoPlay = (id: number, revision: number) => invoke<Draft>("undo_play", { id, revision });
 export const deleteCharacter = (id: number, revision: number) =>
   invoke<OpenCampaign>("delete_character", { id, revision });
 

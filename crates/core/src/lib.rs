@@ -12,6 +12,7 @@ mod encumbrance;
 mod error;
 mod hit_points;
 mod numbers;
+pub mod play;
 pub mod snapshot;
 mod total;
 

@@ -40,6 +40,25 @@ an optional house rule could override them later.
 | Points left of a focus's bonus skill | They aren't asked for | No sheet has a place for them. They can only matter for the next rise of that skill |
 | How often attributes were raised with skill points | It's asked for | The next one's price depends on it, and no sheet says it |
 
+### Play
+
+| Question | Reading | Why |
+|---|---|---|
+| The maximum of hit points rises or falls. What about the hit points left? | The damage stays the same, but nobody goes down by it | The book only speaks of the maximum |
+| Does a night's rest return Effort for a power that's still in use? | Yes, all of it | The book says all Effort is refreshed |
+| Do extra hit points from two sources add up? | No, the higher number counts | The book doesn't say that they do |
+| Somebody unconscious takes lethal damage | They're mortally wounded | They're at 0 hit points by a lethal attack |
+| Somebody stabilized sleeps a night | They don't regain hit points, until they're healed or were nursed for a week | The book says it takes at least a week to recover normally |
+| What's in a magazine when it's reloaded? | Loose rounds stay in it, and only the missing ones are taken. A cell is exchanged as a whole, and counts as spent until it's recharged | The book counts ammunition in rounds, but a cell always fills a magazine |
+| Are new weapons loaded? | Yes | |
+| Where does reloading take from? | From what's Readied first, then from what's Stowed. Getting something Stowed out takes an action more, which is for the table to remember | |
+| Nothing says where gear is | The best armor and shield and a backpack are Readied, then weapons as long as they slow nobody down. The rest is Stowed | |
+| What do credits weigh? | Nothing | Only physical chips do. They can be added as gear |
+| Heavy weapons with a price for each round of firing | Reloading costs that much for each missing shot | The book gives prices and no item |
+| Which cells does a *Vortex Cannon* take? | Type B | Heavy energy weapons do, and it isn't among the ones that fire missiles or bullets |
+| Points of Constitution are lost and regained | While they're lost, no hit die counts with more than the current modifier. Dice rolled meanwhile keep the lower one | The book only says that the excess hit points are lost |
+| An attribute would fall below 3 | It can't be recorded | By the book, the character is dead or can't be played any longer |
+
 ## Judgements in the content
 
 The first two match how the author's group plays.
@@ -53,7 +72,3 @@ The first two match how the author's group plays.
 - **Setting terms.** The permission leaves out the setting, so mentions of the Scream, the Mandate, lost worlds, psitech and MES are trimmed. Words that the rules or the
   names of things need stay: pretech and postech (salvage, toolkits), spike drives and drills, sectors, and metadimensional energy.
 - **Unarmed attacks** have no tech level, cost or encumbrance in the book. They're entered as level 0, not listed and 0.
-
-## Not built yet
-
-- **Losing Constitution** takes away the hit points that came from the higher modifier. It comes with tracking play.

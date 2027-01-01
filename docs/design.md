@@ -59,7 +59,7 @@ Most of these come from bugs recorded in personafix's dev journal.
 6. **Two versions are stored:** one for the tables and one for each record of a character. Anything newer than the program is refused, never half read.
 7. **Every character has a revision**, which goes up with each change. Saving an old one is refused, so two windows can't overwrite each other.
 
-**Three kinds of event** so far: a level-up, training (saved points spent between levels), and undo. What's gained in one is a list in the player's order, and each
+**Four kinds of event** so far: a level-up, training (saved points spent between levels), attribute points lost or regained, and undo. What's gained in one is a list in the player's order, and each
 entry holds the choices that come with it, such as a free technique.
 
 **A level-up is a draft until it's recorded**, and only complete ones are: nothing may be missing, and every broken rule needs the GM's reason. The app's command
@@ -69,6 +69,18 @@ checks that again, whatever the screen says.
 
 **Version 2 of the tables** added the events. Files of version 1 are first checked like any other, then brought up to date when they're opened. Older programs refuse
 them from then on.
+
+**Play is a ledger of its own.** What happens at the table is stored beside the levels, with its own undo. So a wound doesn't lock level 1, and undoing a level doesn't
+take back a session.
+
+- **A deed stores what came of it**, such as the damage that's there now, and not the rule that led to it. A later level or a corrected rule can't change what was played.
+  Of gear, only the things that changed are stored, as a session has many shots.
+- **Damage is stored, not the hit points left**, so a new maximum needs no correction. Being mortally wounded, frail or dead is stored too, and not guessed from 0 hit points.
+- **The first change of gear copies all of it.** From then on, the equipment and credits of the start are locked until that's undone.
+- **Attribute points lost** are the exception: they go into the ledger of levels, as later hit dice depend on when it happened.
+- **Actions wait for each other** on the screen, as each needs the revision of the one before. Two quick clicks are two shots.
+
+**Version 3 of the tables** added play.
 
 ## Rules that shape the model
 
@@ -190,11 +202,11 @@ unusable, so content comes early here.
 | 6 | **Play.** Hit points, System Strain, Effort, gear, ammunition, credits | A whole session can be tracked without paper |
 | 7 | **Sheets.** Print, and Markdown for an Obsidian vault | A sheet can replace one kept by hand |
 
-**So far:** steps 1 to 5 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
+**So far:** steps 1 to 6 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
 Vehicles, drones and services aren't part of it, as version 1 is about characters.
 
-The sheet has no encumbrance and no unarmed attack yet, and gear can't change after level 1. They come with step 6. Experience points aren't tracked either, as groups
-award them in different ways. The app only shows how many the next level takes.
+Not tracked: experience points, as groups award them in different ways (the app only shows how many the next level takes), dates, the rounds since somebody went down,
+and what drugs and powers do beyond hit points, System Strain and Effort. Dice at the table are rolled at the table.
 
 **Real sheets as a second check.** From step 1 on, tests that only run locally compare the engine with the sheets in `vendor/characters/`. `make test-sheets` runs them, also for the import, and `make show-sheets`
 shows what the import reads. They're marked as ignored with the reason, so nobody takes them for passed. The book decides when they disagree, since sheets contain mistakes. Committed tests use made-up characters.

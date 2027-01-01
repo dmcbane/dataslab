@@ -8,6 +8,7 @@ attributes = ["Dexterity"]
 damage = "1d6+1"
 range = [20, 60]
 magazine = 9
+ammunition = { item = "Apples" }
 burst = true
 hit_bonus = 1
 cost = 120
@@ -37,6 +38,7 @@ attributes = ["Dexterity"]
 damage = "4d10"
 range = [500, 1500]
 magazine = 5
+ammunition = { credits = 40 }
 suppresses = true
 reload_actions = 2
 cost = 9000

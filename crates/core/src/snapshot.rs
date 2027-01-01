@@ -10,9 +10,10 @@ use serde::{Deserialize, Serialize};
 use crate::advance::{HIGHEST_SKILL, LAST_LEVEL, MINIMUM, MOST_BOOSTS, Points};
 use crate::content::{Content, Effect, Focus, SkillPick};
 use crate::creation::picks::{discipline, skills_for};
-use crate::creation::review::{Notes, Owned, Taken};
+use crate::creation::review::{Notes, Owned, Taken, strength};
 use crate::creation::sheet::State;
 use crate::creation::{ClassChoice, StepReport};
+use crate::play::{Place, placed};
 use crate::{Attribute, Discipline, Score, Source, Total};
 
 /// Anything may be missing. Names that the rules don't know are kept.
@@ -64,6 +65,9 @@ pub struct Belonging {
     /// What the sheet calls it, if that's something else.
     pub called: Option<String>,
     pub count: u32,
+    /// Where the sheet has it, if it says so.
+    #[serde(default)]
+    pub place: Option<Place>,
 }
 
 /// A part of the snapshot.
@@ -103,6 +107,10 @@ impl Snapshot {
             ..self.clone()
         };
         named == *other
+    }
+
+    pub(crate) fn has_same_gear(&self, other: &Self) -> bool {
+        (&self.items, self.credits) == (&other.items, other.credits)
     }
 
     fn is(&self, test: fn(ClassChoice) -> bool) -> bool {
@@ -168,12 +176,14 @@ fn look<'a>(snapshot: &Snapshot, content: &'a Content, notes: &mut Notes<Area>) 
     let foci = foci(snapshot, content, notes);
     let (techniques, wild) = powers(snapshot, content, &foci, notes);
     let items = equipment(snapshot, content, notes);
+    let items = placed(&items, strength(&scores), content);
     let own = (skills.keys().filter_map(|name| discipline(name))).next();
     let mut state = State {
         class: snapshot.class,
         own,
         level: snapshot.level,
         scores,
+        lost: [0; 6],
         skills,
         foci,
         techniques,
@@ -446,6 +456,7 @@ fn equipment(snapshot: &Snapshot, content: &Content, notes: &mut Notes<Area>) ->
             item: item.name.clone(),
             called: item.called.clone(),
             count: item.count,
+            place: item.place,
         })
         .collect()
 }

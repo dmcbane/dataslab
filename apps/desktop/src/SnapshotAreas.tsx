@@ -17,8 +17,8 @@ type Props = { snapshot: Snapshot; inspection: Inspection; content: Content; cha
 const isOpen = (status: Status) => status !== "done" && status !== "optional" && status !== "allowed";
 
 /** A character taken over from a sheet, to correct and to complete. */
-export function SnapshotAreas(props: Props & { locked: boolean }) {
-  const { inspection, locked } = props;
+export function SnapshotAreas(props: Props & { locked: boolean; gearLocked: boolean }) {
+  const { inspection, locked, gearLocked } = props;
   const [open, setOpen] = useState<Area | null>(
     () => inspection.areas.find(({ status }) => isOpen(status))?.step ?? null,
   );
@@ -30,7 +30,7 @@ export function SnapshotAreas(props: Props & { locked: boolean }) {
       report={report}
       open={open === report.step}
       // Its name, goal and notes can change any time, so it locks the rest by itself.
-      locked={locked && report.step !== "identity"}
+      locked={(locked && report.step !== "identity") || (gearLocked && report.step === "equipment")}
       onToggle={() => setOpen(open === report.step ? null : report.step)}
     >
       <AreaBody area={report.step} {...props} />
@@ -298,7 +298,7 @@ function Equipment({ snapshot, content, change }: Props) {
   const add = (name: string) =>
     change(({ items }) => {
       const at = items.findIndex((item) => item.name === name && item.called === null);
-      if (at === -1) return { items: [...items, { name, called: null, count: 1 }] };
+      if (at === -1) return { items: [...items, { name, called: null, count: 1, place: null }] };
       return { items: items.with(at, { ...items[at], count: items[at].count + 1 }) };
     });
   return (

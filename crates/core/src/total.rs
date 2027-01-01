@@ -21,6 +21,8 @@ pub enum Source {
     Minimum,
     /// The hit dice of this level weren't better than the maximum before.
     LowRoll(usize),
+    /// Attribute points taken by radiation and the like.
+    Lost,
     /// A focus, an item or anything else with a name.
     Named(String),
 }
@@ -39,6 +41,7 @@ impl fmt::Display for Source {
             Self::DieMinimum => f.write_str("minimum of 1 a die"),
             Self::Minimum => f.write_str("minimum"),
             Self::LowRoll(level) => write!(f, "low roll at level {level}"),
+            Self::Lost => f.write_str("lost"),
             Self::Named(name) => f.write_str(name),
         }
     }
@@ -101,6 +104,7 @@ impl Total {
         match self.parts.iter_mut().find(|part| part.source == source) {
             Some(part) => {
                 part.value += value;
+                self.parts.retain(|part| part.value != 0);
                 self
             }
             None => self.with(source, value),
