@@ -10,15 +10,6 @@ use dataslab_core::content::{
 
 use crate::{List, Problems};
 
-const DISCIPLINES: [Discipline; 6] = [
-    Discipline::Biopsionics,
-    Discipline::Metapsionics,
-    Discipline::Precognition,
-    Discipline::Telekinesis,
-    Discipline::Telepathy,
-    Discipline::Teleportation,
-];
-
 /// Checks name, page and text. Names in `seen` are taken already.
 fn common<T: Entry>(list: &List<T>, seen: &mut HashSet<String>, problems: &mut Problems) {
     for entry in &list.entries {
@@ -114,10 +105,13 @@ pub fn foci(list: &List<Focus>, skills: &List<Skill>, problems: &mut Problems) {
                 problems.add(list.file, Some(&focus.name), "the text of a level is empty");
             }
             for effect in &level.effects {
-                if let Effect::BonusSkill(pick) = effect {
-                    for name in pick.names() {
-                        expect_skill(name, skills, (list.file, &focus.name), problems);
-                    }
+                let names = match effect {
+                    Effect::BonusSkill(pick) => pick.names(),
+                    Effect::SkillDamage(name) => std::slice::from_ref(name),
+                    _ => &[],
+                };
+                for name in names {
+                    expect_skill(name, skills, (list.file, &focus.name), problems);
                 }
             }
         }
@@ -148,7 +142,7 @@ pub fn techniques(list: &List<Technique>, problems: &mut Problems) {
         .as_ref()
         .is_some_and(|names| names.len() == list.entries.len());
     if complete {
-        for discipline in DISCIPLINES {
+        for discipline in Discipline::ALL {
             let cores = list
                 .entries
                 .iter()

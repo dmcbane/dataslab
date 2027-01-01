@@ -3,6 +3,15 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.6] - 2027-01-01
+
+### Added
+
+- Character creation in the rules engine: the book's steps with their status, what can still be chosen, broken rules the GM can allow, and a sheet with
+  armor class and attacks.
+- *Wild Psychic Talent*'s Effort and its technique.
+- Content format: `skill_damage`, for foci that add a skill to damage.
+
 ## [0.0.5] - 2027-01-01
 
 ### Fixed

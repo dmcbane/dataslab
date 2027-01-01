@@ -75,6 +75,7 @@ What the engine works out by itself. Anything else a focus does is only in its t
 | `{ fixed_effort = 1 }` | The maximum Effort of somebody who isn't a psychic. The highest one counts |
 | `{ lone_techniques = 1 }` | Techniques for somebody who isn't a psychic |
 | `{ psychic_points_per_level = 1 }` | Skill points each level for the discipline chosen with the focus |
+| `{ skill_damage = "Slap" }` | The level of that skill is added to the damage and Shock of attacks made with it |
 | `{ innate_armor_class = { base = 15, half_level = true } }` | Armor class without armor, plus half the character level, rounded up, if `half_level` is true |
 
-So far the effects are only read and checked. Creation and advancement will apply them.
+Creation applies them, except for `psychic_points_per_level`, which comes with advancement.

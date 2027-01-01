@@ -36,7 +36,10 @@ impl SkillLevel {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Discipline {
     Biopsionics,
     Metapsionics,
@@ -44,6 +47,17 @@ pub enum Discipline {
     Telekinesis,
     Telepathy,
     Teleportation,
+}
+
+impl Discipline {
+    pub const ALL: [Self; 6] = [
+        Self::Biopsionics,
+        Self::Metapsionics,
+        Self::Precognition,
+        Self::Telekinesis,
+        Self::Telepathy,
+        Self::Teleportation,
+    ];
 }
 
 impl fmt::Display for Discipline {

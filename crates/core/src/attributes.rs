@@ -2,7 +2,10 @@ use std::fmt;
 
 use crate::Error;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Attribute {
     Strength,
     Dexterity,
@@ -10,6 +13,17 @@ pub enum Attribute {
     Intelligence,
     Wisdom,
     Charisma,
+}
+
+impl Attribute {
+    pub const ALL: [Self; 6] = [
+        Self::Strength,
+        Self::Dexterity,
+        Self::Constitution,
+        Self::Intelligence,
+        Self::Wisdom,
+        Self::Charisma,
+    ];
 }
 
 impl fmt::Display for Attribute {

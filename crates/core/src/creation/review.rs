@@ -1,0 +1,787 @@
+use serde::Serialize;
+
+use super::picks::{Picks, Slot, SlotKind, discipline};
+use super::sheet::{FocusLine, Made, Sheet};
+use super::{AttributeChoice, ClassChoice, Creation, Equipment, FocusChoice, Table, Training};
+use crate::content::{
+    Audience, Background, Content, Effect, Focus, FocusKind, Growth, Price, SkillPick,
+};
+use crate::{Attribute, Discipline, Score, Source, Total};
+
+const ARRAY: [u8; 6] = [14, 12, 11, 10, 9, 7];
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Review {
+    pub steps: Vec<StepReport>,
+    pub slots: Vec<Slot>,
+    pub sheet: Sheet,
+}
+
+/// The steps in the order of the book.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum Step {
+    Attributes,
+    Background,
+    Class,
+    Foci,
+    Powers,
+    FreeSkill,
+    HitPoints,
+    Equipment,
+    Identity,
+}
+
+impl Step {
+    pub const ALL: [Self; 9] = [
+        Self::Attributes,
+        Self::Background,
+        Self::Class,
+        Self::Foci,
+        Self::Powers,
+        Self::FreeSkill,
+        Self::HitPoints,
+        Self::Equipment,
+        Self::Identity,
+    ];
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    /// Nothing is chosen yet.
+    ToDo,
+    /// Something is still missing.
+    Unfinished,
+    /// Complete, but not by the book.
+    BreaksRule,
+    /// Not by the book, and the GM allows it.
+    Allowed,
+    Done,
+    /// Can stay empty.
+    Optional,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct StepReport {
+    pub step: Step,
+    pub status: Status,
+    /// Why it has that status.
+    pub notes: Vec<Note>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Note {
+    pub text: String,
+    /// For a broken rule, where the GM's reason goes in [`Creation::accepted`]. It names what broke the rule, so
+    /// that another choice has to be allowed anew.
+    pub key: Option<String>,
+    /// The GM's reason to allow it.
+    pub accepted: Option<String>,
+}
+
+enum Found {
+    Missing,
+    Broken(String),
+    Remark,
+}
+
+/// What's wrong with the steps, and which were started.
+#[derive(Default)]
+pub(super) struct Notes {
+    found: Vec<(Step, Found, String)>,
+    started: Vec<Step>,
+}
+
+impl Notes {
+    pub fn missing(&mut self, step: Step, text: impl Into<String>) {
+        self.found.push((step, Found::Missing, text.into()));
+    }
+
+    fn broken(&mut self, step: Step, key: String, text: impl Into<String>) {
+        self.found.push((step, Found::Broken(key), text.into()));
+    }
+
+    fn remark(&mut self, step: Step, text: impl Into<String>) {
+        self.found.push((step, Found::Remark, text.into()));
+    }
+
+    fn start(&mut self, step: Step) {
+        self.started.push(step);
+    }
+
+    fn reports(&self, creation: &Creation) -> Vec<StepReport> {
+        let report = |step| {
+            let of_step = || self.found.iter().filter(move |(s, ..)| *s == step);
+            let notes: Vec<Note> = of_step()
+                .map(|(_, found, text)| {
+                    let key = match found {
+                        Found::Broken(key) => Some(key.clone()),
+                        Found::Missing | Found::Remark => None,
+                    };
+                    Note {
+                        text: text.clone(),
+                        accepted: key.as_ref().and_then(|k| creation.accepted.get(k).cloned()),
+                        key,
+                    }
+                })
+                .collect();
+            let missing = of_step().any(|(_, found, _)| matches!(found, Found::Missing));
+            let started = self.started.contains(&step);
+            let status = match (started, missing) {
+                (false, true) => Status::ToDo,
+                (false, false) => Status::Optional,
+                (true, true) => Status::Unfinished,
+                (true, false)
+                    if notes
+                        .iter()
+                        .any(|n| n.key.is_some() && n.accepted.is_none()) =>
+                {
+                    Status::BreaksRule
+                }
+                (true, false) if notes.iter().any(|n| n.key.is_some()) => Status::Allowed,
+                (true, false) => Status::Done,
+            };
+            StepReport {
+                step,
+                status,
+                notes,
+            }
+        };
+        Step::ALL.map(report).to_vec()
+    }
+}
+
+/// Works out everything about a character being made.
+pub fn review(creation: &Creation, content: &Content) -> Review {
+    let mut notes = Notes::default();
+    let mut picks = Picks::new(creation, content);
+    let mut scores = attributes(creation, &mut notes);
+    background(creation, content, &mut picks, &mut scores, &mut notes);
+    class(creation, &mut picks, &mut notes);
+    let taken = foci(creation, content, &mut picks, &mut notes);
+    let techniques = powers(creation, content, &mut picks, &taken, &mut notes);
+
+    let free = picks.below_level_1();
+    if creation.picks.contains_key("free skill") {
+        notes.start(Step::FreeSkill);
+    }
+    picks.gain(
+        Step::FreeSkill,
+        "free skill".into(),
+        "Free skill",
+        free,
+        &mut notes,
+    );
+
+    let hit_die = match creation.hit_die {
+        None => {
+            notes.missing(Step::HitPoints, "Roll the hit die");
+            None
+        }
+        Some(die) => {
+            notes.start(Step::HitPoints);
+            if (1..=6).contains(&die) {
+                Some(die)
+            } else {
+                notes.missing(
+                    Step::HitPoints,
+                    format!("A hit die shows 1 to 6, not {die}"),
+                );
+                None
+            }
+        }
+    };
+    let (items, credits) = equipment(creation, content, &mut notes);
+    if creation.name.trim().is_empty() {
+        notes.missing(Step::Identity, "Give the character a name");
+    }
+    if creation.goal.trim().is_empty() {
+        notes.remark(Step::Identity, "No goal yet");
+    }
+    if !creation.name.is_empty() || !creation.goal.is_empty() {
+        notes.start(Step::Identity);
+    }
+
+    let sheet = Sheet::new(
+        Made {
+            class: creation.class,
+            scores,
+            skills: &picks.skills,
+            disciplines: picks.disciplines(),
+            foci: taken,
+            techniques,
+            hit_die,
+            items,
+            credits,
+        },
+        content,
+    );
+    Review {
+        steps: notes.reports(creation),
+        slots: picks.slots,
+        sheet,
+    }
+}
+
+/// A score with its parts, or nothing while it isn't known.
+pub(super) type Scores = [Option<Total>; 6];
+
+fn attributes(creation: &Creation, notes: &mut Notes) -> Scores {
+    const STEP: Step = Step::Attributes;
+    let Some(choice) = &creation.attributes else {
+        notes.missing(STEP, "Roll or assign the attributes");
+        return Default::default();
+    };
+    notes.start(STEP);
+    let (scores, raised, source, verb) = match choice {
+        AttributeChoice::Rolled { scores, raised } => (scores, *raised, "rolled", "roll"),
+        AttributeChoice::Array { scores } => (scores, None, "array", "assign"),
+    };
+    match scores.iter().filter(|score| score.is_none()).count() {
+        0 => {}
+        1 => notes.missing(STEP, format!("1 score left to {verb}")),
+        open => notes.missing(STEP, format!("{open} scores left to {verb}")),
+    }
+    if matches!(choice, AttributeChoice::Array { .. }) {
+        let mut left = ARRAY.to_vec();
+        let fits = scores.iter().flatten().all(|score| {
+            let found = left.iter().position(|free| free == score);
+            found.map(|at| left.remove(at)).is_some()
+        });
+        if !fits {
+            let given: Vec<String> = scores.iter().flatten().map(u8::to_string).collect();
+            notes.broken(
+                STEP,
+                format!("array/{}", given.join(",")),
+                "The array has 14, 12, 11, 10, 9 and 7, each once",
+            );
+        }
+    }
+    let mut known = Scores::default();
+    for ((to, score), attribute) in known.iter_mut().zip(scores).zip(Attribute::ALL) {
+        let Some(score) = *score else { continue };
+        if Score::new(score).is_err() {
+            notes.missing(
+                STEP,
+                format!("{attribute} can't be {score}, three dice show 3 to 18"),
+            );
+            continue;
+        }
+        let mut total = Total::default().with(Source::Named(source.into()), score.into());
+        if raised == Some(attribute) {
+            if score > 14 {
+                notes.broken(
+                    STEP,
+                    format!("lowered/{attribute}/{score}"),
+                    format!("Changing {attribute} to 14 lowers it"),
+                );
+            }
+            total = Total::default().with(Source::Named("changed to 14".into()), 14);
+        }
+        *to = Some(total);
+    }
+    known
+}
+
+fn background(
+    creation: &Creation,
+    content: &Content,
+    picks: &mut Picks<'_>,
+    scores: &mut Scores,
+    notes: &mut Notes,
+) {
+    const STEP: Step = Step::Background;
+    let Some(name) = &creation.background else {
+        notes.missing(STEP, "Choose a background");
+        return;
+    };
+    notes.start(STEP);
+    let Some(background) = content.backgrounds.iter().find(|b| b.name == *name) else {
+        notes.missing(STEP, format!("There's no background called {name}"));
+        return;
+    };
+    let free = picks.skills_for(&background.free_skill);
+    picks.gain(STEP, format!("{name}/free"), name, free, notes);
+
+    match &creation.training {
+        None => notes.missing(STEP, "Choose how to gain the other skills"),
+        Some(Training::Quick) => {
+            // The free skill is one of the three.
+            let mut others = background.quick_skills.clone();
+            if let Some(at) = others
+                .iter()
+                .position(|pick| *pick == background.free_skill)
+            {
+                others.remove(at);
+            }
+            for (pick, number) in others.iter().zip(1..) {
+                let options = picks.skills_for(pick);
+                let key = format!("{name}/quick/{number}");
+                picks.gain(STEP, key, "Quick skill", options, notes);
+            }
+        }
+        Some(Training::Pick { learning }) => {
+            match learning.iter().filter(|pick| pick.is_none()).count() {
+                0 => {}
+                1 => notes.missing(STEP, "1 skill of the Learning table left to pick"),
+                open => notes.missing(
+                    STEP,
+                    format!("{open} skills of the Learning table left to pick"),
+                ),
+            }
+            for (result, number) in learning.iter().zip(1..) {
+                let Some(result) = *result else { continue };
+                learn(background, number, result, true, picks, notes);
+            }
+        }
+        Some(Training::Roll { rolls }) => {
+            match 3_usize.checked_sub(rolls.len()) {
+                Some(0) => {}
+                Some(1) => notes.missing(STEP, "1 roll left"),
+                Some(open) => notes.missing(STEP, format!("{open} rolls left")),
+                None => notes.broken(
+                    STEP,
+                    format!("rolls/{}", rolls.len()),
+                    format!("There are {} rolls instead of 3", rolls.len()),
+                ),
+            }
+            for (roll, number) in rolls.iter().zip(1..) {
+                match roll.table {
+                    Table::Growth => grow(background, number, roll.result, picks, scores, notes),
+                    Table::Learning => learn(background, number, roll.result, false, picks, notes),
+                }
+            }
+        }
+    }
+}
+
+fn learn(
+    background: &Background,
+    number: usize,
+    result: u8,
+    picked: bool,
+    picks: &mut Picks<'_>,
+    notes: &mut Notes,
+) {
+    let name = &background.name;
+    let entry = usize::from(result).checked_sub(1);
+    let Some(pick) = entry.and_then(|entry| background.learning.get(entry)) else {
+        notes.missing(
+            Step::Background,
+            format!("The Learning table has no result {result}"),
+        );
+        return;
+    };
+    if picked && *pick == SkillPick::Any {
+        notes.broken(
+            Step::Background,
+            format!("any-skill/{name}/{number}"),
+            "\"Any Skill\" can only be rolled, not picked",
+        );
+    }
+    let options = picks.skills_for(pick);
+    let key = format!("{name}/learning/{number}/{result}");
+    let label = format!("Learning {result}");
+    picks.gain(Step::Background, key, &label, options, notes);
+}
+
+fn grow(
+    background: &Background,
+    number: usize,
+    result: u8,
+    picks: &mut Picks<'_>,
+    scores: &mut Scores,
+    notes: &mut Notes,
+) {
+    const STEP: Step = Step::Background;
+    let name = &background.name;
+    let entry = usize::from(result).checked_sub(1);
+    let Some(growth) = entry.and_then(|entry| background.growth.get(entry)) else {
+        notes.missing(STEP, format!("The Growth table has no result {result}"));
+        return;
+    };
+    let key = format!("{name}/growth/{number}/{result}");
+    let label = format!("Growth {result}");
+    let (points, attributes) = match growth {
+        Growth::Skill(pick) => {
+            let options = picks.skills_for(pick);
+            picks.gain(STEP, key, &label, options, notes);
+            return;
+        }
+        Growth::AnyAttribute(points) => (*points, &Attribute::ALL[..]),
+        Growth::Physical(points) => (*points, &Attribute::ALL[..3]),
+        Growth::Mental(points) => (*points, &Attribute::ALL[3..]),
+    };
+    let options = attributes.iter().map(ToString::to_string).collect();
+    let chosen = picks.choose(
+        STEP,
+        SlotKind::Attribute,
+        key.clone(),
+        &format!("{label}, {growth}"),
+        options,
+        points.into(),
+        notes,
+    );
+    for attribute in attributes {
+        let name = attribute.to_string();
+        let raise = chosen.iter().filter(|chosen| **chosen == name).count() as i32;
+        let Some(score) = &mut scores[*attribute as usize] else {
+            continue;
+        };
+        let lost = (score.value() + raise - 18).max(0);
+        *score = std::mem::take(score).with(Source::Named("background".into()), raise - lost);
+        if lost > 0 {
+            let points = if lost == 1 { "point is" } else { "points are" };
+            notes.broken(
+                STEP,
+                format!("above-18/{key}/{name}/{lost}"),
+                format!("{name} can't go above 18, so {lost} {points} lost"),
+            );
+        }
+    }
+}
+
+fn class(creation: &Creation, picks: &mut Picks<'_>, notes: &mut Notes) {
+    const STEP: Step = Step::Class;
+    let Some(class) = creation.class else {
+        notes.missing(STEP, "Choose a class");
+        return;
+    };
+    notes.start(STEP);
+    let disciplines = match class {
+        ClassChoice::Psychic => 2,
+        _ if class.is_psychic() => 1,
+        _ => 0,
+    };
+    for number in 1..=disciplines {
+        let options = picks.skills_for(&SkillPick::AnyPsychic);
+        let label = match disciplines {
+            1 => "Psychic discipline".to_owned(),
+            _ => format!("Psychic discipline {number}"),
+        };
+        picks.gain(STEP, format!("class/{number}"), &label, options, notes);
+    }
+}
+
+/// A focus that was chosen, maybe more than once.
+pub(super) struct Taken<'a> {
+    pub focus: &'a Focus,
+    pub level: usize,
+    /// The skill a repeatable focus is for.
+    pub skill: Option<String>,
+}
+
+impl Taken<'_> {
+    /// The effects of all levels taken.
+    pub fn effects(&self) -> impl Iterator<Item = &Effect> {
+        (self.focus.levels.iter().take(self.level)).flat_map(|level| &level.effects)
+    }
+
+    pub fn line(&self) -> FocusLine {
+        FocusLine {
+            name: self.focus.name.clone(),
+            level: self.level,
+            detail: self.skill.clone(),
+        }
+    }
+}
+
+fn foci<'a>(
+    creation: &Creation,
+    content: &'a Content,
+    picks: &mut Picks<'_>,
+    notes: &mut Notes,
+) -> Vec<Taken<'a>> {
+    const STEP: Step = Step::Foci;
+    let is = |test: fn(ClassChoice) -> bool| creation.class.is_some_and(test);
+    let foci = &creation.foci;
+    let mut wanted: Vec<(&str, &Option<FocusChoice>, &str)> =
+        vec![("free", &foci.free, "Choose a focus")];
+    if is(ClassChoice::is_expert) {
+        wanted.push((
+            "expert",
+            &foci.expert,
+            "Choose the free non-combat focus of the Expert",
+        ));
+    }
+    if is(ClassChoice::is_warrior) {
+        wanted.push((
+            "warrior",
+            &foci.warrior,
+            "Choose the free combat focus of the Warrior",
+        ));
+    }
+
+    let mut taken: Vec<Taken<'a>> = Vec::new();
+    for (origin, choice, missing) in wanted {
+        let Some(choice) = choice else {
+            notes.missing(STEP, missing);
+            continue;
+        };
+        notes.start(STEP);
+        let name = &choice.name;
+        let Some(focus) = content.foci.iter().find(|focus| focus.name == *name) else {
+            notes.missing(STEP, format!("There's no focus called {name}"));
+            continue;
+        };
+        let wrong_kind = match origin {
+            "expert" if focus.kind != FocusKind::NonCombat => Some("a non-combat"),
+            "warrior" if focus.kind != FocusKind::Combat => Some("a combat"),
+            _ => None,
+        };
+        if let Some(kind) = wrong_kind {
+            notes.broken(
+                STEP,
+                format!("focus-kind/{origin}/{name}"),
+                format!("{name} isn't {kind} focus"),
+            );
+        }
+        let before = taken.iter().position(|taken| taken.focus.name == *name);
+        if let Some(before) = before
+            && !(focus.repeatable && choice.again)
+        {
+            let taken = &mut taken[before];
+            if taken.level == focus.levels.len() {
+                notes.broken(
+                    STEP,
+                    format!("focus-level/{name}/{}", taken.level + 1),
+                    format!("{name} has no level {}", taken.level + 1),
+                );
+            } else {
+                taken.level += 1;
+                let key = format!("focus/{origin}/{name}/{}", taken.level);
+                let skill = taken.skill.clone();
+                bonus_skills(focus, taken.level, key, skill, creation, picks, notes);
+            }
+            continue;
+        }
+        let psychic = is(ClassChoice::is_psychic);
+        match focus.audience {
+            Audience::Psychics if !psychic => notes.broken(
+                STEP,
+                format!("audience/{name}"),
+                format!("{name} is only for psychics"),
+            ),
+            Audience::NotPsychics if psychic => notes.broken(
+                STEP,
+                format!("audience/{name}"),
+                format!("{name} isn't for psychics"),
+            ),
+            _ => {}
+        }
+        let key = format!("focus/{origin}/{name}");
+        let skill = bonus_skills(focus, 1, key, None, creation, picks, notes);
+        let skill = skill.filter(|_| focus.repeatable);
+        if let Some(skill) = &skill
+            && taken
+                .iter()
+                .any(|t| t.focus.name == *name && t.skill.as_ref() == Some(skill))
+        {
+            notes.broken(
+                STEP,
+                format!("twice/{name}/{skill}"),
+                format!("{name} in {skill} is taken twice"),
+            );
+        }
+        taken.push(Taken {
+            focus,
+            level: 1,
+            skill,
+        });
+    }
+    taken
+}
+
+/// Gains the bonus skill of a level of a focus. The same key at level 1 keeps the choice when foci change places.
+fn bonus_skills(
+    focus: &Focus,
+    level: usize,
+    key: String,
+    mut gained: Option<String>,
+    creation: &Creation,
+    picks: &mut Picks<'_>,
+    notes: &mut Notes,
+) -> Option<String> {
+    for effect in &focus.levels[level - 1].effects {
+        let Effect::BonusSkill(pick) = effect else {
+            continue;
+        };
+        let mut options = picks.skills_for(pick);
+        // A partial psychic has one discipline for good.
+        let partial = creation
+            .class
+            .is_some_and(|class| class.is_psychic() && class != ClassChoice::Psychic);
+        if *pick == SkillPick::AnyPsychic
+            && partial
+            && let Some((own, _)) = picks.disciplines().first()
+        {
+            options = vec![own.to_string()];
+        }
+        gained = picks.gain(Step::Foci, key.clone(), &focus.name, options, notes);
+    }
+    gained
+}
+
+/// Chooses techniques, and returns the names of all a character has.
+fn powers(
+    creation: &Creation,
+    content: &Content,
+    picks: &mut Picks<'_>,
+    taken: &[Taken<'_>],
+    notes: &mut Notes,
+) -> Vec<String> {
+    const STEP: Step = Step::Powers;
+    let of_level = |discipline: Discipline, level: u8| {
+        (content.techniques.iter()).filter(move |t| t.discipline == discipline && t.level == level)
+    };
+    let mut known: Vec<String> = Vec::new();
+    for (discipline, level) in picks.disciplines() {
+        notes.start(STEP);
+        known.extend(of_level(discipline, 0).map(|core| core.name.clone()));
+        if level >= 1 {
+            let options = of_level(discipline, 1).map(|t| t.name.clone()).collect();
+            known.extend(picks.choose(
+                STEP,
+                SlotKind::Technique,
+                format!("technique/{discipline}"),
+                &discipline.to_string(),
+                options,
+                1,
+                notes,
+            ));
+        }
+    }
+
+    let lone: u32 = (taken.iter().flat_map(Taken::effects))
+        .map(|effect| match effect {
+            Effect::LoneTechniques(number) => *number,
+            _ => 0,
+        })
+        .sum();
+    let mut first = None;
+    for number in 1..=lone {
+        notes.start(STEP);
+        let key = format!("wild/{number}");
+        let label = match lone {
+            1 => "Wild talent".to_owned(),
+            _ => format!("Wild talent {number}"),
+        };
+        let chosen = picks.choose(
+            STEP,
+            SlotKind::Discipline,
+            key.clone(),
+            &label,
+            picks.skills_for(&SkillPick::AnyPsychic),
+            1,
+            notes,
+        );
+        let Some(own) = chosen.first().and_then(|name| discipline(name)) else {
+            continue;
+        };
+        // A later one may build on the first.
+        let options = (of_level(own, 0))
+            .chain(of_level(own, 1).filter(|t| t.stands_alone || first == Some(own)))
+            .map(|technique| technique.name.clone())
+            .filter(|name| !known.contains(name))
+            .collect();
+        first = first.or(Some(own));
+        known.extend(picks.choose(
+            STEP,
+            SlotKind::Technique,
+            format!("{key}/{own}"),
+            &format!("{label}, {own}"),
+            options,
+            1,
+            notes,
+        ));
+    }
+    if known.is_empty() && lone == 0 && !creation.class.is_some_and(ClassChoice::is_psychic) {
+        notes.remark(STEP, "This character has no psychic powers");
+    }
+    known.sort();
+    known
+}
+
+/// Something owned, with the name the package gives it.
+pub(super) struct Owned {
+    pub item: String,
+    pub called: Option<String>,
+    pub count: u32,
+}
+
+fn equipment(
+    creation: &Creation,
+    content: &Content,
+    notes: &mut Notes,
+) -> (Vec<Owned>, Option<i64>) {
+    const STEP: Step = Step::Equipment;
+    let Some(equipment) = &creation.equipment else {
+        notes.missing(STEP, "Choose a package, or roll credits");
+        return (Vec::new(), None);
+    };
+    notes.start(STEP);
+    match equipment {
+        Equipment::Package { name } => {
+            let Some(package) = content.packages.iter().find(|p| p.name == *name) else {
+                notes.missing(STEP, format!("There's no package called {name}"));
+                return (Vec::new(), None);
+            };
+            let items = (package.items.iter())
+                .map(|item| Owned {
+                    item: item.item.clone(),
+                    called: item.called.clone(),
+                    count: item.count,
+                })
+                .collect();
+            (items, Some(package.credits.into()))
+        }
+        Equipment::Credits { dice, bought } => {
+            let credits = match dice {
+                [Some(a @ 1..=6), Some(b @ 1..=6)] => Some((i64::from(*a) + i64::from(*b)) * 100),
+                _ => {
+                    notes.missing(STEP, "Roll 2d6 for the credits");
+                    None
+                }
+            };
+            let mut spent = 0;
+            let mut items = Vec::new();
+            for purchase in bought {
+                let name = &purchase.item;
+                match content.price(name) {
+                    None => {
+                        notes.missing(STEP, format!("There's no item called {name}"));
+                        continue;
+                    }
+                    Some(Price::Credits(cost)) => {
+                        spent += i64::from(cost) * i64::from(purchase.count);
+                    }
+                    Some(Price::NotListed) => notes.broken(
+                        STEP,
+                        format!("no-price/{name}/{}", purchase.count),
+                        format!("{name} has no price"),
+                    ),
+                }
+                items.push(Owned {
+                    item: name.clone(),
+                    called: None,
+                    count: purchase.count,
+                });
+            }
+            let left = credits.map(|credits| credits - spent);
+            if let Some(over) = left.filter(|left| *left < 0) {
+                notes.broken(
+                    STEP,
+                    format!("overspent/{}", -over),
+                    format!("{} credits too many are spent", -over),
+                );
+            }
+            (items, left)
+        }
+    }
+}

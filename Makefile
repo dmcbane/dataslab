@@ -1,10 +1,13 @@
-.PHONY: help test lint fmt check-wasm check-content check-book sheets test-sheets
+.PHONY: help test types lint fmt check-wasm check-content check-book sheets test-sheets
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-14s %s\n", $$1, $$2}'
 
 test: ## Run the tests
 	cargo test
+
+types: ## Write the TypeScript types for the app
+	TS_RS_EXPORT_DIR=$(CURDIR)/apps/desktop/src/types cargo test -q -p dataslab-core --features ts export_bindings
 
 lint: ## Clippy and formatting
 	cargo clippy --workspace --all-targets -- -D warnings

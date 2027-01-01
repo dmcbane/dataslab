@@ -9,8 +9,13 @@ Where the rulebook leaves something open or says it in two ways, this is how Dat
 | Does *Die Hard*'s +2 a level count in that comparison? | Yes, like the class's, and as if the focus had been there from level 1 | The focus applies retroactively, and the two bonuses are worded alike. SWN Freebooter does the same. The other reading, adding it afterwards, gives a little more after a low roll |
 | Constitution rises between levels. Do hit points rise at once? | No, the new modifier counts from the next roll | The book only says what happens when Constitution falls: the extra hit points are lost. |
 | Somebody carries too many Readied and too many Stowed items. Do the two add up? | No, the worse of the two counts | The book gives each its own limits and says nothing about adding them |
+| Is a shield "equal or better" than worn armor with or without Dexterity? | Without | The book gives a shield's armor class as a base, like that of armor |
+| Somebody has *Wild Psychic Talent*. What's their maximum Effort? | 1, or 2 at its second level, whatever their attributes | The focus says so |
+| A roll on the Growth table would raise an attribute above 18 | The rest is lost, and the app says so | The book only gives 18 as the maximum |
 
 ## Judgements in the content
+
+The first two match how the author's group plays.
 
 - **Combat foci.** Warriors get a free combat focus and Experts a free non-combat one, but the book doesn't say which is which. Combat foci are *Alert*, *Armsman*,
   *Assassin*, *Close Combatant*, *Die Hard*, *Gunslinger*, *Ironhide*, *Savage Fray*, *Shocking Assault*, *Sniper* and *Unarmed Combatant*. *Alert* and *Die Hard* are the
@@ -24,5 +29,4 @@ Where the rulebook leaves something open or says it in two ways, this is how Dat
 
 ## Not built yet
 
-- ***Wild Psychic Talent*** gives a fixed Effort to characters who aren't psychics. It comes with the foci. Until then the engine reports no Effort for them.
 - **Losing Constitution** takes away the hit points that came from the higher modifier. It comes with tracking play.

@@ -8,7 +8,8 @@ use serde::de::{self, Deserialize, Deserializer, SeqAccess, Visitor};
 
 use crate::{Attribute, Discipline};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Content {
     pub title: String,
     /// Whose content it is and how it may be used. To be shown in the app.
@@ -21,6 +22,20 @@ pub struct Content {
     pub weapons: Vec<Weapon>,
     pub gear: Vec<Gear>,
     pub packages: Vec<Package>,
+}
+
+impl Content {
+    /// The price of armor, a weapon or gear. `None` if there's nothing of that name.
+    pub fn price(&self, name: &str) -> Option<Price> {
+        let armor = self.armor.iter().map(|entry| (&entry.name, entry.cost));
+        let weapons = self.weapons.iter().map(|entry| (&entry.name, entry.cost));
+        let gear = self.gear.iter().map(|entry| (&entry.name, entry.cost));
+        armor
+            .chain(weapons)
+            .chain(gear)
+            .find(|(entry, _)| *entry == name)
+            .map(|(_, price)| price)
+    }
 }
 
 /// What every entry has.
@@ -66,7 +81,8 @@ fn one() -> u32 {
 // Skills
 
 /// Psychic skills aren't among them, they're [`Discipline`]s.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct Skill {
     pub name: String,
@@ -75,7 +91,8 @@ pub struct Skill {
     pub kind: SkillKind,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum SkillKind {
     General,
@@ -83,7 +100,9 @@ pub enum SkillKind {
 }
 
 /// A skill to gain, or the choice of one.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(into = "String")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, type = "string"))]
 pub enum SkillPick {
     Skill(String),
     OneOf(Vec<String>),
@@ -165,7 +184,8 @@ impl<'de> Deserialize<'de> for SkillPick {
 
 // Backgrounds
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct Background {
     pub name: String,
@@ -181,8 +201,9 @@ pub struct Background {
 }
 
 /// A result of a background's growth table.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
-#[serde(try_from = "String")]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, type = "string"))]
+#[serde(try_from = "String", into = "String")]
 pub enum Growth {
     /// Points for any attribute.
     AnyAttribute(u8),
@@ -192,6 +213,28 @@ pub enum Growth {
     Mental(u8),
     Skill(SkillPick),
 }
+
+impl fmt::Display for Growth {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::AnyAttribute(points) => write!(f, "+{points} any"),
+            Self::Physical(points) => write!(f, "+{points} physical"),
+            Self::Mental(points) => write!(f, "+{points} mental"),
+            Self::Skill(pick) => pick.fmt(f),
+        }
+    }
+}
+
+macro_rules! as_text {
+    ($($written:ty),*) => {$(
+        impl From<$written> for String {
+            fn from(value: $written) -> Self {
+                value.to_string()
+            }
+        }
+    )*};
+}
+as_text!(SkillPick, Growth, Dice);
 
 impl TryFrom<String> for Growth {
     type Error = String;
@@ -214,7 +257,8 @@ impl TryFrom<String> for Growth {
 
 // Foci
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct Focus {
     pub name: String,
@@ -231,7 +275,8 @@ pub struct Focus {
 }
 
 /// Decides who may take it as the free focus of their class.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum FocusKind {
     Combat,
@@ -239,7 +284,8 @@ pub enum FocusKind {
     Psychic,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum Audience {
     #[default]
@@ -248,7 +294,8 @@ pub enum Audience {
     NotPsychics,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct FocusLevel {
     pub text: String,
@@ -257,7 +304,8 @@ pub struct FocusLevel {
     pub effects: Vec<Effect>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Effect {
     BonusSkill(SkillPick),
@@ -268,6 +316,8 @@ pub enum Effect {
     FixedEffort(i32),
     /// Techniques for somebody who isn't a psychic.
     LoneTechniques(u32),
+    /// Adds the level of this skill to the damage and Shock of attacks made with it.
+    SkillDamage(String),
     /// Skill points a level for the discipline chosen with this focus.
     PsychicPointsPerLevel(u32),
     InnateArmorClass {
@@ -280,7 +330,8 @@ pub enum Effect {
 
 // Techniques
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct Technique {
     pub name: String,
@@ -298,13 +349,17 @@ pub struct Technique {
 
 // Equipment
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Price {
     Credits(u32),
     NotListed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Encumbrance {
     Items(u32),
     /// Too heavy to carry, for vehicles and emplacements.
@@ -366,8 +421,9 @@ fn digits<T: FromStr>(text: &str) -> Option<T> {
 }
 
 /// Such as 2d6+1.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
-#[serde(try_from = "String")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, type = "string"))]
+#[serde(try_from = "String", into = "String")]
 pub struct Dice {
     pub count: u32,
     pub sides: u32,
@@ -405,7 +461,8 @@ impl fmt::Display for Dice {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct Armor {
     pub name: String,
@@ -421,7 +478,8 @@ pub struct Armor {
     pub tech_level: u8,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum Protection {
     /// No help against advanced weapons.
@@ -431,7 +489,8 @@ pub enum Protection {
     Powered,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct Weapon {
     pub name: String,
@@ -464,7 +523,8 @@ pub struct Weapon {
     pub tech_level: u8,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum WeaponKind {
     Melee,
@@ -473,14 +533,16 @@ pub enum WeaponKind {
 }
 
 /// Damage on a miss, up to an armor class.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct Shock {
     pub points: i32,
     pub armor_class: i32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct Gear {
     pub name: String,
@@ -495,7 +557,8 @@ pub struct Gear {
 }
 
 /// Equipment to start with instead of credits.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct Package {
     pub name: String,
@@ -504,7 +567,8 @@ pub struct Package {
     pub items: Vec<PackageItem>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct PackageItem {
     /// The name of armor, a weapon or gear.

@@ -65,6 +65,14 @@ impl Bonus {
 
 /// A number together with what it's made of. Parts that add nothing are left out.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "ts",
+    derive(ts_rs::TS),
+    ts(
+        export,
+        type = "{ value: number, parts: Array<{ source: string, value: number }> }"
+    )
+)]
 pub struct Total {
     parts: Vec<Part>,
 }
@@ -88,6 +96,28 @@ impl Total {
     pub(crate) fn at_least(self, minimum: i32) -> Self {
         let missing = (minimum - self.value()).max(0);
         self.with(Source::Minimum, missing)
+    }
+}
+
+/// For the screens: the value and its parts in words.
+impl serde::Serialize for Total {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        #[derive(serde::Serialize)]
+        struct Line {
+            source: String,
+            value: i32,
+        }
+        let parts: Vec<Line> = (self.parts.iter())
+            .map(|part| Line {
+                source: part.source.to_string(),
+                value: part.value,
+            })
+            .collect();
+        let mut total = serializer.serialize_struct("Total", 2)?;
+        total.serialize_field("value", &self.value())?;
+        total.serialize_field("parts", &parts)?;
+        total.end()
     }
 }
 

@@ -42,6 +42,25 @@ struct List<T> {
     names: Option<Vec<String>>,
 }
 
+/// The free edition's content, which is part of the program.
+pub fn built_in() -> Result<Content, Problems> {
+    load(|name| {
+        let text = match name {
+            "about.toml" => include_str!("../../../content/about.toml"),
+            "skills.toml" => include_str!("../../../content/skills.toml"),
+            "backgrounds.toml" => include_str!("../../../content/backgrounds.toml"),
+            "foci.toml" => include_str!("../../../content/foci.toml"),
+            "techniques.toml" => include_str!("../../../content/techniques.toml"),
+            "armor.toml" => include_str!("../../../content/armor.toml"),
+            "weapons.toml" => include_str!("../../../content/weapons.toml"),
+            "gear.toml" => include_str!("../../../content/gear.toml"),
+            "packages.toml" => include_str!("../../../content/packages.toml"),
+            _ => return Err(io::ErrorKind::NotFound.into()),
+        };
+        Ok(text.to_owned())
+    })
+}
+
 /// Loads the content of a folder.
 pub fn load_folder(folder: &Path) -> Result<Content, Problems> {
     load(|name| std::fs::read_to_string(folder.join(name)))
