@@ -209,7 +209,8 @@ Not tracked: experience points, as groups award them in different ways (the app 
 and what drugs and powers do beyond hit points, System Strain and Effort. Dice at the table are rolled at the table.
 
 **Real sheets as a second check.** From step 1 on, tests that only run locally compare the engine with the sheets in `vendor/characters/`. `make test-sheets` runs them, also for the import, and `make show-sheets`
-shows what the import reads. They're marked as ignored with the reason, so nobody takes them for passed. The book decides when they disagree, since sheets contain mistakes. Committed tests use made-up characters.
+shows what the import reads. They're marked as ignored with the reason, so nobody takes them for passed. The encumbrance that Freebooter
+prints is compared too. The book decides when they disagree, since sheets contain mistakes. Committed tests use made-up characters.
 
 ## Open questions
 

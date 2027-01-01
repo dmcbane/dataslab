@@ -228,6 +228,34 @@ fn a_level_keeps_the_damage() {
     assert_eq!((now(&vela).hit_points, now(&vela).maximum), (2, 6));
 }
 
+/// More damage than the maximum that's left: what happens next counts from the 1 hit point that's shown.
+#[test]
+fn a_lower_maximum_leaves_1_hit_point_to_go_on_from() {
+    let mut vela = vela();
+    vela.events.push(Event::LevelUp {
+        dice: vec![Some(6), Some(6)],
+        gains: vec![Gain {
+            what: What::Focus(FocusChoice {
+                name: "Alert".into(),
+                again: false,
+            }),
+            ..Gain::default()
+        }],
+        accepted: Default::default(),
+    });
+    assert_eq!(take(&mut vela, hurt(14)).hit_points, 2);
+    vela.events.push(Event::Undo);
+    let lower = now(&vela);
+    assert_eq!((lower.hit_points, lower.maximum), (1, 6));
+    assert_eq!(lower.health, Health::Well);
+
+    let mut healed = vela.clone();
+    assert_eq!(take(&mut healed, heal(1, 0)).hit_points, 2);
+
+    let down = take(&mut vela, hurt(1));
+    assert_eq!((down.hit_points, down.health), (0, Health::Dying));
+}
+
 // System Strain
 
 #[test]

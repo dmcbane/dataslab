@@ -47,16 +47,21 @@ an optional house rule could override them later.
 | The maximum of hit points rises or falls. What about the hit points left? | The damage stays the same, but nobody goes down by it | The book only speaks of the maximum |
 | Does a night's rest return Effort for a power that's still in use? | Yes, all of it | The book says all Effort is refreshed |
 | Do extra hit points from two sources add up? | No, the higher number counts | The book doesn't say that they do |
+| How long do extra hit points and the extra point of Effort last? | Until the scene ends or the character rests | The app doesn't know each power's own duration |
 | Somebody unconscious takes lethal damage | They're mortally wounded | They're at 0 hit points by a lethal attack |
 | Somebody stabilized sleeps a night | They don't regain hit points, until they're healed or were nursed for a week | The book says it takes at least a week to recover normally |
 | What's in a magazine when it's reloaded? | Loose rounds stay in it, and only the missing ones are taken. A cell is exchanged as a whole, and counts as spent until it's recharged | The book counts ammunition in rounds, but a cell always fills a magazine |
 | Are new weapons loaded? | Yes | |
 | Where does reloading take from? | From what's Readied first, then from what's Stowed. Getting something Stowed out takes an action more, which is for the table to remember | |
 | Nothing says where gear is | The best armor and shield and a backpack are Readied, then weapons as long as they slow nobody down. The rest is Stowed | |
+| Weapons that have to be mounted | They're elsewhere, fire from there, and can't be Readied or Stowed | They're on a vehicle or an emplacement |
+| Gear that the content files don't know | Each piece counts as 1 item, unless something else is entered | |
 | What do credits weigh? | Nothing | Only physical chips do. They can be added as gear |
 | Heavy weapons with a price for each round of firing | Reloading costs that much for each missing shot | The book gives prices and no item |
+| Which ammunition fits which weapon? | Projectile weapons, bows included, take *Ammo, 20 rounds*. Energy weapons take type A cells, and heavy ones type B | The price list has no other rounds, and none for bows |
 | Which cells does a *Vortex Cannon* take? | Type B | Heavy energy weapons do, and it isn't among the ones that fire missiles or bullets |
 | Points of Constitution are lost and regained | While they're lost, no hit die counts with more than the current modifier. Dice rolled meanwhile keep the lower one | The book only says that the excess hit points are lost |
+| The same for an imported character | The drop of the modifier is taken once for each level | Their single hit dice aren't known |
 | An attribute would fall below 3 | It can't be recorded | By the book, the character is dead or can't be played any longer |
 
 ## Judgements in the content
