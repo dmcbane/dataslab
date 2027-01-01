@@ -1,5 +1,7 @@
 # Dataslab
 
+![A rugged dataslab on the console of a ship, with a ringed planet outside the window](docs/images/cockpit.webp)
+
 A character manager for *Stars Without Number: Revised Edition*. It's named after the in-game dataslab, the compad's larger
 sibling, and is a companion project to [personafix](https://github.com/dmcbane/personafix), which does the same for Shadowrun.
 

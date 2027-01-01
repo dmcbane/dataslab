@@ -123,6 +123,14 @@ const scenarios = {
   async "the start"() {
     await page.send("Page.navigate", { url });
     await page.text("Start a campaign");
+    await page.until("the picture of the slab", () => document.querySelector(".slab")?.naturalWidth > 0);
+    await page.evaluate(async () => {
+      const [, url] = getComputedStyle(document.body, "::before").backgroundImage.match(/url\("(.+)"\)/);
+      const picture = new Image();
+      picture.src = url;
+      await picture.decode();
+    });
+    await shot("0-start");
     await page.evaluate(() => (document.querySelector("footer details").open = true));
     await page.text("Kevin Crawford");
     await shot("1-start");
@@ -344,6 +352,13 @@ const scenarios = {
     await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
     await step("powers");
     await shot("9-dark");
+    await back();
+    await page.click("Close campaign");
+    await page.text("Start a campaign");
+    await shot("9-dark-start");
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 900, deviceScaleFactor: 1, mobile: false });
+    await shot("9-narrow-start");
+    await page.send("Emulation.clearDeviceMetricsOverride");
   },
 };
 

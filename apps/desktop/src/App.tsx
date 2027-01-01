@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import * as api from "./api";
 import { Prose, Trouble } from "./bits";
 import { Editor } from "./Editor";
+import slab from "./images/slab.webp";
 import { CLASSES } from "./names";
 import { fileName } from "./text";
 import type { CharacterLine } from "./types/CharacterLine";
@@ -129,25 +130,28 @@ function Start({ busy, onNew, onOpen }: { busy: boolean; onNew: (name: string) =
     if (name.trim() !== "") onNew(name.trim());
   };
   return (
-    <main className="narrow">
-      <h1>Dataslab</h1>
-      <p>Characters for Stars Without Number: Revised Edition. Each campaign is one file on your computer.</p>
-      <div className="panel">
-        <h2>Open a campaign</h2>
-        <button disabled={busy} onClick={onOpen}>
-          Open a file…
-        </button>
-      </div>
-      <form className="panel" onSubmit={submit}>
-        <h2>Start a campaign</h2>
-        <div className="field">
-          <label htmlFor="campaign-name">Name of the campaign</label>
-          <input id="campaign-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+    <main className="start">
+      <div className="choices">
+        <h1>Dataslab</h1>
+        <p>Characters for Stars Without Number: Revised Edition. Each campaign is one file on your computer.</p>
+        <div className="panel">
+          <h2>Open a campaign</h2>
+          <button disabled={busy} onClick={onOpen}>
+            Open a file…
+          </button>
         </div>
-        <button className="main" disabled={busy || name.trim() === ""}>
-          Choose where to keep it…
-        </button>
-      </form>
+        <form className="panel" onSubmit={submit}>
+          <h2>Start a campaign</h2>
+          <div className="field">
+            <label htmlFor="campaign-name">Name of the campaign</label>
+            <input id="campaign-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+          </div>
+          <button className="main" disabled={busy || name.trim() === ""}>
+            Choose where to keep it…
+          </button>
+        </form>
+      </div>
+      <img className="slab" src={slab} width="640" height="640" alt="" />
     </main>
   );
 }

@@ -1,13 +1,14 @@
 :root {
-  color-scheme: light dark;
-  --ground: light-dark(#e9efe9, #0f1d21);
-  --panel: light-dark(#fbfdfa, #17292e);
+  /* What's directly on the picture is always light on dark. Panels follow the system, see below. */
+  color-scheme: dark;
+  --ground: light-dark(#e9efe9, #0a1620);
+  --panel: light-dark(#fbfdfa, #11222d);
   --ink: light-dark(#14262b, #e4ece8);
-  --quiet: light-dark(#4d6066, #9db1b3);
-  --line: light-dark(#c3cfc9, #2f474d);
+  --quiet: light-dark(#4d6066, #a9bdc2);
+  --line: light-dark(#c3cfc9, #29424f);
   --edge: light-dark(#75878a, #6f888c);
-  --accent: light-dark(#14525f, #7cc4cf);
-  --on-accent: light-dark(#ffffff, #0f1d21);
+  --accent: light-dark(#14525f, #6fd6e6);
+  --on-accent: light-dark(#ffffff, #0a1620);
   --bad: light-dark(#a23a12, #f0936c);
   --bad-ground: light-dark(#fbe9e0, #3a221a);
   --good: light-dark(#2a6a3c, #86c997);
@@ -23,6 +24,37 @@
 
 body {
   margin: 0;
+}
+
+/* The picture stays in place while the page scrolls. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgb(8 18 27 / var(--dim)), rgb(8 18 27 / var(--dim))),
+    url("./images/cockpit.webp") var(--from-left) center / cover;
+}
+
+body {
+  --dim: 0.72;
+  --from-left: 72%;
+}
+
+/* There's less to read here, and the slab in the picture would be behind the other one. */
+body:has(.start) {
+  --dim: 0.3;
+  --from-left: 0%;
+}
+
+.panel,
+.steps,
+.sheet,
+.trouble,
+footer details[open] {
+  color-scheme: light dark;
+  color: var(--ink);
 }
 
 h1,
@@ -81,9 +113,49 @@ main.narrow + footer {
   max-width: 44rem;
 }
 
+main.start {
+  max-width: 60rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+  gap: 2rem;
+  align-items: center;
+}
+
+main.start + footer {
+  max-width: 60rem;
+}
+
+.start .choices {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.start h1 {
+  font-size: 2.5rem;
+}
+
+.start h1,
+.start .choices > p,
+footer {
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.9);
+}
+
+.slab {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 footer {
   color: var(--quiet);
   font-size: 0.9rem;
+}
+
+footer details[open] {
+  padding: 1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-shadow: none;
 }
 
 footer p {
@@ -547,6 +619,16 @@ summary {
   .sheet {
     position: static;
     max-height: none;
+  }
+}
+
+@media (max-width: 48rem) {
+  main.start {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .slab {
+    max-width: 14rem;
   }
 }
 

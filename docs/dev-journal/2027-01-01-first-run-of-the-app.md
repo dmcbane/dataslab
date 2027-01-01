@@ -11,11 +11,12 @@ the page's errors when it gives up waiting.
 # Looking at the real window without a screen
 
 The browser test replaces the window by Chrome. To see the app in WebKit without a display, run it with `GDK_BACKEND=broadway` under `broadwayd`, and open
-that in a browser. Three things there aren't the app's fault:
+that in a browser. Four things there aren't the app's fault:
 
 - All text is tiny, as the display has no resolution (`devicePixelRatio` is below 0, in WebKit's own MiniBrowser too).
 - `a` selects everything and `c` copies, as if Ctrl were held. Personafix does the same there and types normally on a real screen, while MiniBrowser
   doesn't, so it comes from Tauri on this display.
+- Background pictures of CSS stay blank, in MiniBrowser too. `<img>` works.
 - `broadwayd` ends when its app is killed, so start it anew each time.
 
 # A test that fills a field at once doesn't type

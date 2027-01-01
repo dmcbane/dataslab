@@ -68,6 +68,7 @@ fn answer(mut stream: TcpStream, window: &Window, dist: &Path, policy: &str) {
             Some("html") => "text/html",
             Some("js") => "text/javascript",
             Some("css") => "text/css",
+            Some("webp") => "image/webp",
             Some("svg") => "image/svg+xml",
             _ => "application/octet-stream",
         };

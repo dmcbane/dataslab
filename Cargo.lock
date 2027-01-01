@@ -453,7 +453,7 @@ dependencies = [
 
 [[package]]
 name = "dataslab-content"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "dataslab-core",
  "serde",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "dataslab-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "thiserror 2.0.30",
@@ -471,7 +471,7 @@ dependencies = [
 
 [[package]]
 name = "dataslab-data"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "dataslab-content",
  "dataslab-core",
@@ -483,7 +483,7 @@ dependencies = [
 
 [[package]]
 name = "dataslab-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "dataslab-content",
  "dataslab-core",
