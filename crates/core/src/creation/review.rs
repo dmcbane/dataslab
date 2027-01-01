@@ -10,7 +10,8 @@ use crate::content::{
 };
 use crate::{Attribute, Discipline, HitPointRoll, Score, Source, Total};
 
-pub(super) const ARRAY: [u8; 6] = [14, 12, 11, 10, 9, 7];
+/// The scores to assign instead of rolling.
+pub const ARRAY: [u8; 6] = [14, 12, 11, 10, 9, 7];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -243,6 +244,7 @@ pub(crate) fn make<'a>(
         foci,
         techniques,
         wild,
+        before: None,
         rolls: Vec::new(),
         items,
         credits,

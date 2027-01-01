@@ -24,8 +24,10 @@ type Plan = { draft: Draft; preview: Preview };
 export function Advancement(props: {
   id: number;
   career: Career;
-  /** Steps of the creation that aren't finished. */
+  /** What isn't finished of the start. */
   open: string[];
+  /** Whether it was taken over from a sheet. */
+  imported: boolean;
   content: Content;
   leaving: Leaving;
   onStay: () => void;
@@ -135,7 +137,7 @@ export function Advancement(props: {
             Level {next} takes {career.next_level_at} experience points in all.
           </p>
           <PointsLeft left={left} />
-          {!finished && <p className="warning">Finish level 1 first. Still open: {props.open.join(", ")}.</p>}
+          {!finished && <p className="warning">{props.imported ? "Complete the sheet first" : "Finish level 1 first"}. Still open: {props.open.join(", ")}.</p>}
           <div className="row">
             <button
               className="main"

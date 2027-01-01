@@ -13,6 +13,8 @@ pub enum Source {
     /// What the core technique of a discipline adds by itself.
     CoreTechnique(Discipline),
     HitDice,
+    /// The dice of earlier levels with the Constitution of then, where only the result is known.
+    EarlierDice,
     /// Given back because a die never counts less than 1.
     DieMinimum,
     /// Given back because the total has a lower limit.
@@ -33,6 +35,7 @@ impl fmt::Display for Source {
             Self::Discipline(discipline) => discipline.fmt(f),
             Self::CoreTechnique(discipline) => write!(f, "{discipline} core technique"),
             Self::HitDice => f.write_str("rolled"),
+            Self::EarlierDice => f.write_str("dice and Constitution so far"),
             Self::DieMinimum => f.write_str("minimum of 1 a die"),
             Self::Minimum => f.write_str("minimum"),
             Self::LowRoll(level) => write!(f, "low roll at level {level}"),

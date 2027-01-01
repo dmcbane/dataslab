@@ -1,6 +1,9 @@
 //! Drives the real screens in Chrome, with the real commands and a real campaign file. Only the window is
 //! missing: this test answers the page's messages over HTTP. What it does is in `apps/desktop/e2e/run.mjs`.
 
+#[path = "../../../../crates/import/tests/made/mod.rs"]
+mod sheets;
+
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -122,6 +125,10 @@ fn characters_are_made_in_the_app() {
     });
 
     let temp = tempfile::tempdir().unwrap();
+    let sheet = sheets::printed(&[sheets::PAGE]);
+    std::fs::write(temp.path().join("sheet.pdf"), sheet).unwrap();
+    let letter = sheets::form(&[("Address", "Somewhere")]);
+    std::fs::write(temp.path().join("letter.pdf"), letter).unwrap();
     let result = Command::new("node")
         .arg("e2e/run.mjs")
         .arg(url)

@@ -12,7 +12,7 @@ path = "src/main.rs"
 
 [features]
 # TypeScript types for the screens, written by `make types`.
-ts = ["dep:ts-rs", "dataslab-core/ts"]
+ts = ["dep:ts-rs", "dataslab-core/ts", "dataslab-import/ts"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -21,6 +21,7 @@ tauri-build = { version = "2", features = [] }
 dataslab-content = { workspace = true }
 dataslab-core = { workspace = true }
 dataslab-data = { workspace = true }
+dataslab-import = { workspace = true }
 rand = { workspace = true }
 serde = { workspace = true }
 tauri = { version = "2", features = [] }
@@ -28,6 +29,7 @@ tauri-plugin-dialog = "2"
 ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
+lopdf = { workspace = true }
 rusqlite = { workspace = true }
 serde_json = { workspace = true }
 tauri = { version = "2", features = ["test"] }

@@ -12,7 +12,7 @@ export type Career = { level: number, points: Points, sheet: Sheet,
  */
 history: Array<Entry>, 
 /**
- * While there are events that count, the choices of the creation can't change.
+ * While there are events that count, the choices of the start can't change.
  */
 locked: boolean, 
 /**

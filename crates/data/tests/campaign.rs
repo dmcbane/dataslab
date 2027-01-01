@@ -6,9 +6,10 @@ mod made;
 use std::path::PathBuf;
 
 use dataslab_content::built_in;
-use dataslab_core::advance::{Event, Gain, What, career, obstacles};
+use dataslab_core::advance::{Event, Gain, Points, Start, What, career, obstacles};
 use dataslab_core::creation::{ClassChoice, Creation, Status, Step, review};
-use dataslab_data::{Campaign, Error};
+use dataslab_core::snapshot::{Belonging, KnownFocus, Snapshot};
+use dataslab_data::{Campaign, Error, Stored};
 use made::{focus, of_class, scholar};
 use rusqlite::Connection;
 use tempfile::TempDir;
@@ -17,6 +18,14 @@ fn place() -> (TempDir, PathBuf) {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("test.slab");
     (folder, path)
+}
+
+#[track_caller]
+fn creation_of(stored: &Stored) -> Creation {
+    match &stored.character.as_ref().unwrap().start {
+        Start::Creation(creation) => creation.clone(),
+        Start::Snapshot(_) => panic!("it's a snapshot"),
+    }
 }
 
 /// Changes a campaign file behind the app's back.
@@ -38,11 +47,11 @@ fn every_class_is_the_same_after_reopening() {
         let (_folder, path) = place();
         let made = of_class(class);
         let campaign = Campaign::create(&path, "Test").unwrap();
-        let id = campaign.add(&made).unwrap().id;
+        let id = campaign.add(made.clone()).unwrap().id;
         campaign.close().unwrap();
 
         let campaign = Campaign::open(&path).unwrap();
-        let stored = campaign.character(id).unwrap().character.unwrap().creation;
+        let stored = creation_of(&campaign.character(id).unwrap());
         assert_eq!(stored, made, "{class:?}");
         assert_eq!(review(&stored, &content), review(&made, &content));
     }
@@ -65,15 +74,12 @@ fn unfinished_and_allowed_characters_are_kept() {
     };
 
     let campaign = Campaign::create(&path, "Test").unwrap();
-    campaign.add(&allowed).unwrap();
-    campaign.add(&unfinished).unwrap();
+    campaign.add(allowed.clone()).unwrap();
+    campaign.add(unfinished.clone()).unwrap();
     campaign.close().unwrap();
 
     let all = Campaign::open(&path).unwrap().characters().unwrap();
-    let all: Vec<_> = all
-        .into_iter()
-        .map(|s| s.character.unwrap().creation)
-        .collect();
+    let all: Vec<_> = all.into_iter().map(|s| creation_of(&s)).collect();
     assert_eq!(all, [allowed, unfinished]);
     let steps = review(&all[0], &content).steps;
     let foci = steps.iter().find(|s| s.step == Step::Foci).unwrap();
@@ -151,15 +157,17 @@ fn a_changed_schema_is_refused() {
 fn saving_replaces_one_character() {
     let (_folder, path) = place();
     let campaign = Campaign::create(&path, "Test").unwrap();
-    let first = campaign.add(&scholar()).unwrap();
-    let other = campaign.add(&scholar()).unwrap();
+    let first = campaign.add(scholar()).unwrap();
+    let other = campaign.add(scholar()).unwrap();
     let mut changed = scholar();
     changed.name = "Renamed".into();
-    let revision = campaign.save(first.id, first.revision, &changed).unwrap();
+    let revision = campaign
+        .save(first.id, first.revision, changed.clone())
+        .unwrap();
     assert_ne!(revision, first.revision);
     let stored = campaign.character(first.id).unwrap();
     assert_eq!(stored.revision, revision);
-    assert_eq!(stored.character.unwrap().creation, changed);
+    assert_eq!(creation_of(&stored), changed);
     assert_eq!(campaign.character(other.id).unwrap(), other);
 }
 
@@ -168,22 +176,19 @@ fn saving_replaces_one_character() {
 fn a_change_from_elsewhere_is_not_overwritten() {
     let (_folder, path) = place();
     let here = Campaign::create(&path, "Test").unwrap();
-    let stored = here.add(&scholar()).unwrap();
+    let stored = here.add(scholar()).unwrap();
     let there = Campaign::open(&path).unwrap();
     let mut changed = scholar();
     changed.name = "From there".into();
-    there.save(stored.id, stored.revision, &changed).unwrap();
+    there
+        .save(stored.id, stored.revision, changed.clone())
+        .unwrap();
 
-    let error = here.save(stored.id, stored.revision, &scholar());
+    let error = here.save(stored.id, stored.revision, scholar());
     assert!(matches!(error, Err(Error::ChangedElsewhere)), "{error:?}");
     let error = here.delete(stored.id, stored.revision);
     assert!(matches!(error, Err(Error::ChangedElsewhere)), "{error:?}");
-    let kept = here
-        .character(stored.id)
-        .unwrap()
-        .character
-        .unwrap()
-        .creation;
+    let kept = creation_of(&here.character(stored.id).unwrap());
     assert_eq!(kept.name, "From there");
 }
 
@@ -191,30 +196,30 @@ fn a_change_from_elsewhere_is_not_overwritten() {
 fn a_deleted_character_is_gone() {
     let (_folder, path) = place();
     let campaign = Campaign::create(&path, "Test").unwrap();
-    let stored = campaign.add(&scholar()).unwrap();
+    let stored = campaign.add(scholar()).unwrap();
     campaign.delete(stored.id, stored.revision).unwrap();
     assert_eq!(campaign.characters().unwrap(), []);
     for error in [
         campaign.character(stored.id).map(|_| ()),
         campaign.delete(stored.id, stored.revision),
-        (campaign.save(stored.id, stored.revision, &scholar())).map(|_| ()),
+        (campaign.save(stored.id, stored.revision, scholar())).map(|_| ()),
     ] {
         assert!(matches!(error, Err(Error::NoCharacter)), "{error:?}");
     }
     // A late save must not hit another character.
-    assert_ne!(campaign.add(&scholar()).unwrap().id, stored.id);
+    assert_ne!(campaign.add(scholar()).unwrap().id, stored.id);
 }
 
 /// One character that can't be read doesn't hide the others, and isn't overwritten.
 #[test]
 fn unreadable_characters_are_reported() {
     for (sql, reason) in [
-        ("UPDATE characters SET format = 2 WHERE id = 1", "newer"),
+        ("UPDATE characters SET format = 3 WHERE id = 1", "newer"),
         (
             "UPDATE characters SET creation = '{\"luck\": 7}' WHERE id = 1",
             "luck",
         ),
-        ("UPDATE events SET format = 2 WHERE character = 1", "newer"),
+        ("UPDATE events SET format = 3 WHERE character = 1", "newer"),
         (
             "UPDATE events SET event = '{\"party\": 7}' WHERE character = 1",
             "party",
@@ -224,8 +229,8 @@ fn unreadable_characters_are_reported() {
     ] {
         let (_folder, path) = place();
         let campaign = Campaign::create(&path, "Test").unwrap();
-        let broken = campaign.add(&scholar()).unwrap();
-        campaign.add(&scholar()).unwrap();
+        let broken = campaign.add(scholar()).unwrap();
+        campaign.add(scholar()).unwrap();
         let revision = campaign.append(1, 1, &level_2(3)).unwrap();
         campaign.append(1, revision, &Event::Undo).unwrap();
         campaign.close().unwrap();
@@ -236,7 +241,7 @@ fn unreadable_characters_are_reported() {
         let problem = all[0].character.as_ref().unwrap_err();
         assert!(problem.contains(reason), "{problem}");
         assert!(all[1].character.is_ok());
-        let error = campaign.save(broken.id, broken.revision, &scholar());
+        let error = campaign.save(broken.id, broken.revision, scholar());
         assert!(matches!(error, Err(Error::Unreadable(_))), "{error:?}");
     }
 }
@@ -258,7 +263,7 @@ fn undoing_works_after_reopening() {
     let content = built_in().unwrap();
     let (_folder, path) = place();
     let campaign = Campaign::create(&path, "Test").unwrap();
-    let made = campaign.add(&scholar()).unwrap();
+    let made = campaign.add(scholar()).unwrap();
     campaign
         .append(made.id, made.revision, &level_2(6))
         .unwrap();
@@ -307,7 +312,7 @@ fn undoing_works_after_reopening() {
 fn an_event_needs_the_last_revision() {
     let (_folder, path) = place();
     let here = Campaign::create(&path, "Test").unwrap();
-    let stored = here.add(&scholar()).unwrap();
+    let stored = here.add(scholar()).unwrap();
     let there = Campaign::open(&path).unwrap();
     there
         .append(stored.id, stored.revision, &level_2(1))
@@ -335,24 +340,24 @@ fn an_event_needs_the_last_revision() {
 fn the_creation_is_locked_while_levels_count() {
     let (_folder, path) = place();
     let campaign = Campaign::create(&path, "Test").unwrap();
-    let stored = campaign.add(&scholar()).unwrap();
+    let stored = campaign.add(scholar()).unwrap();
     let revision = campaign
         .append(stored.id, stored.revision, &level_2(3))
         .unwrap();
     let mut renamed = scholar();
     renamed.name = "Renamed".into();
     renamed.goal = "See it all".into();
-    let revision = campaign.save(stored.id, revision, &renamed).unwrap();
+    let revision = campaign.save(stored.id, revision, renamed.clone()).unwrap();
     let mut other = renamed.clone();
     other.hit_die = Some(6);
-    let error = campaign.save(stored.id, revision, &other);
+    let error = campaign.save(stored.id, revision, other.clone());
     assert!(matches!(error, Err(Error::Locked)), "{error:?}");
     let kept = campaign.character(stored.id).unwrap();
     assert_eq!(kept.revision, revision);
-    assert_eq!(kept.character.unwrap().creation, renamed);
+    assert_eq!(creation_of(&kept), renamed);
 
     let revision = campaign.append(stored.id, revision, &Event::Undo).unwrap();
-    campaign.save(stored.id, revision, &other).unwrap();
+    campaign.save(stored.id, revision, other.clone()).unwrap();
 }
 
 /// The file in `tests/files` was written by Dataslab 0.3.0.
@@ -364,9 +369,7 @@ fn files_of_version_1_are_brought_up_to_date() {
     let campaign = Campaign::open(&path).unwrap();
     assert_eq!(campaign.name().unwrap(), "Made with 0.3.0");
     let all = campaign.characters().unwrap();
-    let made: Vec<_> = (all.iter())
-        .map(|stored| stored.character.as_ref().unwrap().creation.clone())
-        .collect();
+    let made: Vec<_> = (all.iter()).map(creation_of).collect();
     let expected = [ClassChoice::Warrior, ClassChoice::Psychic].map(of_class);
     assert_eq!(made, expected);
     let Event::LevelUp { dice, gains, .. } = level_2(3) else {
@@ -400,4 +403,105 @@ fn a_changed_file_of_version_1_is_refused() {
     let error = Campaign::open(&path).err().unwrap();
     assert!(matches!(error, Error::OtherSchema), "{error}");
     assert_eq!(std::fs::read(&path).unwrap(), before);
+}
+
+/// Level 3, from a sheet.
+fn taken_over() -> Snapshot {
+    Snapshot {
+        name: "Test Clerk".into(),
+        goal: "Retire".into(),
+        notes: "From elsewhere".into(),
+        background: Some("Lighthouse keeper".into()),
+        class: Some(ClassChoice::Expert),
+        level: 3,
+        scores: [Some(10); 6],
+        boosts: Some(1),
+        skills: [("Talk".to_owned(), 1)].into(),
+        unspent: Some(Points {
+            general: 2,
+            credit: [("Talk".to_owned(), 1)].into(),
+            ..Points::default()
+        }),
+        foci: vec![KnownFocus {
+            name: "Specialist".into(),
+            level: 1,
+            skill: Some("Talk".into()),
+        }],
+        techniques: vec![],
+        hit_points: Some(12),
+        items: vec![Belonging {
+            name: "Lucky coin".into(),
+            called: Some("Old Faithful".into()),
+            count: 2,
+        }],
+        credits: Some(-5),
+    }
+}
+
+#[test]
+fn a_snapshot_is_the_same_after_reopening() {
+    let (_folder, path) = place();
+    let campaign = Campaign::create(&path, "Test").unwrap();
+    let stored = campaign.add(taken_over()).unwrap();
+    campaign.add(Snapshot::default()).unwrap();
+    campaign.close().unwrap();
+    let campaign = Campaign::open(&path).unwrap();
+    let all = campaign.characters().unwrap();
+    assert_eq!(all[0], stored);
+    let starts: Vec<Start> = (all.into_iter())
+        .map(|stored| stored.character.unwrap().start)
+        .collect();
+    assert_eq!(
+        starts,
+        [taken_over().into(), Start::from(Snapshot::default())]
+    );
+}
+
+/// Earlier versions say that it was made with a newer one, rather than that it's broken.
+#[test]
+fn a_snapshot_has_its_own_format() {
+    let (_folder, path) = place();
+    let campaign = Campaign::create(&path, "Test").unwrap();
+    campaign.add(scholar()).unwrap();
+    campaign.add(taken_over()).unwrap();
+    campaign.close().unwrap();
+    let file = Connection::open(&path).unwrap();
+    let mut statement = file.prepare("SELECT format FROM characters").unwrap();
+    let formats: Vec<i64> = (statement.query_map([], |row| row.get(0)).unwrap())
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(formats, [1, 2]);
+}
+
+#[test]
+fn a_snapshot_is_locked_like_a_creation() {
+    let (_folder, path) = place();
+    let campaign = Campaign::create(&path, "Test").unwrap();
+    let stored = campaign.add(taken_over()).unwrap();
+    let mut changed = taken_over();
+    changed.hit_points = Some(13);
+    let revision = (campaign.save(stored.id, stored.revision, changed.clone())).unwrap();
+    let revision = campaign.append(stored.id, revision, &level_2(3)).unwrap();
+    let error = campaign.save(stored.id, revision, taken_over());
+    assert!(matches!(error, Err(Error::Locked)), "{error:?}");
+    changed.notes = "Another note".into();
+    campaign.save(stored.id, revision, changed.clone()).unwrap();
+    let kept = campaign.character(stored.id).unwrap().character.unwrap();
+    assert_eq!(kept.start, changed.into());
+}
+
+/// That could only be a mistake, and would lose what was there.
+#[test]
+fn a_character_never_changes_its_kind() {
+    let (_folder, path) = place();
+    let campaign = Campaign::create(&path, "Test").unwrap();
+    let made = campaign.add(scholar()).unwrap();
+    let taken = campaign.add(taken_over()).unwrap();
+    for error in [
+        campaign.save(made.id, made.revision, taken_over()),
+        campaign.save(taken.id, taken.revision, scholar()),
+    ] {
+        assert!(matches!(error, Err(Error::OtherKind)), "{error:?}");
+    }
+    assert_eq!(campaign.characters().unwrap(), [made, taken]);
 }

@@ -12,12 +12,13 @@ mod encumbrance;
 mod error;
 mod hit_points;
 mod numbers;
+pub mod snapshot;
 mod total;
 
 pub use attributes::{Attribute, Attributes, Score};
 pub use class::{Class, Discipline, Level, Mix, SkillLevel};
 pub use encumbrance::{Carrying, EncumbranceLevel, Limits, Load, carrying};
 pub use error::Error;
-pub use hit_points::{HitPointRoll, maximum_hit_points};
+pub use hit_points::{HitPointRoll, maximum_hit_points, maximum_hit_points_since};
 pub use numbers::{Save, attack_bonus, maximum_effort, save};
 pub use total::{Bonus, Part, Source, Total};

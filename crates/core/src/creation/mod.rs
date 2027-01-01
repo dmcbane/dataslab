@@ -16,7 +16,7 @@ use crate::{Attribute, Class, Discipline, Mix};
 
 pub use picks::{Slot, SlotKind};
 pub use random::at_random;
-pub use review::{Note, Review, Status, Step, StepReport, review};
+pub use review::{ARRAY, Note, Review, Status, Step, StepReport, review};
 pub use sheet::{Attack, AttributeLine, FocusLine, Item, Sheet, SkillLine};
 
 /// The choices and rolls a character is made of. Any of them may be missing.
@@ -135,6 +135,12 @@ impl ClassChoice {
             self,
             Self::Psychic | Self::ExpertPsychic | Self::PsychicWarrior
         )
+    }
+
+    /// For what doesn't depend on the discipline of a partial psychic.
+    fn class_of_any_discipline(self) -> Class {
+        let any = Discipline::ALL[0];
+        self.class(Some(any)).expect("the discipline is there")
     }
 
     /// `None` while a partial psychic has no discipline.

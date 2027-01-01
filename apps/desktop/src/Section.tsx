@@ -4,6 +4,7 @@ import { STATUS } from "./names";
 import type { Note } from "./types/Note";
 import type { StepReport } from "./types/StepReport";
 
+type Allow = (key: string, reason: string | null) => void;
 type Report = Omit<StepReport, "step">;
 
 /** The most important reason for the status, in words. */
@@ -24,7 +25,8 @@ export function Section(props: {
   onToggle: () => void;
   /** Nothing in it can be changed. */
   locked?: boolean;
-  onAllow: (key: string, reason: string | null) => void;
+  /** Needed where rules can be broken. */
+  onAllow?: Allow;
   children: ReactNode;
 }) {
   const { report, open } = props;
@@ -53,10 +55,10 @@ export function Section(props: {
   );
 }
 
-function NoteLine({ note, onAllow }: { note: Note; onAllow: (key: string, reason: string | null) => void }) {
+function NoteLine({ note, onAllow }: { note: Note; onAllow?: Allow }) {
   const [why, setWhy] = useState("");
   const { key } = note;
-  if (key === null) return <li>{note.text}</li>;
+  if (key === null || !onAllow) return <li>{note.text}</li>;
   if (note.accepted !== null) {
     return (
       <li>

@@ -15,6 +15,9 @@ Where the rulebook leaves something open or says it in two ways, this is how Dat
 
 ### Advancement
 
+The readings on the order of a new focus, on saving one for later and on raising attributes match how the author's group plays. If a group plays them the other way,
+an optional house rule could override them later.
+
 | Question | Reading | Why |
 |---|---|---|
 | Does a new focus count before or after the skill points of the same level are spent? | In whatever order the player lists them | The book lists the focus last, but doesn't say the order is fixed. It can matter: at level 2, a skill bought to level 1 can be lifted to 2 by the focus, but not bought to 2 after it |
@@ -26,6 +29,16 @@ Where the rulebook leaves something open or says it in two ways, this is how Dat
 | Can the focus of levels 2, 5, 7 and 10 be saved for later? | No | The book says so for skill points, and not for foci |
 | A psychic skill rises, and every technique up to that level is known already | There's nothing to choose | |
 | Can levels go beyond 10? | If the GM allows it | The book leaves it to the GM |
+
+### Imported sheets
+
+| Question | Reading | Why |
+|---|---|---|
+| A sheet breaks a rule, such as a skill above what its level allows | It's remarked on, and the character can advance all the same | The sheet says what was played, and nobody can tell anymore who allowed it |
+| A number that follows from others differs from the rules | The rules' number counts, and the difference is listed before the character is added | Otherwise it would be wrong again after the next level |
+| Where do hit points go on from? | From the sheet's maximum, with the class's and *Die Hard*'s 2 a level taken as part of it | All dice are rolled again at each level, so only the maximum is needed |
+| Points left of a focus's bonus skill | They aren't asked for | No sheet has a place for them. They can only matter for the next rise of that skill |
+| How often attributes were raised with skill points | It's asked for | The next one's price depends on it, and no sheet says it |
 
 ## Judgements in the content
 

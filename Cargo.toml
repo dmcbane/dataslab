@@ -1,11 +1,11 @@
 [workspace]
-members = ["apps/desktop/src-tauri", "crates/content", "crates/core", "crates/data"]
+members = ["apps/desktop/src-tauri", "crates/content", "crates/core", "crates/data", "crates/import"]
 # The app needs WebKit and its built screens, so it's only there with --workspace. The Makefile does both.
-default-members = ["crates/content", "crates/core", "crates/data"]
+default-members = ["crates/content", "crates/core", "crates/data", "crates/import"]
 resolver = "3"
 
 [workspace.package]
-version = "0.4.1"
+version = "0.5.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/dmcbane/dataslab"
@@ -14,6 +14,8 @@ repository = "https://github.com/dmcbane/dataslab"
 dataslab-content = { path = "crates/content" }
 dataslab-core = { path = "crates/core" }
 dataslab-data = { path = "crates/data" }
+dataslab-import = { path = "crates/import" }
+lopdf = { version = "0.48", default-features = false }
 rand = "0.10"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1.0", features = ["derive"] }

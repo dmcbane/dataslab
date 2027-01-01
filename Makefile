@@ -1,4 +1,4 @@
-.PHONY: help screens run app test test-app types lint fmt check-wasm check-content check-book sheets test-sheets
+.PHONY: help screens run app test test-app types lint fmt check-wasm check-content check-book sheets test-sheets show-sheets
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-14s %s\n", $$1, $$2}'
@@ -24,7 +24,7 @@ test-app: screens ## Make characters in the app's screens (needs Chrome)
 	cargo test -p dataslab-desktop --test e2e -- --ignored --nocapture
 
 types: ## Write the TypeScript types for the app
-	TS_RS_EXPORT_DIR=$(CURDIR)/apps/desktop/src/types cargo test -q -p dataslab-core -p dataslab-desktop --features dataslab-core/ts,dataslab-desktop/ts --lib export_bindings
+	TS_RS_EXPORT_DIR=$(CURDIR)/apps/desktop/src/types cargo test -q -p dataslab-core -p dataslab-import -p dataslab-desktop --features dataslab-core/ts,dataslab-import/ts,dataslab-desktop/ts --lib export_bindings
 
 lint: screens ## Clippy and formatting
 	cargo clippy --workspace --all-targets -- -D warnings
@@ -47,5 +47,8 @@ check-book: ## Compare the content with your own PDF of the free edition (needs 
 sheets: ## Read the numbers of your own sheets in vendor/characters/ (needs uv and pdftotext)
 	uv run --no-project --with pypdf python tools/read_sheets.py
 
-test-sheets: ## Compare the engine with those sheets
-	cargo test --test real_sheets -- --ignored --nocapture
+test-sheets: ## Compare the engine and the import with those sheets
+	cargo test -p dataslab-core -p dataslab-import --test real_sheets -- --ignored --nocapture
+
+show-sheets: ## Show what the import reads in those sheets
+	SHOW=1 cargo test -p dataslab-import --test real_sheets -- --ignored --nocapture

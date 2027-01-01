@@ -1,6 +1,6 @@
 //! What happens to a character after it's made: levels, and training between them.
 //!
-//! A [`Character`] is its creation and a ledger of [`Event`]s. Everything else is worked out from them, by the
+//! A [`Character`] is its [`Start`] and a ledger of [`Event`]s. Everything else is worked out from them, by the
 //! same code for the past, in [`career`], and for an event that isn't recorded yet, in [`preview`].
 
 mod run;
@@ -12,14 +12,56 @@ use serde::{Deserialize, Serialize};
 use crate::Attribute;
 use crate::content::Content;
 use crate::creation::{Creation, FocusChoice, Note, Sheet, Status, StepReport, review};
+use crate::snapshot::{Snapshot, inspect};
 
+pub(crate) use run::{HIGHEST_SKILL, LAST_LEVEL, MINIMUM, MOST_BOOSTS};
 use run::{Outcome, Progress};
 
 /// A character as it's stored. Events are only ever added.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Character {
-    pub creation: Creation,
+    pub start: Start,
     pub events: Vec<Event>,
+}
+
+/// What a ledger begins with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum Start {
+    /// Made by the steps of the book.
+    Creation(Creation),
+    /// Taken over from a sheet.
+    Snapshot(Snapshot),
+}
+
+impl Default for Start {
+    fn default() -> Self {
+        Self::Creation(Creation::default())
+    }
+}
+
+impl From<Creation> for Start {
+    fn from(creation: Creation) -> Self {
+        Self::Creation(creation)
+    }
+}
+
+impl From<Snapshot> for Start {
+    fn from(snapshot: Snapshot) -> Self {
+        Self::Snapshot(snapshot)
+    }
+}
+
+impl Start {
+    /// Whether they're the same but for what no rule depends on, such as the name.
+    pub fn has_same_choices(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Creation(one), Self::Creation(other)) => one.has_same_choices(other),
+            (Self::Snapshot(one), Self::Snapshot(other)) => one.has_same_choices(other),
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,8 +124,9 @@ pub enum AdvanceStep {
 }
 
 /// Skill points that aren't spent yet, by what they can be spent on.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(default, deny_unknown_fields)]
 pub struct Points {
     pub general: u32,
     /// For skills that are neither combat nor psychic.
@@ -166,16 +209,16 @@ pub struct Career {
     pub sheet: Sheet,
     /// The first event first. What's undone is marked, and undoing itself isn't listed.
     pub history: Vec<Entry>,
-    /// While there are events that count, the choices of the creation can't change.
+    /// While there are events that count, the choices of the start can't change.
     pub locked: bool,
     /// Experience points the next level takes in all.
     pub next_level_at: u32,
 }
 
 impl Character {
-    pub fn new(creation: Creation) -> Self {
+    pub fn new(start: impl Into<Start>) -> Self {
         Self {
-            creation,
+            start: start.into(),
             events: Vec::new(),
         }
     }
@@ -193,7 +236,7 @@ impl Character {
 /// Goes through the whole ledger. It never fails: what makes no sense is left out and noted in the history.
 pub fn career(character: &Character, content: &Content) -> Career {
     let (past, history) = replay(character, content);
-    let now = past.last().expect("the creation is always there");
+    let now = past.last().expect("the start is always there");
     Career {
         level: now.state.level,
         points: now.points.clone(),
@@ -210,7 +253,7 @@ pub fn preview(character: &Character, event: &Event, content: &Content) -> Previ
     if matches!(event, Event::Undo) && past.len() > 1 {
         past.pop();
     }
-    let before = past.last().expect("the creation is always there");
+    let before = past.last().expect("the start is always there");
     let Outcome {
         now, steps, gains, ..
     } = run::run(before, event, content);
@@ -234,9 +277,18 @@ pub fn obstacles(character: &Character, event: &Event, content: &Content) -> Vec
             false => vec!["There's nothing to undo".into()],
         };
     }
-    let mut found = against(&review(&character.creation, content).steps);
+    let (mut found, unfinished) = match &character.start {
+        Start::Creation(creation) => (
+            against(&review(creation, content).steps),
+            "Level 1 isn't finished. ",
+        ),
+        Start::Snapshot(snapshot) => (
+            against(&inspect(snapshot, content)),
+            "The sheet isn't complete. ",
+        ),
+    };
     for text in &mut found {
-        text.insert_str(0, "Level 1 isn't finished. ");
+        text.insert_str(0, unfinished);
     }
     found.extend(against(&preview(character, event, content).steps));
     found
@@ -255,9 +307,9 @@ fn against<S>(steps: &[StepReport<S>]) -> Vec<String> {
         .collect()
 }
 
-/// The states that can still be gone back to, the creation first, and everything that happened.
+/// The states that can still be gone back to, the start first, and everything that happened.
 fn replay<'a>(character: &Character, content: &'a Content) -> (Vec<Progress<'a>>, Vec<Entry>) {
-    let mut past = vec![Progress::new(&character.creation, content)];
+    let mut past = vec![Progress::new(&character.start, content)];
     let mut history: Vec<Entry> = Vec::new();
     // The entries of the states after the first.
     let mut counting: Vec<usize> = Vec::new();
@@ -273,7 +325,7 @@ fn replay<'a>(character: &Character, content: &'a Content) -> (Vec<Progress<'a>>
             Event::LevelUp { .. } => "Level",
             Event::Training { .. } => "Training",
         };
-        let before = past.last().expect("the creation is never undone");
+        let before = past.last().expect("the start is never undone");
         let Outcome {
             now, steps, lines, ..
         } = run::run(before, event, content);

@@ -2,23 +2,33 @@ import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Advancement, type Leaving } from "./Advancement";
 import { Trouble } from "./bits";
-import { STEPS } from "./names";
+import { CreationSteps } from "./CreationSteps";
+import { AREAS, STEPS } from "./names";
 import { isFailure, Saver, type SaveState } from "./saver";
-import { Section } from "./Section";
 import { SheetView } from "./SheetView";
-import { type Change, StepBody } from "./steps";
+import { SnapshotAreas } from "./SnapshotAreas";
 import type { Content } from "./types/Content";
-import type { Creation } from "./types/Creation";
 import type { Draft } from "./types/Draft";
 import type { Event } from "./types/Event";
+import type { Report } from "./types/Report";
 import type { Saved } from "./types/Saved";
 import type { Sheet } from "./types/Sheet";
+import type { Start } from "./types/Start";
+import type { Status } from "./types/Status";
 import type { Step } from "./types/Step";
 
 export type Tab = "creation" | "levels";
 
 /** Levels first, once there are any. */
 export const firstTab = ({ career }: Draft): Tab => (career.locked ? "levels" : "creation");
+
+const isOpen = ({ status }: { status: Status }) => !["done", "optional", "allowed"].includes(status);
+
+/** The parts of the start that still need something, by name. */
+const openParts = (report: Report) =>
+  "review" in report
+    ? report.review.steps.filter(isOpen).map(({ step }) => STEPS[step])
+    : report.inspection.areas.filter(isOpen).map(({ step }) => AREAS[step]);
 
 export function Editor(props: {
   draft: Draft;
@@ -34,55 +44,54 @@ export function Editor(props: {
   const { draft, content, tab } = props;
   const [career, setCareer] = useState(draft.career);
   const { locked } = career;
-  const [creation, setCreation] = useState(draft.creation);
-  const [review, setReview] = useState(draft.review);
+  const [start, setStart] = useState(draft.start);
+  const [report, setReport] = useState(draft.report);
   const [state, setState] = useState<SaveState>({ kind: "saved" });
-  const [open, setOpen] = useState<Step | null>(
-    () => draft.review.steps.find((s) => s.status !== "done" && s.status !== "optional")?.step ?? null,
-  );
   /** What was there before the last random choice. */
-  const [before, setBefore] = useState<Creation | null>(null);
+  const [before, setBefore] = useState<Start | null>(null);
   const [trouble, setTrouble] = useState<unknown>(null);
   /** The sheet of a level-up that isn't recorded yet. */
   const [planned, setPlanned] = useState<Sheet | null>(null);
   /** Whether throwing that level-up away would lose anything. */
   const started = useRef(false);
   const [leaving, setLeaving] = useState<Leaving>(null);
-  const latest = useRef(draft.creation);
+  const latest = useRef(draft.start);
   const [saver] = useState(
     () =>
-      new Saver<Creation, Saved>(
+      new Saver<Start, Saved>(
         draft.revision,
-        (revision, creation) => api.saveCharacter(draft.id, revision, creation),
+        (revision, start) => api.saveCharacter(draft.id, revision, start),
         {
           state: setState,
           saved: (answer) => {
-            setReview(answer.review);
+            setReport(answer.report);
             setCareer(answer.career);
           },
         },
       ),
   );
 
-  const put = (next: Creation) => {
+  const put = (next: Start) => {
     latest.current = next;
-    setCreation(next);
+    setStart(next);
     saver.change(next);
   };
-  const change: Change = (make) => {
+  const change = (make: (start: Start) => Start) => {
     // Undoing would take this change back as well.
     setBefore(null);
-    put({ ...latest.current, ...make(latest.current) });
+    put(make(latest.current));
   };
   const chooseAtRandom = async (step: Step | null) => {
     setTrouble(null);
+    const from = latest.current;
+    // Sheets from elsewhere have nothing to choose.
+    if (!("creation" in from)) return;
     try {
-      const from = latest.current;
-      const made = await api.randomChoices(from, step);
+      const creation = await api.randomChoices(from.creation, step);
       // Whatever was chosen by hand in the meantime counts.
       if (latest.current !== from) return;
       setBefore(from);
-      put(made);
+      put({ creation });
     } catch (error) {
       setTrouble(error);
     }
@@ -122,6 +131,8 @@ export function Editor(props: {
   }, [saver]);
 
   const lost = state.kind === "failed" && isFailure(state.error) && state.error.kind !== "other" ? state.error.kind : null;
+  const imported = "snapshot" in start;
+  const name = ("snapshot" in start ? start.snapshot : start.creation).name.trim();
   return (
     <main className="editor">
       <header className="top">
@@ -129,9 +140,9 @@ export function Editor(props: {
           <button className="link" onClick={leave}>
             ← {props.campaign}
           </button>
-          <h1>{creation.name.trim() || "New character"}</h1>
+          <h1>{name || (imported ? "Unnamed character" : "New character")}</h1>
         </div>
-        {tab === "creation" && !locked && (
+        {tab === "creation" && !locked && !imported && (
           <div className="row tools">
             {before !== null && (
               <button
@@ -165,7 +176,7 @@ export function Editor(props: {
       <nav className="tabs" aria-label="Parts of the character">
         {(["creation", "levels"] as const).map((to) => (
           <button key={to} aria-current={tab === to ? "page" : undefined} onClick={() => show(to)}>
-            {to === "creation" ? "Level 1" : "Levels and training"}
+            {to === "levels" ? "Levels and training" : imported ? "Imported sheet" : "Level 1"}
           </button>
         ))}
       </nav>
@@ -174,7 +185,8 @@ export function Editor(props: {
           <Advancement
             id={draft.id}
             career={career}
-            open={review.steps.filter((s) => !["done", "optional", "allowed"].includes(s.status)).map((s) => STEPS[s.step])}
+            open={openParts(report)}
+            imported={imported}
             content={content}
             leaving={leaving}
             onStay={() => setLeaving(null)}
@@ -189,41 +201,36 @@ export function Editor(props: {
           <div className="steps">
             {locked && (
               <p className="notice">
-                The choices of level 1 are locked, as what came later builds on them. Undo that to change them. Name and goal
-                can change any time.
+                {imported ? "The numbers of the sheet" : "The choices of level 1"} are locked, as what came later builds on
+                them. Undo that to change them. {imported ? "Name, goal and notes" : "Name and goal"} can change any time.
               </p>
             )}
-            {review.steps.map((report, at) => (
-              <Section
-                key={report.step}
-                step={report.step}
-                title={`${at + 1}. ${STEPS[report.step]}`}
-                report={report}
-                open={open === report.step}
-                locked={locked && report.step !== "identity"}
-                onToggle={() => setOpen(open === report.step ? null : report.step)}
-                onAllow={(key, reason) =>
-                  change(({ accepted }) => {
-                    const { [key]: _, ...others } = accepted;
-                    return { accepted: reason === null ? others : { ...others, [key]: reason } };
-                  })
+            {"creation" in start && "review" in report && (
+              <CreationSteps
+                creation={start.creation}
+                review={report.review}
+                content={content}
+                locked={locked}
+                change={(make) =>
+                  change((from) => ("creation" in from ? { creation: { ...from.creation, ...make(from.creation) } } : from))
                 }
-              >
-                {!locked && (report.step !== "powers" || review.slots.some((slot) => slot.step === "powers")) && (
-                  <button
-                    className="random"
-                    aria-label={`Choose at random: ${STEPS[report.step]}`}
-                    onClick={() => void chooseAtRandom(report.step)}
-                  >
-                    Choose at random
-                  </button>
-                )}
-                <StepBody step={report.step} creation={creation} review={review} content={content} change={change} />
-              </Section>
-            ))}
+                onRandom={(step) => void chooseAtRandom(step)}
+              />
+            )}
+            {"snapshot" in start && "inspection" in report && (
+              <SnapshotAreas
+                snapshot={start.snapshot}
+                inspection={report.inspection}
+                content={content}
+                locked={locked}
+                change={(make) =>
+                  change((from) => ("snapshot" in from ? { snapshot: { ...from.snapshot, ...make(from.snapshot) } } : from))
+                }
+              />
+            )}
           </div>
         )}
-        <SheetView sheet={(tab === "levels" ? planned : null) ?? (locked ? career.sheet : review.sheet)} content={content} />
+        <SheetView sheet={(tab === "levels" ? planned : null) ?? career.sheet} content={content} />
       </div>
     </main>
   );

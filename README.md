@@ -5,7 +5,7 @@
 A character manager for *Stars Without Number: Revised Edition*. It's named after the in-game dataslab, the compad's larger
 sibling, and is a companion project to [personafix](https://github.com/dmcbane/personafix), which does the same for Shadowrun.
 
-> **Status: early development.** The app makes characters of every class, levels them up and keeps them in campaign files. Import and play come next.
+> **Status: early development.** The app makes characters of every class, imports them from other tools, levels them up and keeps them in campaign files. Tracking play comes next.
 > The plan is in [docs/design.md](docs/design.md), and how unclear rules are read is in [docs/rulings.md](docs/rulings.md). There are no downloads yet,
 > so you have to build it yourself.
 
@@ -14,7 +14,7 @@ sibling, and is a companion project to [personafix](https://github.com/dmcbane/p
 - **Create characters** by the book's steps, showing at a glance what's still missing
 - **Advance them**, and keep a history of every level, purchase and change
 - **Track play**: hit points, System Strain, Effort, ammunition, credits and encumbrance
-- **Import characters** from swncharactercreator.com and SWN Freebooter
+- **Import characters** from swncharactercreator.com (PDF or share link), SWN Freebooter (PDF) and the official form filled in on a computer
 - **Explain its numbers**: every total shows what it is made of
 - **Warn instead of forbid**: the GM can allow anything, with a note of why
 - **Print a sheet**, or write one as Markdown for an Obsidian vault

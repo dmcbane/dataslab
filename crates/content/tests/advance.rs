@@ -619,11 +619,12 @@ fn a_repeatable_focus_says_which_one_rises() {
 
 #[test]
 fn ironhide_grows_with_the_level() {
-    let mut vela = new(ClassChoice::Warrior);
-    vela.creation.equipment = Some(dataslab_core::creation::Equipment::Credits {
+    let mut creation = of_class(ClassChoice::Warrior);
+    creation.equipment = Some(dataslab_core::creation::Equipment::Credits {
         dice: [Some(1), Some(1)],
         bought: vec![],
     });
+    let mut vela = Character::new(creation);
     take(&mut vela, level_up(&[1, 1], vec![focus("Ironhide", &[])]));
     let armor_class = |vela: &Character| now(vela).sheet.armor_class.unwrap().value();
     // 15 and half the level, rounded up, and 1 from Dexterity 14.

@@ -2,6 +2,8 @@
 
 #[path = "../../../../crates/content/tests/made/mod.rs"]
 mod made;
+#[path = "../../../../crates/import/tests/made/mod.rs"]
+mod sheets;
 
 use std::path::Path;
 
@@ -77,14 +79,13 @@ fn a_character_is_made_saved_and_reopened() {
     assert_eq!(campaign["characters"], json!([]));
 
     let mut draft = desk.ok("add_character", json!({}));
-    assert_eq!(draft["review"]["steps"][0]["status"], "to_do");
-    draft["creation"]["name"] = "Vela".into();
-    draft["creation"]["class"] = "warrior".into();
-    let args =
-        json!({"id": draft["id"], "revision": draft["revision"], "creation": draft["creation"]});
+    assert_eq!(draft["report"]["review"]["steps"][0]["status"], "to_do");
+    draft["start"]["creation"]["name"] = "Vela".into();
+    draft["start"]["creation"]["class"] = "warrior".into();
+    let args = json!({"id": draft["id"], "revision": draft["revision"], "start": draft["start"]});
     let saved = desk.ok("save_character", args.clone());
     assert_ne!(saved["revision"], draft["revision"]);
-    assert_eq!(saved["review"]["steps"][2]["status"], "done");
+    assert_eq!(saved["report"]["review"]["steps"][2]["status"], "done");
     // The old revision can't be saved again.
     assert_eq!(desk.fails("save_character", args), "changed_elsewhere");
 
@@ -103,8 +104,8 @@ fn a_character_is_made_saved_and_reopened() {
     // Class is done, and so is the name.
     assert_eq!(line["open"], 6);
     let again = desk.ok("read_character", json!({"id": line["id"]}));
-    assert_eq!(again["creation"], draft["creation"]);
-    assert_eq!(again["review"], saved["review"]);
+    assert_eq!(again["start"], draft["start"]);
+    assert_eq!(again["report"]["review"], saved["report"]["review"]);
 
     let which = json!({"id": line["id"], "revision": line["revision"]});
     let campaign = desk.ok("delete_character", which.clone());
@@ -130,10 +131,10 @@ fn a_character_advances_and_goes_back() {
     assert_eq!(desk.fails("record_event", early), "other");
 
     let made = made::of_class(ClassChoice::Warrior);
-    let args = json!({"id": id, "revision": draft["revision"], "creation": made});
+    let args = json!({"id": id, "revision": draft["revision"], "start": {"creation": made}});
     let saved = desk.ok("save_character", args);
     assert_eq!(saved["career"]["level"], 1);
-    assert_eq!(saved["career"]["sheet"], saved["review"]["sheet"]);
+    assert_eq!(saved["career"]["sheet"], saved["report"]["review"]["sheet"]);
 
     let missing = json!({"level_up": {"dice": [6, null], "gains": [], "accepted": {}}});
     let shown = desk.ok("preview_event", json!({"id": id, "event": missing}));
@@ -163,6 +164,116 @@ fn a_character_advances_and_goes_back() {
     assert_eq!(back["career"]["sheet"], saved["career"]["sheet"]);
     assert_eq!(back["career"]["locked"], false);
     assert_eq!(back["career"]["history"][0]["undone"], true);
+}
+
+#[test]
+fn a_sheet_is_read_added_and_advanced() {
+    let folder = tempfile::tempdir().unwrap();
+    let desk = Desk::new();
+    create(&desk, folder.path());
+    let pdf = folder.path().join("spy.pdf");
+    std::fs::write(&pdf, sheets::printed(&[sheets::PAGE])).unwrap();
+
+    let import = desk.ok("read_sheet", json!({"path": pdf}));
+    let mut start = import["start"].clone();
+    assert_eq!(start["snapshot"]["name"], "Test Spy");
+    assert_eq!(import["left_out"][0]["label"], "HP");
+    let check = |start: &Value| {
+        let args = json!({"start": start, "claims": import["claims"]});
+        desk.ok("check_import", args)
+    };
+    let checked = check(&start);
+    assert_eq!(checked["differences"][0]["what"], "Armor class");
+    assert_eq!(checked["career"]["level"], 3);
+    let areas = &checked["report"]["inspection"]["areas"];
+    assert_eq!(areas[1]["step"], "attributes");
+    assert_eq!(areas[1]["status"], "unfinished");
+    // The same as the sheet says, so there's nothing to tell anymore.
+    start["snapshot"]["items"] = json!([{"name": "Woven Body Armor", "called": null, "count": 1}]);
+    start["snapshot"]["scores"][1] = 14.into();
+    assert_eq!(
+        check(&start)["differences"][0]["what"],
+        "Dexterity modifier"
+    );
+    // Nothing is kept until it's wanted.
+    let campaign = desk.ok("current_campaign", json!({}));
+    assert_eq!(campaign["characters"], json!([]));
+
+    let draft = desk.ok("add_character", json!({"start": import["start"]}));
+    assert_eq!(draft["start"], import["start"]);
+    let line = desk.ok("current_campaign", json!({}))["characters"][0].clone();
+    assert_eq!(line["name"], "Test Spy");
+    assert_eq!(line["class"], "psychic_warrior");
+    assert_eq!(line["background"], "Criminal");
+    assert_eq!(line["level"], 3);
+    assert_eq!(line["open"], 2);
+
+    let id = &draft["id"];
+    let level_up = json!({"level_up": {"dice": [6, 6, 6, 6], "accepted": {}, "gains": []}});
+    let early = json!({"id": id, "revision": draft["revision"], "event": level_up});
+    assert_eq!(desk.fails("record_event", early), "other");
+    let mut start = draft["start"].clone();
+    start["snapshot"]["boosts"] = 0.into();
+    start["snapshot"]["unspent"] = json!({});
+    let args = json!({"id": id, "revision": draft["revision"], "start": start});
+    let saved = desk.ok("save_character", args);
+    let args = json!({"id": id, "revision": saved["revision"], "event": level_up});
+    let after = desk.ok("record_event", args);
+    assert_eq!(after["career"]["level"], 4);
+    assert_eq!(after["career"]["locked"], true);
+}
+
+/// The screens ask which skill a focus is for, if there's more than one to choose from.
+#[test]
+fn skills_a_focus_could_be_for() {
+    let start = json!({"snapshot": {"class": "psychic", "level": 2,
+    "skills": {"Telepathy": 1, "Biopsionics": 0},
+    "foci": [
+        {"name": "Alert", "level": 1, "skill": null},
+        {"name": "Psychic Training", "level": 1, "skill": null},
+    ]}});
+    let checked = Desk::new().ok("check_import", json!({"start": start, "claims": []}));
+    assert_eq!(
+        checked["report"]["inspection"]["choices"],
+        json!([[], ["Biopsionics", "Telepathy"]])
+    );
+}
+
+#[test]
+fn a_link_is_read_and_added() {
+    let folder = tempfile::tempdir().unwrap();
+    let desk = Desk::new();
+    create(&desk, folder.path());
+    let link = "https://www.swncharactercreator.com/?name=Test&class=warrior&background=soldier";
+    let import = desk.ok("read_link", json!({"link": link}));
+    assert_eq!(import["start"]["creation"]["class"], "warrior");
+    let args = json!({"start": import["start"], "claims": []});
+    let checked = desk.ok("check_import", args);
+    assert_eq!(checked["differences"], json!([]));
+    assert_eq!(checked["report"]["review"]["steps"][2]["status"], "done");
+    let draft = desk.ok("add_character", json!({"start": import["start"]}));
+    assert_eq!(draft["start"], import["start"]);
+}
+
+#[test]
+fn what_cannot_be_read_is_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let desk = Desk::new();
+    let letter = folder.path().join("letter.pdf");
+    std::fs::write(&letter, sheets::printed(&["A letter"])).unwrap();
+    let blank = folder.path().join("blank.pdf");
+    let fields = sheets::form(&[("Name", ""), ("Strength Score", "")]);
+    std::fs::write(&blank, fields).unwrap();
+    let huge = folder.path().join("huge.pdf");
+    (std::fs::File::create(&huge).unwrap())
+        .set_len(1 << 40)
+        .unwrap();
+    let gone = folder.path().join("gone.pdf");
+    for path in [&letter, &blank, &huge, &gone, &folder.path().to_owned()] {
+        assert_eq!(desk.fails("read_sheet", json!({"path": path})), "other");
+    }
+    let link = json!({"link": "https://example.com/"});
+    assert_eq!(desk.fails("read_link", link), "other");
 }
 
 #[test]

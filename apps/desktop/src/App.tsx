@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import * as api from "./api";
 import { Prose, Trouble } from "./bits";
 import { Editor, firstTab, type Tab } from "./Editor";
+import { ImportScreen } from "./ImportScreen";
 import slab from "./images/slab.webp";
 import { CLASSES } from "./names";
 import { fileName } from "./text";
@@ -14,6 +15,7 @@ export function App() {
   const [content, setContent] = useState<Content | null>(null);
   const [campaign, setCampaign] = useState<OpenCampaign | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [importing, setImporting] = useState(false);
   const [tab, setTab] = useState<Tab>("creation");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -45,7 +47,7 @@ export function App() {
     });
   }, []);
 
-  const where = draft ? "character" : campaign ? "campaign" : "start";
+  const where = draft ? "character" : importing ? "import" : campaign ? "campaign" : "start";
   useEffect(() => {
     // In braces, as newer browsers return a promise, which React would take for a clean-up.
     window.scrollTo(0, 0);
@@ -75,11 +77,12 @@ export function App() {
           }
         />
       )}
-      {content && campaign && !draft && (
+      {content && campaign && !draft && !importing && (
         <Characters
           campaign={campaign}
           busy={busy}
-          onAdd={() => run(async () => open(await api.addCharacter()))}
+          onAdd={() => run(async () => open(await api.addCharacter(null)))}
+          onImport={() => setImporting(true)}
           onRead={(id) => run(async () => open(await api.readCharacter(id)))}
           onDelete={(line) =>
             run(async () => {
@@ -98,6 +101,20 @@ export function App() {
               setCampaign(null);
             })
           }
+        />
+      )}
+      {content && campaign && !draft && importing && (
+        <ImportScreen
+          content={content}
+          campaign={campaign.name}
+          busy={busy}
+          onAdd={(start) =>
+            run(async () => {
+              open(await api.addCharacter(start));
+              setImporting(false);
+            })
+          }
+          onLeave={() => setImporting(false)}
         />
       )}
       {content && campaign && draft && (
@@ -169,6 +186,7 @@ function Characters(props: {
   campaign: OpenCampaign;
   busy: boolean;
   onAdd: () => void;
+  onImport: () => void;
   onRead: (id: number) => void;
   onDelete: (line: CharacterLine) => void;
   onClose: () => void;
@@ -234,9 +252,14 @@ function Characters(props: {
           );
         })}
       </ul>
-      <button className="main" disabled={busy} onClick={props.onAdd}>
-        New character
-      </button>
+      <div className="row">
+        <button className="main" disabled={busy} onClick={props.onAdd}>
+          New character
+        </button>
+        <button disabled={busy} onClick={props.onImport}>
+          Import a character
+        </button>
+      </div>
     </main>
   );
 }

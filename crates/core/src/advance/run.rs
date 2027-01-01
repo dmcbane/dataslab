@@ -2,22 +2,23 @@
 
 use std::collections::BTreeMap;
 
-use super::{AdvanceStep, Event, Gain, GainReport, Offer, Pick, Points, What};
+use super::{AdvanceStep, Event, Gain, GainReport, Offer, Pick, Points, Start, What};
 use crate::content::{Audience, Content, Effect, Focus, SkillKind, SkillPick};
 use crate::creation::picks::{discipline, skills_for};
 use crate::creation::review::{Notes, Taken, make, wild_techniques};
 use crate::creation::sheet::State;
-use crate::creation::{ClassChoice, Creation, FocusChoice, Sheet, StepReport};
+use crate::creation::{ClassChoice, FocusChoice, Sheet, StepReport};
+use crate::snapshot;
 use crate::{Attribute, Discipline, HitPointRoll, Source, Total};
 
-const HIGHEST_SKILL: u8 = 4;
-const MOST_BOOSTS: u8 = 5;
+pub(crate) const HIGHEST_SKILL: u8 = 4;
+pub(crate) const MOST_BOOSTS: u8 = 5;
 /// The character level needed for skill levels 0 to 4, and for the first to fifth boost of an attribute.
-const MINIMUM: [u8; 5] = [1, 1, 3, 6, 9];
+pub(crate) const MINIMUM: [u8; 5] = [1, 1, 3, 6, 9];
 const FOCUS_LEVELS: [u8; 4] = [2, 5, 7, 10];
 /// What the bonus skill of a focus is worth after the creation.
 const BONUS_SKILL: u32 = 3;
-const LAST_LEVEL: u8 = 10;
+pub(crate) const LAST_LEVEL: u8 = 10;
 
 /// A character at some point of the ledger.
 #[derive(Clone)]
@@ -80,11 +81,18 @@ fn purpose(skill: &str, content: &Content) -> Option<Purpose> {
 }
 
 impl<'a> Progress<'a> {
-    pub fn new(creation: &Creation, content: &'a Content) -> Self {
-        Self {
-            state: make(creation, content, &mut Notes::default()).0,
-            points: Points::default(),
-            boosts: 0,
+    pub fn new(start: &Start, content: &'a Content) -> Self {
+        match start {
+            Start::Creation(creation) => Self {
+                state: make(creation, content, &mut Notes::default()).0,
+                points: Points::default(),
+                boosts: 0,
+            },
+            Start::Snapshot(known) => Self {
+                state: snapshot::state(known, content),
+                points: known.unspent.clone().unwrap_or_default(),
+                boosts: known.boosts.unwrap_or(0),
+            },
         }
     }
 

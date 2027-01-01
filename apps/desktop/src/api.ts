@@ -1,13 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import type { Checked } from "./types/Checked";
+import type { Claim } from "./types/Claim";
 import type { Content } from "./types/Content";
 import type { Creation } from "./types/Creation";
 import type { Draft } from "./types/Draft";
 import type { Event } from "./types/Event";
+import type { Import } from "./types/Import";
 import type { OpenCampaign } from "./types/OpenCampaign";
 import type { Preview } from "./types/Preview";
 import type { Saved } from "./types/Saved";
+import type { Start } from "./types/Start";
 import type { Step } from "./types/Step";
 
 const filters = [{ name: "Dataslab campaign", extensions: ["slab"] }];
@@ -17,15 +21,21 @@ export const currentCampaign = () => invoke<OpenCampaign | null>("current_campai
 export const createCampaign = (path: string, name: string) => invoke<OpenCampaign>("create_campaign", { path, name });
 export const openCampaign = (path: string) => invoke<OpenCampaign>("open_campaign", { path });
 export const closeCampaign = () => invoke<null>("close_campaign");
-export const addCharacter = () => invoke<Draft>("add_character");
+/** A new one without `start`, or one that was read from elsewhere. */
+export const addCharacter = (start: Start | null) => invoke<Draft>("add_character", { start });
 export const readCharacter = (id: number) => invoke<Draft>("read_character", { id });
-export const saveCharacter = (id: number, revision: number, creation: Creation) =>
-  invoke<Saved>("save_character", { id, revision, creation });
+export const saveCharacter = (id: number, revision: number, start: Start) =>
+  invoke<Saved>("save_character", { id, revision, start });
 export const previewEvent = (id: number, event: Event) => invoke<Preview>("preview_event", { id, event });
 export const recordEvent = (id: number, revision: number, event: Event) =>
   invoke<Draft>("record_event", { id, revision, event });
 export const deleteCharacter = (id: number, revision: number) =>
   invoke<OpenCampaign>("delete_character", { id, revision });
+
+/** Neither keeps anything of what it reads. */
+export const readSheet = (path: string) => invoke<Import>("read_sheet", { path });
+export const readLink = (link: string) => invoke<Import>("read_link", { link });
+export const checkImport = (start: Start, claims: Claim[]) => invoke<Checked>("check_import", { start, claims });
 
 /** Without a step, everything is chosen. */
 export const randomChoices = (creation: Creation, step: Step | null) =>
@@ -34,6 +44,13 @@ export const randomChoices = (creation: Creation, step: Step | null) =>
 /** `null` if the dialog was cancelled. */
 export const askWhereToSave = (defaultPath: string) => save({ title: "New campaign", defaultPath, filters });
 export const askWhatToOpen = () => open({ title: "Open a campaign", multiple: false, directory: false, filters });
+export const askForSheet = () =>
+  open({
+    title: "Import a character sheet",
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Character sheet", extensions: ["pdf", "PDF"] }],
+  });
 
 /** Asks before the window closes. Returns how to stop asking. */
 export const beforeClosing = (mayClose: () => Promise<boolean>) =>

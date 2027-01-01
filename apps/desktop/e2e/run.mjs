@@ -19,7 +19,8 @@ await page.send("Page.addScriptToEvaluateOnNewDocument", {
       invoke: async (cmd, args = {}) => {
         if (cmd === "plugin:dialog|save" || cmd === "plugin:dialog|open") {
           (window.dialogs ??= []).push(args);
-          return ${JSON.stringify(file)};
+          const isSheet = args.options.filters[0].extensions.includes("pdf");
+          return isSheet ? window.sheet : ${JSON.stringify(file)};
         }
         if (cmd.startsWith("plugin:event|")) return 1;
         if (window.unplugged) throw { kind: "other", message: "The disk is gone" };
@@ -30,6 +31,9 @@ await page.send("Page.addScriptToEvaluateOnNewDocument", {
       },
     };`,
 });
+
+/** What the next dialog for a sheet answers. */
+const chooseSheet = (name) => page.evaluate((path) => void (window.sheet = path), name && join(temp, name));
 
 const shot = async (name) => {
   if (!process.env.E2E_SHOTS) return;
@@ -57,10 +61,11 @@ const shown = async () => {
     document.querySelector(".sheet").innerText,
   ]);
 };
-const characterOnDisk = async (name) => {
+const startOnDisk = async (name) => {
   const { characters } = await call("current_campaign");
-  return (await call("read_character", { id: characters.find((c) => c.name === name).id })).creation;
+  return (await call("read_character", { id: characters.find((c) => c.name === name).id })).start;
 };
+const characterOnDisk = async (name) => (await startOnDisk(name)).creation;
 const reopen = async () => {
   await page.click("Close campaign");
   await page.click("Open a file…");
@@ -253,8 +258,9 @@ const scenarios = {
     await step("identity");
     const { characters } = await call("current_campaign");
     const line = characters.find((c) => c.name === "Warrior");
-    const { creation } = await call("read_character", { id: line.id });
-    await call("save_character", { id: line.id, revision: line.revision, creation: { ...creation, goal: "From elsewhere" } });
+    const { creation } = (await call("read_character", { id: line.id })).start;
+    const start = { creation: { ...creation, goal: "From elsewhere" } };
+    await call("save_character", { id: line.id, revision: line.revision, start });
     await page.fill("Goal", "From here");
     await page.text("changed elsewhere");
     await shot("8-changed-elsewhere");
@@ -466,6 +472,114 @@ const scenarios = {
     await page.text("Level 3, Scholar, Psychic");
   },
 
+  async "a sheet from elsewhere"() {
+    await page.click("Import a character");
+    await page.text("From a PDF");
+    await shot("17-import");
+    // A cancelled dialog changes nothing.
+    await chooseSheet(null);
+    await page.click("Choose a PDF…");
+    await chooseSheet("letter.pdf");
+    await page.click("Choose a PDF…");
+    await page.text("isn't a character sheet that Dataslab knows");
+    await page.click("Dismiss");
+
+    await chooseSheet("sheet.pdf");
+    await page.click("Choose a PDF…");
+    await page.text("Armor class: 16 on the sheet, 15 here");
+    await page.text("HP: 13 rerolls");
+    await page.text("2 parts are still open");
+    await status("attributes", "unfinished");
+    await status("skills", "unfinished");
+    await shot("18-import-read");
+    assert.equal((await call("current_campaign")).characters.some((c) => c.name === "Test Spy"), false);
+    await step("attributes");
+    await page.fill("Times a score was raised with skill points", 0);
+    await status("attributes", "done");
+    // Correcting a number shows at once what follows from it.
+    await page.fill("Dexterity", 14);
+    await page.text("Dexterity modifier: 0 on the sheet, 1 here");
+    await page.fill("Dexterity", 12);
+    await page.until("one difference", () => !document.body.innerText.includes("Dexterity modifier: 0"));
+    await shot("19-import-attributes");
+
+    await page.click("Add to the campaign");
+    await saved();
+    const added = (await startOnDisk("Test Spy")).snapshot;
+    assert.deepEqual([added.boosts, added.unspent, added.hit_points], [0, null, 24]);
+    await page.click("Levels and training");
+    await page.text("Complete the sheet first. Still open: Skills.");
+    await page.click("Imported sheet");
+    await step("skills");
+    await page.click("None are left");
+    // There's only one discipline, so nobody was asked which one the focus is for.
+    await page.fill("For Telepathy and its techniques", 1);
+    await status("skills", "done");
+    await page.select("Another skill", "Sneak");
+    await page.click("Add to the sheet: Another skill");
+    await page.fill("Sneak", 1);
+    await page.click("Remove Punch");
+    await saved();
+    await step("foci");
+    await shot("20-imported-foci");
+    await step("equipment");
+    await page.fill("Something else", "Odd Thing");
+    await page.click("Add it");
+    await page.until("3 of them", () => [...document.querySelectorAll("input")].some((i) => i.labels[0]?.textContent === "Odd Thing" && i.value === "3"));
+    await saved();
+    await shot("21-imported-equipment");
+    const before = await startOnDisk("Test Spy");
+    assert.equal(before.snapshot.skills.Sneak, 1);
+    assert.deepEqual(before.snapshot.unspent.training, { Telepathy: 1 });
+    assert.equal("Punch" in before.snapshot.skills, false);
+
+    const sheet = (await shown()).at(-1);
+    await page.click("Levels and training");
+    await page.click("Level up to 4");
+    await page.click("Roll all 4");
+    await page.click("Record level 4");
+    await page.text("Level 5 takes");
+    await page.click("Imported sheet");
+    await page.text("The numbers of the sheet are locked");
+    await step("identity");
+    const disabled = (label) => page.evaluate((l) =>
+      [...document.querySelectorAll("input, select")].find((i) => i.labels[0]?.textContent === l).matches(":disabled"), label);
+    assert.deepEqual([await disabled("Class"), await disabled("Level"), await disabled("Name")], [true, true, false]);
+    await page.fill("Goal", "Retire");
+    await saved();
+    await shot("22-imported-locked");
+    await back();
+    await page.text("Level 4, Criminal, Adventurer: Psychic and Warrior");
+    await reopen();
+    await page.click("Open Test Spy");
+    await page.click("Undo Level 4");
+    await page.click("Undo it");
+    await page.text("Level 4 takes");
+    assert.equal((await shown()).at(-1), sheet);
+    const after = (await startOnDisk("Test Spy")).snapshot;
+    assert.deepEqual(after, { ...before.snapshot, goal: "Retire" });
+    await back();
+  },
+
+  async "a share link"() {
+    await page.click("Import a character");
+    await page.fill("Share link", "https://example.com/?name=Test");
+    await page.click("Read the link");
+    await page.text("isn't a share link of swncharactercreator.com");
+    await page.fill("Share link", "https://www.swncharactercreator.com/?name=Test%20Linked&class=warrior&background=soldier&hp=3");
+    await page.click("Read the link");
+    await page.text("This isn't in the campaign yet");
+    assert.equal(await page.evaluate(() => document.querySelector("[role=alert]")), null);
+    await status("class", "done");
+    await status("attributes", "to_do");
+    await shot("23-import-link");
+    await page.click("Add to the campaign");
+    await step("class");
+    await saved();
+    assert.equal((await characterOnDisk("Test Linked")).class, "warrior");
+    await back();
+  },
+
   async "deleting asks first"() {
     await page.click("Delete Ruled");
     await page.click("Keep");
@@ -502,6 +616,16 @@ const scenarios = {
     await step("powers");
     await shot("9-dark");
     await back();
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 900, deviceScaleFactor: 1, mobile: false });
+    await page.click("Import a character");
+    await page.click("Choose a PDF…");
+    await page.text("This isn't in the campaign yet");
+    await shot("9-narrow-import");
+    await step("equipment");
+    await page.evaluate(() => document.querySelector("[data-step=equipment]").scrollIntoView());
+    await shot("9-narrow-equipment");
+    await back();
+    await page.send("Emulation.clearDeviceMetricsOverride");
     await page.click("Close campaign");
     await page.text("Start a campaign");
     await shot("9-dark-start");

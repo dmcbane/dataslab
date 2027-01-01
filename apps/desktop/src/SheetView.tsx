@@ -42,15 +42,15 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
       {sheet.foci.length > 0 && (
         <>
           <h3>Foci</h3>
-          {sheet.foci.map((line) => {
+          {sheet.foci.map((line, at) => {
             const focus = content.foci.find((f) => f.name === line.name);
             return (
-              <details key={`${line.name}/${line.detail}`}>
+              <details key={`${at}/${line.name}`}>
                 <summary>
                   {line.name} {line.level}
                   {line.detail && ` (${line.detail})`}
                 </summary>
-                {focus?.level.slice(0, line.level).map((level, at) => <Prose key={at} text={level.text} />)}
+                {focus?.level.slice(0, line.level).map((level, n) => <Prose key={n} text={level.text} />)}
               </details>
             );
           })}
@@ -68,8 +68,8 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
         <>
           <h3>Attacks</h3>
           <ul className="attacks">
-            {sheet.attacks.map((attack) => (
-              <li key={attack.name}>
+            {sheet.attacks.map((attack, at) => (
+              <li key={`${at}/${attack.name}`}>
                 <strong>{attack.name}</strong> {attack.hit && `${signed(attack.hit.value)} to hit, `}
                 {attack.damage} damage{attack.shock && `, Shock ${attack.shock}`}
                 {attack.hit && <small>To hit: {explain(attack.hit)}</small>}
@@ -82,8 +82,8 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
         <>
           <h3>Gear</h3>
           <ul className="items">
-            {sheet.items.map((item) => (
-              <li key={`${item.name}/${item.of}`}>
+            {sheet.items.map((item, at) => (
+              <li key={`${at}/${item.name}`}>
                 {item.count > 1 && `${item.count} × `}
                 {item.name}
                 {item.of && <span className="quiet"> ({item.of})</span>}

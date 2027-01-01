@@ -1,12 +1,20 @@
 //! The app's commands. They're thin: rules are in `dataslab-core`, files in `dataslab-data`.
 
+use std::fs::File;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use dataslab_core::advance::{Career, Character, Event, Preview, career, obstacles, preview};
+use dataslab_core::advance::{
+    Career, Character, Event, Preview, Start, career, obstacles, preview,
+};
 use dataslab_core::content::Content;
-use dataslab_core::creation::{ClassChoice, Creation, Review, Status, Step, at_random, review};
+use dataslab_core::creation::{
+    ClassChoice, Creation, Review, Status, Step, StepReport, at_random, review,
+};
+use dataslab_core::snapshot::{Area, Snapshot, inspect};
 use dataslab_data::{Campaign, Error, Stored};
+use dataslab_import::{Claim, Difference, Import, compare, from_link, from_pdf};
 use serde::Serialize;
 use tauri::{Builder, Runtime, State};
 
@@ -64,6 +72,12 @@ impl From<Error> for Failure {
     }
 }
 
+impl From<dataslab_import::Error> for Failure {
+    fn from(error: dataslab_import::Error) -> Self {
+        Self::other(error.to_string())
+    }
+}
+
 type Answer<T> = Result<T, Failure>;
 
 #[derive(Debug, Serialize)]
@@ -98,8 +112,8 @@ pub struct Draft {
     id: i64,
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     revision: i64,
-    creation: Creation,
-    review: Review,
+    start: Start,
+    report: Report,
     career: Career,
 }
 
@@ -108,8 +122,59 @@ pub struct Draft {
 pub struct Saved {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     revision: i64,
-    review: Review,
+    report: Report,
     career: Career,
+}
+
+/// How complete the start is. The screens have the start itself, so it isn't in here.
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum Report {
+    Review(Box<Review>),
+    Inspection(Inspection),
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Inspection {
+    areas: Vec<StepReport<Area>>,
+    /// For each focus, the skills it could be for. None if it doesn't matter.
+    choices: Vec<Vec<String>>,
+}
+
+/// What an import would be like.
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Checked {
+    report: Report,
+    career: Career,
+    differences: Vec<Difference>,
+}
+
+impl Report {
+    fn of(start: &Start, content: &Content) -> Self {
+        match start {
+            Start::Creation(creation) => Self::Review(Box::new(review(creation, content))),
+            Start::Snapshot(snapshot) => Self::Inspection(Inspection {
+                areas: inspect(snapshot, content),
+                choices: (snapshot.foci.iter())
+                    .map(|focus| snapshot.skills_of(focus, content))
+                    .collect(),
+            }),
+        }
+    }
+
+    /// How many steps still need something.
+    fn open(&self) -> usize {
+        let statuses: Vec<Status> = match self {
+            Self::Review(review) => review.steps.iter().map(|step| step.status).collect(),
+            Self::Inspection(seen) => seen.areas.iter().map(|area| area.status).collect(),
+        };
+        (statuses.iter())
+            .filter(|s| matches!(s, Status::ToDo | Status::Unfinished | Status::BreaksRule))
+            .count()
+    }
 }
 
 fn there<'a>(open: &'a Open<'_>) -> Answer<&'a (PathBuf, Campaign)> {
@@ -131,22 +196,29 @@ fn listed((path, campaign): &(PathBuf, Campaign), content: &Content) -> Answer<O
             Err(problem) => (Character::default(), Some(problem)),
         };
         let level = career(&character, content).level;
-        let creation = character.creation;
-        let steps = review(&creation, content).steps;
-        let open = (steps.iter()).filter(|step| {
-            matches!(
-                step.status,
-                Status::ToDo | Status::Unfinished | Status::BreaksRule
-            )
-        });
+        let open = Report::of(&character.start, content).open();
+        let (name, class, background) = match character.start {
+            Start::Creation(Creation {
+                name,
+                class,
+                background,
+                ..
+            })
+            | Start::Snapshot(Snapshot {
+                name,
+                class,
+                background,
+                ..
+            }) => (name, class, background),
+        };
         CharacterLine {
             id: stored.id,
             revision: stored.revision,
             level,
-            open: open.count(),
-            name: creation.name,
-            class: creation.class,
-            background: creation.background,
+            open,
+            name,
+            class,
+            background,
             problem,
         }
     };
@@ -173,9 +245,9 @@ fn draft(stored: Stored, content: &Content) -> Answer<Draft> {
     Ok(Draft {
         id: stored.id,
         revision: stored.revision,
-        review: review(&character.creation, content),
+        report: Report::of(&character.start, content),
         career: career(&character, content),
-        creation: character.creation,
+        start: character.start,
     })
 }
 
@@ -230,9 +302,10 @@ fn close_campaign(desk: State<'_, Desk>) -> Answer<()> {
     }
 }
 
+/// A new one without `start`, or one that was read from elsewhere.
 #[tauri::command(async)]
-fn add_character(desk: State<'_, Desk>) -> Answer<Draft> {
-    let stored = there(&desk.lock())?.1.add(&Creation::default())?;
+fn add_character(desk: State<'_, Desk>, start: Option<Start>) -> Answer<Draft> {
+    let stored = there(&desk.lock())?.1.add(start.unwrap_or_default())?;
     draft(stored, &desk.content)
 }
 
@@ -243,26 +316,51 @@ fn read_character(desk: State<'_, Desk>, id: i64) -> Answer<Draft> {
 }
 
 #[tauri::command(async)]
-fn save_character(
-    desk: State<'_, Desk>,
-    id: i64,
-    revision: i64,
-    creation: Creation,
-) -> Answer<Saved> {
+fn save_character(desk: State<'_, Desk>, id: i64, revision: i64, start: Start) -> Answer<Saved> {
     let open = desk.lock();
     let campaign = &there(&open)?.1;
-    campaign.save(id, revision, &creation)?;
+    campaign.save(id, revision, start)?;
     let Draft {
         revision,
-        review,
+        report,
         career,
         ..
     } = draft(campaign.character(id)?, &desk.content)?;
     Ok(Saved {
         revision,
-        review,
+        report,
         career,
     })
+}
+
+/// Reads the PDF of a character sheet. Nothing is kept of it yet.
+#[tauri::command(async)]
+fn read_sheet(desk: State<'_, Desk>, path: PathBuf) -> Answer<Import> {
+    let unreadable = |e| Failure::other(format!("{} can't be read: {e}", path.display()));
+    let file = File::open(&path).map_err(unreadable)?;
+    let mut bytes = Vec::new();
+    // One more than is allowed, so a file that's too big is refused as such.
+    (file.take(dataslab_import::MOST_BYTES as u64 + 1))
+        .read_to_end(&mut bytes)
+        .map_err(unreadable)?;
+    Ok(from_pdf(&bytes, &desk.content)?)
+}
+
+/// Reads a share link. Everything is in the link itself, so nothing is fetched.
+#[tauri::command(async)]
+fn read_link(desk: State<'_, Desk>, link: String) -> Answer<Import> {
+    Ok(from_link(&link, &desk.content)?)
+}
+
+/// What an import would be like, and where it isn't what the sheet says.
+#[tauri::command(async)]
+fn check_import(desk: State<'_, Desk>, start: Start, claims: Vec<Claim>) -> Checked {
+    let content = &desk.content;
+    Checked {
+        report: Report::of(&start, content),
+        differences: compare(&start, &claims, content),
+        career: career(&Character::new(start), content),
+    }
 }
 
 /// What an event would do. Nothing is saved yet.
@@ -329,6 +427,9 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             record_event,
             delete_character,
             random_choices,
+            read_sheet,
+            read_link,
+            check_import,
         ])
 }
 

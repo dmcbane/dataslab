@@ -18,6 +18,15 @@ impl HitPointRoll {
         })
     }
 
+    /// What a class adds for each level.
+    pub(crate) fn of_class(class: Class) -> i32 {
+        match class {
+            Class::Warrior => 2,
+            _ if class.is_partial_warrior() => 2,
+            _ => 0,
+        }
+    }
+
     fn total(&self, class: Class, per_level: &[Bonus]) -> Total {
         let sum = |count: fn(i32, i32) -> i32| -> i32 {
             self.dice
@@ -28,17 +37,12 @@ impl HitPointRoll {
         let dice = sum(|die, _| die);
         let constitution = sum(|_, modifier| modifier);
         let counted = sum(|die, modifier| (die + modifier).max(1));
-        let from_class = match class {
-            Class::Warrior => 2,
-            _ if class.is_partial_warrior() => 2,
-            _ => 0,
-        };
         let levels = sum(|_, _| 1);
         let total = Total::default()
             .with(Source::HitDice, dice)
             .with(Source::Attribute(Attribute::Constitution), constitution)
             .with(Source::DieMinimum, counted - dice - constitution)
-            .with(Source::Class, levels * from_class);
+            .with(Source::Class, levels * Self::of_class(class));
         per_level.iter().fold(total, |total, bonus| {
             total.with(Source::Named(bonus.name.clone()), levels * bonus.value)
         })
@@ -54,8 +58,28 @@ pub fn maximum_hit_points(
     rolls: &[HitPointRoll],
     per_level: &[Bonus],
 ) -> Result<Total, Error> {
-    let mut maximum: Option<Total> = None;
-    for (roll, level) in rolls.iter().zip(1..) {
+    maximum_hit_points_since(None, class, rolls, per_level)
+}
+
+/// The same for a character whose first rolls aren't known. `before` has the last level of those, and the maximum
+/// at that level without what class and `per_level` add to it.
+pub fn maximum_hit_points_since(
+    before: Option<(u8, i32)>,
+    class: Class,
+    rolls: &[HitPointRoll],
+    per_level: &[Bonus],
+) -> Result<Total, Error> {
+    let mut maximum = before.map(|(level, points)| {
+        let levels = i32::from(level);
+        let total = Total::default()
+            .with(Source::EarlierDice, points)
+            .with(Source::Class, levels * HitPointRoll::of_class(class));
+        per_level.iter().fold(total, |total, bonus| {
+            total.with(Source::Named(bonus.name.clone()), levels * bonus.value)
+        })
+    });
+    let first = before.map_or(0, |(level, _)| usize::from(level)) + 1;
+    for (roll, level) in rolls.iter().zip(first..) {
         if roll.dice.len() != level {
             return Err(Error::HitDiceCount {
                 level,

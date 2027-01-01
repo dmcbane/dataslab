@@ -8,7 +8,7 @@ use super::review::{Owned, Scores, Taken};
 use crate::content::{Armor, Content, Dice, Effect, Weapon};
 use crate::{
     Attribute, Attributes, Bonus, Discipline, HitPointRoll, Level, Save, SkillLevel, Source, Total,
-    attack_bonus, maximum_effort, maximum_hit_points, save,
+    attack_bonus, maximum_effort, maximum_hit_points_since, save,
 };
 
 /// A character as far as it's made. Numbers that can't be known yet are missing.
@@ -94,13 +94,33 @@ pub(crate) struct State<'a> {
     pub techniques: Vec<String>,
     /// The discipline of somebody's first wild talent.
     pub wild: Option<Discipline>,
-    /// One for each level.
+    /// The last level whose rolls aren't known, with the hit points of then, but for what class and foci add for
+    /// each level.
+    pub before: Option<(u8, i32)>,
+    /// One for each level after that.
     pub rolls: Vec<HitPointRoll>,
     pub items: Vec<Owned>,
     pub credits: Option<i64>,
 }
 
 impl State<'_> {
+    /// The bonuses of foci, such as hit points per level.
+    fn bonuses(&self, of: fn(&Effect) -> Option<i32>) -> Vec<Bonus> {
+        (self.foci.iter())
+            .flat_map(|taken| {
+                (taken.effects().filter_map(of))
+                    .map(|value| Bonus::new(taken.focus.name.clone(), value))
+            })
+            .collect()
+    }
+
+    /// What class and foci add to the hit points for each level.
+    pub fn hit_points_per_level(&self) -> Option<i32> {
+        let class = HitPointRoll::of_class(self.class?.class_of_any_discipline());
+        let foci = self.bonuses(hit_points_per_level);
+        Some(class + foci.iter().map(|bonus| bonus.value).sum::<i32>())
+    }
+
     /// The level of each discipline.
     pub fn disciplines(&self) -> Vec<(Discipline, u8)> {
         (self.skills.iter())
@@ -119,28 +139,18 @@ impl Sheet {
         let attributes = known(&made.scores);
         let level = Level::new(made.level).ok();
         let class = made.class.and_then(|class| class.class(made.own));
-        // A bonus of a focus, such as hit points per level.
-        let bonuses = |of: fn(&Effect) -> Option<i32>| -> Vec<Bonus> {
-            (made.foci.iter())
-                .flat_map(|taken| {
-                    (taken.effects().filter_map(of))
-                        .map(|value| Bonus::new(taken.focus.name.clone(), value))
-                })
-                .collect()
-        };
+        let bonuses = |of| made.bonuses(of);
         let saving = |kind| Some(save(kind, attributes.as_ref()?, level?));
         let attack = class.zip(level).map(|(c, l)| attack_bonus(c, l));
 
         let hit_points = || {
+            let earlier = made.before.map_or(0, |(level, _)| usize::from(level));
             // Without a roll for this level, they'd be those of an earlier one.
-            if made.rolls.len() != usize::from(made.level) {
+            if made.rolls.len() + earlier != usize::from(made.level) || made.level == 0 {
                 return None;
             }
-            let per_level = bonuses(|effect| match effect {
-                Effect::HitPointsPerLevel(points) => Some(*points),
-                _ => None,
-            });
-            maximum_hit_points(class?, &made.rolls, &per_level).ok()
+            let per_level = bonuses(hit_points_per_level);
+            maximum_hit_points_since(made.before, class?, &made.rolls, &per_level).ok()
         };
         let effort = || {
             if !made.class?.is_psychic() {
@@ -212,6 +222,13 @@ impl Sheet {
                 })
                 .collect(),
         }
+    }
+}
+
+fn hit_points_per_level(effect: &Effect) -> Option<i32> {
+    match effect {
+        Effect::HitPointsPerLevel(points) => Some(*points),
+        _ => None,
     }
 }
 

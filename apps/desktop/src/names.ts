@@ -1,4 +1,5 @@
 import type { AdvanceStep } from "./types/AdvanceStep";
+import type { Area } from "./types/Area";
 import type { Attribute } from "./types/Attribute";
 import type { ClassChoice } from "./types/ClassChoice";
 import type { Status } from "./types/Status";
@@ -14,6 +15,16 @@ export const STEPS: Record<Step, string> = {
   hit_points: "Hit points",
   equipment: "Equipment",
   identity: "Name and goal",
+};
+
+export const AREAS: Record<Area, string> = {
+  identity: "Who it is",
+  attributes: "Attributes",
+  skills: "Skills",
+  foci: "Foci",
+  powers: "Psychic powers",
+  hit_points: "Hit points",
+  equipment: "Equipment",
 };
 
 export const ADVANCE_STEPS: Record<AdvanceStep, string> = {

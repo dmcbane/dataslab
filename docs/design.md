@@ -1,6 +1,6 @@
 # Dataslab: design plan
 
-Status: **draft for review**, 2027-01-01, third version. Steps 1 to 3 are done. What's still open is [at the end](#open-questions).
+Status: **draft for review**, 2027-01-01, fourth version. Steps 1 to 5 are done. What's still open is [at the end](#open-questions).
 
 ## Decided
 
@@ -138,6 +138,14 @@ The effects are written by hand and ship with the content.
 An imported result has no history. So a character can also begin with a **snapshot**: everything as it stood at that level. Its ledger starts from there. What
 later rules need but the sheet doesn't say, such as how many attribute boosts were bought, is asked for.
 
+The app shows what was found before anything is added: what's still missing, where the rules give another number, and what wasn't taken over. Mistakes can be
+corrected there or later, until the character has a level of its own. What no rule depends on goes into the character's notes.
+
+A snapshot is **missing** something or has something **odd**. What's missing has to be filled in before the character can advance; what's odd is only remarked on.
+
+Files come from anywhere, so they aren't trusted: size, pages, fields and nesting have limits, and a file beyond them is refused, never
+read in part.
+
 After an import, Dataslab works out every number itself and lists where the sheet differs. The sheet's numbers are never silently changed or silently believed.
 
 swncharactercreator.com is GPL-3 and Freebooter's source isn't published. Their formats are read with original code, and nothing of theirs is copied.
@@ -180,14 +188,14 @@ unusable, so content comes early here.
 | 6 | **Play.** Hit points, System Strain, Effort, gear, ammunition, credits | A whole session can be tracked without paper |
 | 7 | **Sheets.** Print, and Markdown for an Obsidian vault | A sheet can replace one kept by hand |
 
-**So far:** steps 1 to 4 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
+**So far:** steps 1 to 5 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
 Vehicles, drones and services aren't part of it, as version 1 is about characters.
 
 The sheet has no encumbrance and no unarmed attack yet, and gear can't change after level 1. They come with step 6. Experience points aren't tracked either, as groups
 award them in different ways. The app only shows how many the next level takes.
 
-**Real sheets as a second check.** From step 1 on, tests that only run locally compare the engine with the sheets in `vendor/characters/`. They're marked as ignored
-with the reason, so nobody takes them for passed. The book decides when they disagree, since sheets contain mistakes. Committed tests use made-up characters.
+**Real sheets as a second check.** From step 1 on, tests that only run locally compare the engine with the sheets in `vendor/characters/`. `make test-sheets` runs them, also for the import, and `make show-sheets`
+shows what the import reads. They're marked as ignored with the reason, so nobody takes them for passed. The book decides when they disagree, since sheets contain mistakes. Committed tests use made-up characters.
 
 ## Open questions
 

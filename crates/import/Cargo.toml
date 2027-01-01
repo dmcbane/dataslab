@@ -1,0 +1,21 @@
+[package]
+name = "dataslab-import"
+description = "Reads Stars Without Number characters made elsewhere"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# TypeScript types for the app.
+ts = ["dep:ts-rs", "dataslab-core/ts"]
+
+[dependencies]
+dataslab-core.workspace = true
+lopdf.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+dataslab-content.workspace = true

@@ -1,15 +1,15 @@
 //! Campaign files: one SQLite file with the characters of a campaign.
 //!
 //! The files are passed around, so they aren't trusted: the schema has to be exactly ours, as a trigger in the
-//! file would run on our own statements. Only the choices and rolls of a character are stored, and what happened
-//! to it since. Everything else is worked out again each time.
+//! file would run on our own statements. Only the choices and rolls of a character are stored, or what a
+//! sheet said, and what happened to it since. Everything else is worked out again each time.
 
 use std::fs::OpenOptions;
 use std::io::ErrorKind;
+use std::mem::discriminant;
 use std::path::{Path, PathBuf};
 
-use dataslab_core::advance::{Character, Event};
-use dataslab_core::creation::Creation;
+use dataslab_core::advance::{Character, Event, Start};
 use rusqlite::config::DbConfig;
 use rusqlite::{
     Connection, ErrorCode, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
@@ -21,8 +21,10 @@ const SCHEMA: [&str; 2] = [include_str!("schema.sql"), include_str!("events.sql"
 const APPLICATION: i32 = 0x534C_4142;
 /// Of the tables.
 const VERSION: i64 = SCHEMA.len() as i64;
-/// Of a stored [`Creation`].
-const FORMAT: i64 = 1;
+/// Of a stored [`Creation`](dataslab_core::creation::Creation).
+const CREATION_FORMAT: i64 = 1;
+/// Of a stored [`Snapshot`](dataslab_core::snapshot::Snapshot), which is in the same column.
+const SNAPSHOT_FORMAT: i64 = 2;
 /// Of a stored [`Event`].
 const EVENT_FORMAT: i64 = 1;
 
@@ -46,6 +48,8 @@ pub enum Error {
         "While there are levels after the first, only name and goal can change. Undo them first"
     )]
     Locked,
+    #[error("A character that was made here can't be replaced by one from a sheet, or the reverse")]
+    OtherKind,
     #[error("The character can't be read: {0}")]
     Unreadable(String),
     #[error("The character can't be stored: {0}")]
@@ -153,23 +157,27 @@ impl Campaign {
         read(&*self.connection.unchecked_transaction()?, id)
     }
 
-    pub fn add(&self, creation: &Creation) -> Result<Stored> {
+    pub fn add(&self, start: impl Into<Start>) -> Result<Stored> {
         let sql = "INSERT INTO characters (format, creation) VALUES (?1, ?2)";
-        let text = serde_json::to_string(creation)?;
-        self.connection.execute(sql, params![FORMAT, text])?;
+        let (format, text) = written(&start.into())?;
+        self.connection.execute(sql, params![format, text])?;
         self.character(self.connection.last_insert_rowid())
     }
 
     /// Returns the new revision.
-    pub fn save(&self, id: i64, revision: i64, creation: &Creation) -> Result<i64> {
+    pub fn save(&self, id: i64, revision: i64, start: impl Into<Start>) -> Result<i64> {
+        let start = start.into();
         let transaction = writing(&self.connection)?;
         let before = current(&transaction, id, revision)?;
-        if before.has_advanced() && !before.creation.has_same_choices(creation) {
+        if discriminant(&before.start) != discriminant(&start) {
+            return Err(Error::OtherKind);
+        }
+        if before.has_advanced() && !before.start.has_same_choices(&start) {
             return Err(Error::Locked);
         }
         let sql = "UPDATE characters SET format = ?2, creation = ?3 WHERE id = ?1";
-        let text = serde_json::to_string(creation)?;
-        transaction.execute(sql, params![id, FORMAT, text])?;
+        let (format, text) = written(&start)?;
+        transaction.execute(sql, params![id, format, text])?;
         let revision = raise(&transaction, id)?;
         transaction.commit()?;
         Ok(revision)
@@ -234,6 +242,14 @@ fn current(connection: &Connection, id: i64, revision: i64) -> Result<Character>
     Ok(character)
 }
 
+/// With its format.
+fn written(start: &Start) -> Result<(i64, String)> {
+    Ok(match start {
+        Start::Creation(creation) => (CREATION_FORMAT, serde_json::to_string(creation)?),
+        Start::Snapshot(snapshot) => (SNAPSHOT_FORMAT, serde_json::to_string(snapshot)?),
+    })
+}
+
 fn raise(connection: &Connection, id: i64) -> Result<i64> {
     let sql = "UPDATE characters SET revision = revision + 1 WHERE id = ?1 RETURNING revision";
     Ok(connection.query_row(sql, [id], |row| row.get(0))?)
@@ -251,7 +267,10 @@ fn read(connection: &Connection, id: i64) -> Result<Stored> {
         .query_map([id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;
     let character = || {
-        let creation = parsed(format == FORMAT, &creation)?;
+        let start = match format {
+            SNAPSHOT_FORMAT => Start::Snapshot(parsed(true, &creation)?),
+            _ => Start::Creation(parsed(format == CREATION_FORMAT, &creation)?),
+        };
         let events = (events.iter().zip(1..))
             .map(|((number, format, event), expected)| {
                 if *number != expected {
@@ -260,7 +279,7 @@ fn read(connection: &Connection, id: i64) -> Result<Stored> {
                 parsed(*format == EVENT_FORMAT, event)
             })
             .collect::<std::result::Result<_, _>>()?;
-        Ok(Character { creation, events })
+        Ok(Character { start, events })
     };
     Ok(Stored {
         id,
