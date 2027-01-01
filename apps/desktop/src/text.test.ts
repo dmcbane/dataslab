@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { emphasis, explain, fileName, signed } from "./text.ts";
+
+test("numbers with their sign", () => {
+  assert.deepEqual([2, 0, -1].map(signed), ["+2", "+0", "−1"]);
+});
+
+test("totals say what they are made of", () => {
+  const parts = [{ source: "base", value: 16 }, { source: "level", value: -1 }, { source: "Dexterity", value: 1 }];
+  assert.equal(explain({ value: 16, parts }), "16 base − 1 level + 1 Dexterity");
+  assert.equal(explain({ value: -2, parts: [{ source: "untrained", value: -2 }] }), "−2 untrained");
+  assert.equal(explain({ value: 0, parts: [] }), "");
+});
+
+test("emphasis becomes parts, and HTML stays text", () => {
+  assert.deepEqual(emphasis("See *Oracle* and <b>*Psychic Succor*</b>."), [
+    { text: "See ", strong: false },
+    { text: "Oracle", strong: true },
+    { text: " and <b>", strong: false },
+    { text: "Psychic Succor", strong: true },
+    { text: "</b>.", strong: false },
+  ]);
+  assert.deepEqual(emphasis("2 * 3"), [{ text: "2 * 3", strong: false }]);
+});
+
+test("file names have nothing a system refuses", () => {
+  assert.equal(fileName(" Long: Haul/2? "), "Long- Haul-2-");
+  assert.equal(fileName("..."), "campaign");
+});

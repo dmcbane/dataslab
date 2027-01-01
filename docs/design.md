@@ -1,6 +1,6 @@
 # Dataslab: design plan
 
-Status: **draft for review**, 2027-01-01, third version. Steps 1 and 2 are done. What's still open is [at the end](#open-questions).
+Status: **draft for review**, 2027-01-01, third version. Steps 1 to 3 are done. What's still open is [at the end](#open-questions).
 
 ## Decided
 
@@ -167,10 +167,10 @@ unusable, so content comes early here.
 | 6 | **Play.** Hit points, System Strain, Effort, gear, ammunition, credits | A whole session can be tracked without paper |
 | 7 | **Sheets.** Print, and Markdown for an Obsidian vault | A sheet can replace one kept by hand |
 
-**So far:** step 1 is done. Step 2 is done: the [file format](content-format.md), its loader and the free edition's content.
+**So far:** steps 1 to 3 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
 Vehicles, drones and services aren't part of it, as version 1 is about characters.
 
-Steps 1 to 3 are the first version worth trying at the table, as 0.1.0.
+Steps 1 to 3 are the first version worth trying at the table, as 0.1.0. Its sheet has no encumbrance and no unarmed attack yet; they come with step 6.
 
 **Real sheets as a second check.** From step 1 on, tests that only run locally compare the engine with the sheets in `vendor/characters/`. They're marked as ignored
 with the reason, so nobody takes them for passed. The book decides when they disagree, since sheets contain mistakes. Committed tests use made-up characters.

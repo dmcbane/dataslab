@@ -1,15 +1,32 @@
-.PHONY: help test types lint fmt check-wasm check-content check-book sheets test-sheets
+.PHONY: help screens run app test test-app types lint fmt check-wasm check-content check-book sheets test-sheets
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-14s %s\n", $$1, $$2}'
 
-test: ## Run the tests
-	cargo test
+# The app needs its screens built before Rust can compile it.
+screens: apps/desktop/node_modules ## Build the app's screens
+	cd apps/desktop && npm run build
+
+apps/desktop/node_modules: apps/desktop/package-lock.json
+	cd apps/desktop && npm ci && touch node_modules
+
+run: apps/desktop/node_modules ## Start the app for development
+	cd apps/desktop && npm run tauri dev
+
+app: apps/desktop/node_modules ## Build the app: target/release/dataslab
+	cd apps/desktop && npm run tauri build -- --no-bundle
+
+test: screens ## Run the tests
+	cd apps/desktop && npm test
+	cargo test --workspace
+
+test-app: screens ## Make characters in the app's screens (needs Chrome)
+	cargo test -p dataslab-desktop --test e2e -- --ignored --nocapture
 
 types: ## Write the TypeScript types for the app
-	TS_RS_EXPORT_DIR=$(CURDIR)/apps/desktop/src/types cargo test -q -p dataslab-core --features ts export_bindings
+	TS_RS_EXPORT_DIR=$(CURDIR)/apps/desktop/src/types cargo test -q -p dataslab-core -p dataslab-desktop --features dataslab-core/ts,dataslab-desktop/ts --lib export_bindings
 
-lint: ## Clippy and formatting
+lint: screens ## Clippy and formatting
 	cargo clippy --workspace --all-targets -- -D warnings
 	cargo fmt --all --check
 

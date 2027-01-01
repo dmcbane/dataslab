@@ -3,9 +3,9 @@
 A character manager for *Stars Without Number: Revised Edition*. It's named after the in-game dataslab, the compad's larger
 sibling, and is a companion project to [personafix](https://github.com/dmcbane/personafix), which does the same for Shadowrun.
 
-> **Status: early development.** There's no app yet, only the first part of the rules engine and the
-> [game content](content). The plan is in [docs/design.md](docs/design.md), and how unclear
-> rules are read is in [docs/rulings.md](docs/rulings.md).
+> **Status: early development.** The app makes level 1 characters of every class and keeps them in campaign files. Levels, play and import come next.
+> The plan is in [docs/design.md](docs/design.md), and how unclear rules are read is in [docs/rulings.md](docs/rulings.md). There are no downloads yet,
+> so you have to build it yourself.
 
 ## What it will do
 
@@ -28,9 +28,11 @@ Dataslab is an unofficial fan project. *Stars Without Number* is by Kevin Crawfo
 
 ## Development
 
-Needs [Rust](https://rustup.rs/).
+Needs [Rust](https://rustup.rs/), [Node](https://nodejs.org/) 22 or newer, and [what Tauri needs](https://v2.tauri.app/start/prerequisites/) on your system.
 
 ```sh
+make app    # Build the app: target/release/dataslab
+make run    # Start it for development
 make test   # Run the tests
 make lint   # Clippy and formatting
 make help   # Show all commands

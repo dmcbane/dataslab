@@ -1,0 +1,19 @@
+# An effect that returned a promise emptied the window
+
+**Symptom.** After a campaign was made, the page was blank: "b is not a function".
+
+**Root cause.** `useEffect(() => window.scrollTo(0, 0), …)` returns what `scrollTo` returns. In new versions of Chrome that's a promise, and React calls
+whatever an effect returns as its clean-up. TypeScript still says it returns nothing.
+
+**Fix.** Braces around the body. An error boundary (`Guard` in `main.tsx`) now shows such mistakes instead of an empty window, and the browser test prints
+the page's errors when it gives up waiting.
+
+# Looking at the real window without a screen
+
+The browser test replaces the window by Chrome. To see the app in WebKit without a display, run it with `GDK_BACKEND=broadway` under `broadwayd`, and open
+that in a browser. Three things there aren't the app's fault:
+
+- All text is tiny, as the display has no resolution (`devicePixelRatio` is below 0, in WebKit's own MiniBrowser too).
+- `a` selects everything and `c` copies, as if Ctrl were held. Not explained yet: MiniBrowser doesn't do it. Probably the shortcuts of Tauri's menu lose
+  their Ctrl on this display.
+- `broadwayd` ends when its app is killed, so start it anew each time.

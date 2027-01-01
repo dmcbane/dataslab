@@ -593,6 +593,17 @@ fn buying_gear() {
 }
 
 #[test]
+fn a_package_still_to_choose() {
+    let mut made = scholar();
+    made.equipment = Some(Equipment::Package {
+        name: String::new(),
+    });
+    let review = check(&made);
+    assert_eq!(notes(&review, Step::Equipment), ["Choose a package"]);
+    assert_eq!(status(&review, Step::Equipment), Status::Unfinished);
+}
+
+#[test]
 fn names_that_are_gone_are_reported() {
     let mut made = scholar();
     made.background = Some("Beekeeper".into());

@@ -3,6 +3,17 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0] - 2027-01-01
+
+The first version of the app.
+
+### Added
+
+- Make level 1 characters of every class, step by step. Each step shows its status with the reason, and the sheet beside them explains every number.
+- Start, open and close campaign files. Every change is saved at once.
+- Roll dice in the app or type what real dice show.
+- Broken rules can be allowed with the GM's reason.
+
 ## [0.0.7] - 2027-01-01
 
 ### Added

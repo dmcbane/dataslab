@@ -1,0 +1,111 @@
+import { Figure, Prose } from "./bits";
+import { explain, signed } from "./text";
+import type { Content } from "./types/Content";
+import type { Sheet } from "./types/Sheet";
+
+export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }) {
+  return (
+    <aside className="sheet" aria-label="Character sheet">
+      <dl className="attributes">
+        {sheet.attributes.map(({ attribute, score, modifier }) => (
+          <div key={attribute} title={score ? explain(score) : undefined}>
+            <dt>{attribute}</dt>
+            <dd>
+              <strong>{score?.value ?? "–"}</strong>
+              {modifier !== null && <span>{signed(modifier)}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <dl>
+        <Figure label="Hit points" total={sheet.hit_points} />
+        <Figure label="Armor class" total={sheet.armor_class} />
+        <Figure label="Attack bonus" total={sheet.attack_bonus} show={signed} />
+        {sheet.effort && <Figure label="Effort" total={sheet.effort} />}
+        <Figure label="Physical save" total={sheet.physical} />
+        <Figure label="Evasion save" total={sheet.evasion} />
+        <Figure label="Mental save" total={sheet.mental} />
+      </dl>
+      {sheet.skills.length > 0 && (
+        <>
+          <h3>Skills</h3>
+          <ul className="chips">
+            {sheet.skills.map(({ name, level }) => (
+              <li key={name}>
+                {name}-{level}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {sheet.foci.length > 0 && (
+        <>
+          <h3>Foci</h3>
+          {sheet.foci.map((line) => {
+            const focus = content.foci.find((f) => f.name === line.name);
+            return (
+              <details key={`${line.name}/${line.detail}`}>
+                <summary>
+                  {line.name} {line.level}
+                  {line.detail && ` (${line.detail})`}
+                </summary>
+                {focus?.level.slice(0, line.level).map((level, at) => <Prose key={at} text={level.text} />)}
+              </details>
+            );
+          })}
+        </>
+      )}
+      {sheet.techniques.length > 0 && (
+        <>
+          <h3>Techniques</h3>
+          {sheet.techniques.map((name) => (
+            <TechniqueText key={name} name={name} sheet={sheet} content={content} />
+          ))}
+        </>
+      )}
+      {sheet.attacks.length > 0 && (
+        <>
+          <h3>Attacks</h3>
+          <ul className="attacks">
+            {sheet.attacks.map((attack) => (
+              <li key={attack.name}>
+                <strong>{attack.name}</strong> {attack.hit && `${signed(attack.hit.value)} to hit, `}
+                {attack.damage} damage{attack.shock && `, Shock ${attack.shock}`}
+                {attack.hit && <small>To hit: {explain(attack.hit)}</small>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {(sheet.items.length > 0 || sheet.credits !== null) && (
+        <>
+          <h3>Gear</h3>
+          <ul className="items">
+            {sheet.items.map((item) => (
+              <li key={`${item.name}/${item.of}`}>
+                {item.count > 1 && `${item.count} × `}
+                {item.name}
+                {item.of && <span className="quiet"> ({item.of})</span>}
+              </li>
+            ))}
+            {sheet.credits !== null && <li>{sheet.credits} credits</li>}
+          </ul>
+        </>
+      )}
+    </aside>
+  );
+}
+
+function TechniqueText({ name, sheet, content }: { name: string; sheet: Sheet; content: Content }) {
+  const technique = content.techniques.find((t) => t.name === name);
+  const known = sheet.skills.find((skill) => skill.name === technique?.discipline)?.level ?? 0;
+  return (
+    <details>
+      <summary>{name}</summary>
+      {technique && <Prose text={technique.text} />}
+      {technique?.by_level.slice(0, known + 1).map((text, level) => (
+        <Prose key={level} text={`Level-${level}: ${text}`} />
+      ))}
+    </details>
+  );
+}

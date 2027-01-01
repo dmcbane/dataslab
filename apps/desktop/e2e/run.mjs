@@ -1,0 +1,304 @@
+// Makes characters in the real screens, with the real commands and a real file. Started by
+// src-tauri/tests/e2e.rs, which serves the app. Screenshots go to $E2E_SHOTS if set.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { launch } from "./browser.mjs";
+
+const [url, temp] = process.argv.slice(2);
+const { page, close } = await launch(join(temp, "chrome"));
+const file = join(temp, "Long Haul.slab");
+
+// What Tauri puts into its windows. The test's server answers the commands, and the dialogs answer themselves.
+await page.send("Page.addScriptToEvaluateOnNewDocument", {
+  source: `
+    window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
+    window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
+      transformCallback: () => 1,
+      invoke: async (cmd, args = {}) => {
+        if (cmd === "plugin:dialog|save" || cmd === "plugin:dialog|open") {
+          (window.dialogs ??= []).push(args);
+          return ${JSON.stringify(file)};
+        }
+        if (cmd.startsWith("plugin:event|")) return 1;
+        const reply = await fetch("/invoke", { method: "POST", body: JSON.stringify({ cmd, args }) });
+        const value = await reply.json();
+        if (!reply.ok) throw value;
+        return value;
+      },
+    };`,
+});
+
+const shot = async (name) => {
+  if (!process.env.E2E_SHOTS) return;
+  mkdirSync(process.env.E2E_SHOTS, { recursive: true });
+  await page.screenshot(join(process.env.E2E_SHOTS, `${name}.png`));
+};
+
+const call = (cmd, args) => page.evaluate((c, a) => window.__TAURI_INTERNALS__.invoke(c, a), cmd, args);
+
+/** Opens a step, unless it is open already. */
+const step = (name) =>
+  page.until(`step ${name}`, (n) => {
+    const button = document.querySelector(`[data-step=${n}] h2 button`);
+    if (button?.getAttribute("aria-expanded") === "false") button.click();
+    return button?.getAttribute("aria-expanded") === "true";
+  }, name);
+const status = (name, wanted) =>
+  page.until(`${name} to be ${wanted}`, (n, w) => document.querySelector(`[data-step=${n}]`)?.dataset.status === w, name, wanted);
+const saved = () => page.until("everything to be saved", () => document.querySelector("[role=status]")?.textContent === "Saved");
+/** The steps and the sheet as they're read. */
+const shown = async () => {
+  await saved();
+  return page.evaluate(() => [
+    ...[...document.querySelectorAll(".step h2 button")].map((b) => b.innerText.replace(/\s+/g, " ")),
+    document.querySelector(".sheet").innerText,
+  ]);
+};
+const characterOnDisk = async (name) => {
+  const { characters } = await call("current_campaign");
+  return (await call("read_character", { id: characters.find((c) => c.name === name).id })).creation;
+};
+const reopen = async () => {
+  await page.click("Close campaign");
+  await page.click("Open a file…");
+  await page.text("New character");
+};
+const back = () => page.click("← Long Haul");
+
+/** Everything but class, foci and what comes with them. */
+async function basics(name) {
+  await page.click("New character");
+  await step("identity");
+  await page.fill("Name", name);
+  await step("attributes");
+  await page.tick("Roll 3d6");
+  for (const [attribute, score] of Object.entries({
+    Strength: 10, Dexterity: 4, Constitution: 13, Intelligence: 16, Wisdom: 8, Charisma: 7,
+  })) await page.fill(attribute, score);
+  await page.select("Change to 14", "Dexterity");
+  await status("attributes", "done");
+  await step("background");
+  await page.select("Background", "Scholar");
+  await page.tick("Take the quick skills");
+  await step("hit_points");
+  await page.fill("Hit die, 1d6", 4);
+  await step("equipment");
+  await page.tick("An equipment package");
+  await status("equipment", "unfinished");
+  await page.select("Package", "Soldier");
+  await status("equipment", "done");
+}
+
+/** Chooses something in every open slot of a step, the last option of each. */
+async function fillSlots(name) {
+  await step(name);
+  for (;;) {
+    await saved();
+    const more = await page.evaluate((n) => {
+      const open = [...document.querySelectorAll(`[data-step=${n}] .slot select`)].find((s) => s.value === "");
+      if (!open) return false;
+      const option = [...open.options].filter((o) => !o.disabled).at(-1);
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(open, option.value);
+      open.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }, name);
+    if (!more) return;
+  }
+}
+
+const CLASSES = [
+  "Expert",
+  "Psychic",
+  "Warrior",
+  "Adventurer: Expert and Psychic",
+  "Adventurer: Expert and Warrior",
+  "Adventurer: Psychic and Warrior",
+];
+const before = {};
+
+const scenarios = {
+  async "the start"() {
+    await page.send("Page.navigate", { url });
+    await page.text("Start a campaign");
+    await page.evaluate(() => (document.querySelector("footer details").open = true));
+    await page.text("Kevin Crawford");
+    await shot("1-start");
+  },
+
+  async "a new campaign"() {
+    await page.fill("Name of the campaign", "Long Haul");
+    await page.click("Choose where to keep it…");
+    await page.text("No characters yet");
+    const [dialog] = await page.evaluate(() => window.dialogs);
+    assert.equal(dialog.options.defaultPath, "Long Haul.slab");
+  },
+
+  async "every class can be finished"() {
+    for (const name of CLASSES) {
+      await basics(name);
+      await step("class");
+      await page.tick(name);
+      await fillSlots("class");
+      await step("foci");
+      await page.select("Focus", "Alert");
+      if (name.includes("Expert")) await page.select("Expert focus", "Healer");
+      if (name.includes("Warrior")) await page.select("Warrior focus", "Gunslinger");
+      await fillSlots("background");
+      await fillSlots("powers");
+      await fillSlots("free_skill");
+      for (const step of ["attributes", "background", "class", "foci", "free_skill", "hit_points", "equipment", "identity"]) {
+        await status(step, "done");
+      }
+      await status("powers", /Psychic/.test(name) ? "done" : "optional");
+      before[name] = [await shown(), await characterOnDisk(name)];
+      // The die, and 2 more for warriors. Constitution 13 adds nothing.
+      assert.match(before[name][0].at(-1), new RegExp(`Hit points\\s+${name.includes("Warrior") ? 6 : 4}\\s`));
+      await shot(`2-${name.replace(/\W+/g, "-").toLowerCase()}`);
+      await back();
+      await page.text("New character");
+    }
+  },
+
+  async "an allowed rule and an unfinished character"() {
+    await basics("Ruled");
+    await step("class");
+    await page.tick("Warrior");
+    await step("foci");
+    await page.select("Focus", "Alert");
+    await page.select("Warrior focus", "Hacker");
+    await saved();
+    await shot("3-breaks-a-rule");
+    await status("foci", "breaks_rule");
+    await page.fill("The GM allows it because", "Fights with drones");
+    await page.click("Allow");
+    await status("foci", "allowed");
+    before.Ruled = [await shown(), await characterOnDisk("Ruled")];
+    await shot("4-allowed");
+    await back();
+    await page.text("New character");
+
+    await page.click("New character");
+    await step("class");
+    await page.tick("Psychic");
+    await step("identity");
+    await page.fill("Name", "<b>Half</b> made");
+    await status("class", "unfinished");
+    before["<b>Half</b> made"] = [await shown(), await characterOnDisk("<b>Half</b> made")];
+    await back();
+    await page.text("New character");
+  },
+
+  async "everything is the same after reopening"() {
+    await shot("5-campaign");
+    await reopen();
+    for (const [name, [screen, creation]] of Object.entries(before)) {
+      await page.click(`Open ${name}`);
+      await page.until("the character", (n) => document.querySelector("h1")?.textContent === n, name);
+      assert.deepEqual(await shown(), screen, name);
+      assert.deepEqual(await characterOnDisk(name), creation, name);
+      await back();
+      await page.text("New character");
+    }
+  },
+
+  async "trying another way loses nothing"() {
+    await page.click("Open Expert");
+    await step("background");
+    await page.tick("Roll three times");
+    await page.click("Roll on Growth");
+    await page.select("Roll 1, Growth table", "2.");
+    await page.select("Growth 2, +2 mental: choice 1", "Wisdom");
+    await page.select("Growth 2, +2 mental: choice 2", "Wisdom");
+    await saved();
+    await page.tick("Take the quick skills");
+    await page.tick("Roll three times");
+    await page.text("2 rolls left");
+    const { training, picks } = (await saved(), await characterOnDisk("Expert"));
+    assert.deepEqual(training, { roll: { rolls: [{ table: "growth", result: 2 }] } });
+    assert.deepEqual(picks["Scholar/growth/1/2"], ["Wisdom", "Wisdom"]);
+    await shot("6-rolls");
+    await step("equipment");
+    await page.tick("2d6 × 100");
+    await page.fill("Credits die 1", 1);
+    await page.fill("Credits die 2", 2);
+    await page.select("Buy", "Revolver");
+    await page.click("Add");
+    await page.select("Buy", "Ammo, 20 rounds");
+    await page.click("Add");
+    await page.fill("Ammo, 20 rounds", 2);
+    await page.text("230 credits");
+    await status("equipment", "done");
+    await shot("7-shopping");
+    await back();
+  },
+
+  async "a change from elsewhere isn't overwritten"() {
+    await page.click("Open Warrior");
+    await step("identity");
+    const { characters } = await call("current_campaign");
+    const line = characters.find((c) => c.name === "Warrior");
+    const { creation } = await call("read_character", { id: line.id });
+    await call("save_character", { id: line.id, revision: line.revision, creation: { ...creation, goal: "From elsewhere" } });
+    await page.fill("Goal", "From here");
+    await page.text("changed elsewhere");
+    await shot("8-changed-elsewhere");
+    await page.click("Show the changed character");
+    await saved();
+    await step("identity");
+    await page.until("the other goal", () => [...document.querySelectorAll("input")].some((i) => i.value === "From elsewhere"));
+    await page.fill("Goal", "Both");
+    await saved();
+    assert.equal((await characterOnDisk("Warrior")).goal, "Both");
+    await back();
+  },
+
+  async "deleting asks first"() {
+    await page.click("Delete Ruled");
+    await page.click("Keep");
+    await page.click("Delete Ruled");
+    await page.click("Delete for good");
+    await page.until("it to be gone", () => !document.body.innerText.includes("Ruled"));
+  },
+
+  async "an existing file isn't replaced"() {
+    await page.click("Close campaign");
+    await page.fill("Name of the campaign", "Another");
+    await page.click("Choose where to keep it…");
+    await page.text("exists already");
+    await page.click("Dismiss");
+    await page.click("Open a file…");
+    await page.text("Psychic");
+  },
+
+  async "a narrow window"() {
+    if (!process.env.E2E_SHOTS) return;
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 900, deviceScaleFactor: 1, mobile: false });
+    await shot("9-narrow-campaign");
+    await page.click("Open Psychic");
+    await step("class");
+    await shot("9-narrow-class");
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+    await step("powers");
+    await shot("9-dark");
+  },
+};
+
+let failed = false;
+for (const [name, scenario] of Object.entries(scenarios)) {
+  try {
+    await scenario();
+    if (page.errors.length > 0) throw new Error(`The page reported:\n${page.errors.join("\n")}`);
+    console.log(`ok   ${name}`);
+  } catch (error) {
+    console.error(`FAIL ${name}\n${error.stack}`);
+    await shot("failed");
+    // Later ones build on it.
+    failed = true;
+    break;
+  }
+}
+await close();
+process.exit(failed ? 1 : 0);

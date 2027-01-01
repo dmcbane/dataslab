@@ -727,6 +727,10 @@ fn equipment(
     };
     notes.start(STEP);
     match equipment {
+        Equipment::Package { name } if name.is_empty() => {
+            notes.missing(STEP, "Choose a package");
+            (Vec::new(), None)
+        }
         Equipment::Package { name } => {
             let Some(package) = content.packages.iter().find(|p| p.name == *name) else {
                 notes.missing(STEP, format!("There's no package called {name}"));
