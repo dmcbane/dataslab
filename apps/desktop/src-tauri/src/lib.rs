@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use dataslab_core::advance::{Career, Character, Event, Preview, career, obstacles, preview};
 use dataslab_core::content::Content;
 use dataslab_core::creation::{ClassChoice, Creation, Review, Status, Step, at_random, review};
 use dataslab_data::{Campaign, Error, Stored};
@@ -83,6 +84,7 @@ pub struct CharacterLine {
     name: String,
     class: Option<ClassChoice>,
     background: Option<String>,
+    level: u8,
     /// How many steps still need something.
     open: usize,
     /// Why it can't be read.
@@ -98,6 +100,7 @@ pub struct Draft {
     revision: i64,
     creation: Creation,
     review: Review,
+    career: Career,
 }
 
 #[derive(Debug, Serialize)]
@@ -106,6 +109,7 @@ pub struct Saved {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     revision: i64,
     review: Review,
+    career: Career,
 }
 
 fn there<'a>(open: &'a Open<'_>) -> Answer<&'a (PathBuf, Campaign)> {
@@ -122,10 +126,12 @@ fn nothing_open(open: &Open<'_>) -> Answer<()> {
 
 fn listed((path, campaign): &(PathBuf, Campaign), content: &Content) -> Answer<OpenCampaign> {
     let line = |stored: Stored| {
-        let (creation, problem) = match stored.creation {
-            Ok(creation) => (creation, None),
-            Err(problem) => (Creation::default(), Some(problem)),
+        let (character, problem) = match stored.character {
+            Ok(character) => (character, None),
+            Err(problem) => (Character::default(), Some(problem)),
         };
+        let level = career(&character, content).level;
+        let creation = character.creation;
         let steps = review(&creation, content).steps;
         let open = (steps.iter()).filter(|step| {
             matches!(
@@ -136,6 +142,7 @@ fn listed((path, campaign): &(PathBuf, Campaign), content: &Content) -> Answer<O
         CharacterLine {
             id: stored.id,
             revision: stored.revision,
+            level,
             open: open.count(),
             name: creation.name,
             class: creation.class,
@@ -162,12 +169,13 @@ fn show(
 }
 
 fn draft(stored: Stored, content: &Content) -> Answer<Draft> {
-    let creation = stored.creation.map_err(Error::Unreadable)?;
+    let character = stored.character.map_err(Error::Unreadable)?;
     Ok(Draft {
         id: stored.id,
         revision: stored.revision,
-        review: review(&creation, content),
-        creation,
+        review: review(&character.creation, content),
+        career: career(&character, content),
+        creation: character.creation,
     })
 }
 
@@ -241,11 +249,46 @@ fn save_character(
     revision: i64,
     creation: Creation,
 ) -> Answer<Saved> {
-    let revision = there(&desk.lock())?.1.save(id, revision, &creation)?;
+    let open = desk.lock();
+    let campaign = &there(&open)?.1;
+    campaign.save(id, revision, &creation)?;
+    let Draft {
+        revision,
+        review,
+        career,
+        ..
+    } = draft(campaign.character(id)?, &desk.content)?;
     Ok(Saved {
         revision,
-        review: review(&creation, &desk.content),
+        review,
+        career,
     })
+}
+
+/// What an event would do. Nothing is saved yet.
+#[tauri::command(async)]
+fn preview_event(desk: State<'_, Desk>, id: i64, event: Event) -> Answer<Preview> {
+    let stored = there(&desk.lock())?.1.character(id)?;
+    let character = stored.character.map_err(Error::Unreadable)?;
+    Ok(preview(&character, &event, &desk.content))
+}
+
+/// Adds a level-up, training or an undo to the history, if it's complete.
+#[tauri::command(async)]
+fn record_event(desk: State<'_, Desk>, id: i64, revision: i64, event: Event) -> Answer<Draft> {
+    let open = desk.lock();
+    let campaign = &there(&open)?.1;
+    let stored = campaign.character(id)?;
+    if stored.revision != revision {
+        return Err(Error::ChangedElsewhere.into());
+    }
+    let character = stored.character.map_err(Error::Unreadable)?;
+    let against = obstacles(&character, &event, &desk.content);
+    if !against.is_empty() {
+        return Err(Failure::other(against.join(". ")));
+    }
+    campaign.append(id, revision, &event)?;
+    draft(campaign.character(id)?, &desk.content)
 }
 
 #[tauri::command(async)]
@@ -282,6 +325,8 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             add_character,
             read_character,
             save_character,
+            preview_event,
+            record_event,
             delete_character,
             random_choices,
         ])

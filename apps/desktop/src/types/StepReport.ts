@@ -3,7 +3,7 @@ import type { Note } from "./Note";
 import type { Status } from "./Status";
 import type { Step } from "./Step";
 
-export type StepReport = { step: Step, status: Status, 
+export type StepReport<S = Step> = { step: S, status: Status, 
 /**
  * Why it has that status.
  */

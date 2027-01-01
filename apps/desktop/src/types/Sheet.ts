@@ -7,9 +7,9 @@ import type { SkillLine } from "./SkillLine";
 import type { Total } from "./Total";
 
 /**
- * A level 1 character as far as it's made. Numbers that can't be known yet are missing.
+ * A character as far as it's made. Numbers that can't be known yet are missing.
  */
-export type Sheet = { attributes: Array<AttributeLine>, physical: Total | null, evasion: Total | null, mental: Total | null, attack_bonus: Total | null, hit_points: Total | null, 
+export type Sheet = { level: number, attributes: Array<AttributeLine>, physical: Total | null, evasion: Total | null, mental: Total | null, attack_bonus: Total | null, hit_points: Total | null, 
 /**
  * Also missing for those without psychic powers.
  */

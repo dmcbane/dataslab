@@ -1,7 +1,11 @@
 //! The commands as the screens call them, as messages.
 
+#[path = "../../../../crates/content/tests/made/mod.rs"]
+mod made;
+
 use std::path::Path;
 
+use dataslab_core::creation::ClassChoice;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody};
 use tauri::test::{
@@ -106,6 +110,59 @@ fn a_character_is_made_saved_and_reopened() {
     let campaign = desk.ok("delete_character", which.clone());
     assert_eq!(campaign["characters"], json!([]));
     assert_eq!(desk.fails("delete_character", which), "no_character");
+}
+
+#[test]
+fn a_character_advances_and_goes_back() {
+    let folder = tempfile::tempdir().unwrap();
+    let desk = Desk::new();
+    create(&desk, folder.path());
+    let draft = desk.ok("add_character", json!({}));
+    let id = &draft["id"];
+    let level_up = json!({"level_up": {"dice": [6, 6], "accepted": {}, "gains": [
+        {"what": {"focus": {"name": "Die Hard", "again": false}}, "picks": {}},
+    ]}});
+    let event =
+        |revision: &Value, event: &Value| json!({"id": id, "revision": revision, "event": event});
+
+    // Level 1 has to be finished first, whatever the screens say.
+    let early = event(&draft["revision"], &level_up);
+    assert_eq!(desk.fails("record_event", early), "other");
+
+    let made = made::of_class(ClassChoice::Warrior);
+    let args = json!({"id": id, "revision": draft["revision"], "creation": made});
+    let saved = desk.ok("save_character", args);
+    assert_eq!(saved["career"]["level"], 1);
+    assert_eq!(saved["career"]["sheet"], saved["review"]["sheet"]);
+
+    let missing = json!({"level_up": {"dice": [6, null], "gains": [], "accepted": {}}});
+    let shown = desk.ok("preview_event", json!({"id": id, "event": missing}));
+    assert_eq!(shown["ready"], false);
+    assert_eq!(shown["level"], 2);
+    assert_eq!(
+        desk.fails("record_event", event(&saved["revision"], &missing)),
+        "other"
+    );
+    assert_eq!(
+        desk.fails("record_event", event(&saved["revision"], &json!("undo"))),
+        "other"
+    );
+
+    let shown = desk.ok("preview_event", json!({"id": id, "event": level_up}));
+    assert_eq!(shown["ready"], true, "{shown}");
+    let second = desk.ok("record_event", event(&saved["revision"], &level_up));
+    assert_eq!(second["career"]["sheet"], shown["sheet"]);
+    assert_eq!(second["career"]["locked"], true);
+    let late = event(&saved["revision"], &level_up);
+    assert_eq!(desk.fails("record_event", late), "changed_elsewhere");
+    let line = desk.ok("current_campaign", json!({}))["characters"][0].clone();
+    assert_eq!(line["level"], 2);
+    assert_eq!(line["open"], 0);
+
+    let back = desk.ok("record_event", event(&second["revision"], &json!("undo")));
+    assert_eq!(back["career"]["sheet"], saved["career"]["sheet"]);
+    assert_eq!(back["career"]["locked"], false);
+    assert_eq!(back["career"]["history"][0]["undone"], true);
 }
 
 #[test]
