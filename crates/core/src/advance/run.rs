@@ -403,6 +403,10 @@ impl<'a> Run<'a> {
     /// Raises a skill. A discipline brings its core technique at level 0, and a free one with each level after.
     fn raise(&mut self, step: AdvanceStep, name: &str, level: u8) {
         self.now.state.skills.insert(name.to_owned(), level);
+        if level == HIGHEST_SKILL {
+            // There's nothing left to spend it on.
+            self.now.points.credit.remove(name);
+        }
         let Some(own) = discipline(name) else { return };
         let of_level = |wanted: &dyn Fn(u8) -> bool| -> Vec<String> {
             (self.content.techniques.iter())

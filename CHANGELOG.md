@@ -3,6 +3,14 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2027-01-01
+
+### Fixed
+
+- The sheet goes back to the character when a level-up is left by changing the tab.
+- Points left of a focus are gone once their skill is at level 4, as nothing can be done with them.
+- The note on hit points no longer names a number that *Die Hard* can change.
+
 ## [0.4.0] - 2027-01-01
 
 ### Added

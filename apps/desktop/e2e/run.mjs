@@ -323,6 +323,37 @@ const scenarios = {
     await page.text("New character");
   },
 
+  async "an untouched level-up leaves nothing behind"() {
+    await page.click("Open Warrior");
+    const before = (await shown()).at(-1);
+    await page.click("Levels and training");
+    await page.click("Level up to 2");
+    await page.until("the planned sheet", () => document.querySelector(".sheet h2").textContent === "Level 2");
+    await page.click("Level 1");
+    await page.until("the steps of the creation", () => document.querySelector("[data-step=class]") !== null);
+    assert.equal((await shown()).at(-1), before);
+    // The sheet follows the choices again.
+    await step("hit_points");
+    await page.fill("Hit die, 1d6", 1);
+    await page.until("3 hit points", () => /Hit points\s+3\s/.test(document.querySelector(".sheet").innerText));
+    await page.fill("Hit die, 1d6", 4);
+    await saved();
+    assert.equal((await shown()).at(-1), before);
+
+    // Nor does one whose answer comes after the tab was changed.
+    await page.click("Levels and training");
+    await page.evaluate(() => {
+      const click = (text) => [...document.querySelectorAll("button")].find((b) => b.innerText === text).click();
+      click("Level up to 2");
+      click("Level 1");
+    });
+    await saved();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal((await shown()).at(-1), before);
+    await back();
+    await page.text("New character");
+  },
+
   async "from level 1 to 10 and back"() {
     await page.click("Open Warrior");
     await page.text("Level 1");

@@ -223,7 +223,7 @@ export function Editor(props: {
             ))}
           </div>
         )}
-        <SheetView sheet={planned ?? (locked ? career.sheet : review.sheet)} content={content} />
+        <SheetView sheet={(tab === "levels" ? planned : null) ?? (locked ? career.sheet : review.sheet)} content={content} />
       </div>
     </main>
   );

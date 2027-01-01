@@ -455,6 +455,28 @@ fn a_focus_for_a_skill_at_level_4_helps_another() {
     assert!(skills(&now(&vela).sheet).contains(&"Talk-1".into()));
 }
 
+/// The book moves the points of a focus taken at level 4, but not what's left of earlier ones.
+#[test]
+fn nothing_is_left_for_a_skill_at_level_4() {
+    let mut vela = new(ClassChoice::Warrior);
+    let stab = || skill("Stab");
+    take(&mut vela, level_up(&[1; 2], vec![focus("Armsman", &[])]));
+    take(&mut vela, level_up(&[1; 3], vec![stab()]));
+    rise(&mut vela, 6);
+    take(&mut vela, training(vec![stab()]));
+    take(
+        &mut vela,
+        level_up(&[1; 7], vec![focus("Savage Fray", &[])]),
+    );
+    assert_eq!(now(&vela).points.credit, named(&[("Stab", 3)]));
+    rise(&mut vela, 9);
+    // 3 and 3 pay for level 4, with 1 to spare.
+    let assault = focus("Shocking Assault", &[("skill", "Stab")]);
+    take(&mut vela, level_up(&[1; 10], vec![assault]));
+    assert!(skills(&now(&vela).sheet).contains(&"Stab-4".into()));
+    assert_eq!(now(&vela).points.credit, named(&[]));
+}
+
 #[test]
 fn a_technique_comes_with_each_level_of_a_psychic_skill() {
     let mut vela = new(ClassChoice::Psychic);

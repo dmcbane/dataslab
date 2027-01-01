@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Choice, type Group, NumberField, Prose, Trouble } from "./bits";
 import { roll } from "./dice";
@@ -41,6 +41,19 @@ export function Advancement(props: {
   const [undoing, setUndoing] = useState(false);
   /** What's wanted, which can be ahead of what's shown. */
   const latest = useRef<Draft | null>(null);
+
+  const tell = useRef(props.onPlan);
+  useEffect(() => {
+    tell.current = props.onPlan;
+  });
+  // Gone with the tab. An answer that comes later finds nothing wanted anymore.
+  useEffect(
+    () => () => {
+      latest.current = null;
+      tell.current(null, false);
+    },
+    [],
+  );
 
   const show = (plan: Plan | null) => {
     setPlan(plan);
@@ -218,14 +231,13 @@ function Planner(props: Body & { busy: boolean; onCancel: () => void; onRecord: 
   );
 }
 
-function HitPoints({ plan, career, change }: Body) {
+function HitPoints({ plan, change }: Body) {
   const dice = plan.draft.dice ?? [];
-  const before = career.sheet.hit_points?.value;
   return (
     <>
       <p>
-        All {dice.length} hit dice are rolled again. If the new total isn't more than the {before} hit points before, they rise
-        by 1.
+        All {dice.length} hit dice are rolled again. The new total counts if it's higher than the one before. Otherwise that one
+        rises by 1.
       </p>
       <button className="start" onClick={() => change(({ dice }) => ({ dice: dice && roll(dice.length, 6) }))}>
         Roll all {dice.length}
