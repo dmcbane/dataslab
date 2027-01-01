@@ -3,10 +3,10 @@
 //! A [`Creation`] holds only what was chosen and rolled. [`review`] works out everything else: how far each
 //! step is, what can still be chosen, and the sheet. It never fails, as half-finished characters are normal.
 
-mod picks;
+pub(crate) mod picks;
 mod random;
-mod review;
-mod sheet;
+pub(crate) mod review;
+pub(crate) mod sheet;
 
 use std::collections::BTreeMap;
 

@@ -1,0 +1,303 @@
+//! What happens to a character after it's made: levels, and training between them.
+//!
+//! A [`Character`] is its creation and a ledger of [`Event`]s. Everything else is worked out from them, by the
+//! same code for the past, in [`career`], and for an event that isn't recorded yet, in [`preview`].
+
+mod run;
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::Attribute;
+use crate::content::Content;
+use crate::creation::{Creation, FocusChoice, Note, Sheet, Status, StepReport, review};
+
+use run::{Outcome, Progress};
+
+/// A character as it's stored. Events are only ever added.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Character {
+    pub creation: Creation,
+    pub events: Vec<Event>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Event {
+    LevelUp {
+        /// As many as the new level.
+        dice: Vec<Option<u8>>,
+        gains: Vec<Gain>,
+        /// Broken rules the GM allows, by the key of the note, with the reason.
+        accepted: BTreeMap<String, String>,
+    },
+    /// Spends saved points between levels.
+    Training {
+        gains: Vec<Gain>,
+        accepted: BTreeMap<String, String>,
+    },
+    /// Cancels the last event that still counts.
+    Undo,
+}
+
+/// Something gained. They count in their order, as a focus can lift a skill that was bought just before.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct Gain {
+    pub what: What,
+    /// What was chosen for each [`Pick`], by its key.
+    pub picks: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum What {
+    /// The next level of a skill or discipline.
+    Skill(String),
+    Technique(String),
+    /// One more.
+    Attribute(Attribute),
+    /// The next level of a focus, or a new one.
+    Focus(FocusChoice),
+}
+
+impl Default for What {
+    fn default() -> Self {
+        Self::Skill(String::new())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum AdvanceStep {
+    HitPoints,
+    Focus,
+    /// Skills, techniques and attributes.
+    Points,
+}
+
+/// Skill points that aren't spent yet, by what they can be spent on.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Points {
+    pub general: u32,
+    /// For skills that are neither combat nor psychic.
+    pub expert: u32,
+    /// For psychic skills and techniques.
+    pub psychic: u32,
+    /// For the skill and techniques of a discipline, from a focus.
+    pub training: BTreeMap<String, u32>,
+    /// What's left of a focus's bonus skill, for that skill only.
+    pub credit: BTreeMap<String, u32>,
+}
+
+/// Something to choose that comes with a [`Gain`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Pick {
+    pub key: String,
+    pub label: String,
+    pub options: Vec<String>,
+    pub chosen: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct GainReport {
+    /// What came of it and what it cost.
+    pub text: String,
+    pub slots: Vec<Pick>,
+}
+
+/// Something that could be gained next.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Offer {
+    pub what: What,
+    /// Such as "Shoot-2".
+    pub label: String,
+    pub cost: u32,
+    /// Which rule it would break.
+    pub problem: Option<String>,
+}
+
+/// An event that isn't recorded yet, and what would come of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Preview {
+    pub level: u8,
+    pub steps: Vec<StepReport<AdvanceStep>>,
+    /// One for each gain.
+    pub gains: Vec<GainReport>,
+    /// Foci to choose from, as if this event had none yet.
+    pub foci: Vec<Offer>,
+    /// What else there is to gain after all that.
+    pub offers: Vec<Offer>,
+    pub points: Points,
+    pub sheet: Sheet,
+    /// Nothing is missing, and the GM allows what breaks a rule.
+    pub ready: bool,
+}
+
+/// An event in the history.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Entry {
+    /// Its place in [`Character::events`].
+    pub at: usize,
+    pub title: String,
+    pub lines: Vec<String>,
+    /// Broken rules, and what these rules can't make sense of.
+    pub notes: Vec<Note>,
+    pub undone: bool,
+}
+
+/// Everything about a character as it is now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Career {
+    pub level: u8,
+    pub points: Points,
+    pub sheet: Sheet,
+    /// The first event first. What's undone is marked, and undoing itself isn't listed.
+    pub history: Vec<Entry>,
+    /// While there are events that count, the choices of the creation can't change.
+    pub locked: bool,
+    /// Experience points the next level takes in all.
+    pub next_level_at: u32,
+}
+
+impl Character {
+    pub fn new(creation: Creation) -> Self {
+        Self {
+            creation,
+            events: Vec::new(),
+        }
+    }
+
+    /// Whether any event counts that isn't undone.
+    pub fn has_advanced(&self) -> bool {
+        let count = |before: usize, event: &Event| match event {
+            Event::Undo => before.saturating_sub(1),
+            Event::LevelUp { .. } | Event::Training { .. } => before + 1,
+        };
+        self.events.iter().fold(0, count) > 0
+    }
+}
+
+/// Goes through the whole ledger. It never fails: what makes no sense is left out and noted in the history.
+pub fn career(character: &Character, content: &Content) -> Career {
+    let (past, history) = replay(character, content);
+    let now = past.last().expect("the creation is always there");
+    Career {
+        level: now.state.level,
+        points: now.points.clone(),
+        sheet: Sheet::new(&now.state, content),
+        history,
+        locked: past.len() > 1,
+        next_level_at: experience(u32::from(now.state.level) + 1),
+    }
+}
+
+/// What an event would do. Undoing shows the state before the last one.
+pub fn preview(character: &Character, event: &Event, content: &Content) -> Preview {
+    let (mut past, _) = replay(character, content);
+    if matches!(event, Event::Undo) && past.len() > 1 {
+        past.pop();
+    }
+    let before = past.last().expect("the creation is always there");
+    let Outcome {
+        now, steps, gains, ..
+    } = run::run(before, event, content);
+    Preview {
+        level: now.state.level,
+        ready: steps.iter().all(|step| is_settled(step.status)),
+        steps,
+        gains,
+        foci: run::foci(before, content),
+        offers: run::offers(&now, content),
+        sheet: Sheet::new(&now.state, content),
+        points: now.points,
+    }
+}
+
+/// Why an event can't be recorded. Nothing can be added to it later, so it has to be complete.
+pub fn obstacles(character: &Character, event: &Event, content: &Content) -> Vec<String> {
+    if matches!(event, Event::Undo) {
+        return match character.has_advanced() {
+            true => Vec::new(),
+            false => vec!["There's nothing to undo".into()],
+        };
+    }
+    let mut found = against(&review(&character.creation, content).steps);
+    for text in &mut found {
+        text.insert_str(0, "Level 1 isn't finished. ");
+    }
+    found.extend(against(&preview(character, event, content).steps));
+    found
+}
+
+fn is_settled(status: Status) -> bool {
+    matches!(status, Status::Done | Status::Optional | Status::Allowed)
+}
+
+fn against<S>(steps: &[StepReport<S>]) -> Vec<String> {
+    (steps.iter())
+        .filter(|step| !is_settled(step.status))
+        .flat_map(|step| &step.notes)
+        .filter(|note| note.accepted.is_none())
+        .map(|note| note.text.clone())
+        .collect()
+}
+
+/// The states that can still be gone back to, the creation first, and everything that happened.
+fn replay<'a>(character: &Character, content: &'a Content) -> (Vec<Progress<'a>>, Vec<Entry>) {
+    let mut past = vec![Progress::new(&character.creation, content)];
+    let mut history: Vec<Entry> = Vec::new();
+    // The entries of the states after the first.
+    let mut counting: Vec<usize> = Vec::new();
+    for (at, event) in character.events.iter().enumerate() {
+        let title = match event {
+            Event::Undo => {
+                if let Some(last) = counting.pop() {
+                    history[last].undone = true;
+                    past.pop();
+                }
+                continue;
+            }
+            Event::LevelUp { .. } => "Level",
+            Event::Training { .. } => "Training",
+        };
+        let before = past.last().expect("the creation is never undone");
+        let Outcome {
+            now, steps, lines, ..
+        } = run::run(before, event, content);
+        counting.push(history.len());
+        history.push(Entry {
+            at,
+            title: match event {
+                Event::LevelUp { .. } => format!("{title} {}", now.state.level),
+                _ => title.into(),
+            },
+            lines,
+            notes: steps.into_iter().flat_map(|step| step.notes).collect(),
+            undone: false,
+        });
+        past.push(now);
+    }
+    (past, history)
+}
+
+/// The book's table, in all.
+fn experience(level: u32) -> u32 {
+    const TABLE: [u32; 10] = [0, 3, 6, 12, 18, 27, 39, 54, 72, 93];
+    match (level as usize).checked_sub(1).and_then(|at| TABLE.get(at)) {
+        Some(points) => *points,
+        None => 93 + 24 * level.saturating_sub(10),
+    }
+}

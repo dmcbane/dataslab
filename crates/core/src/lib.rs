@@ -3,6 +3,7 @@
 //! No files, database or screens: values in, explained totals out. Where the rulebook leaves something
 //! open, `docs/rulings.md` says how it's read here.
 
+pub mod advance;
 mod attributes;
 mod class;
 pub mod content;

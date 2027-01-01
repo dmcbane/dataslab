@@ -1,12 +1,14 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::picks::{Picks, Slot, SlotKind, discipline};
-use super::sheet::{FocusLine, Made, Sheet};
+use super::sheet::{FocusLine, Sheet, State};
 use super::{AttributeChoice, ClassChoice, Creation, Equipment, FocusChoice, Table, Training};
 use crate::content::{
     Audience, Background, Content, Effect, Focus, FocusKind, Growth, Price, SkillPick,
 };
-use crate::{Attribute, Discipline, Score, Source, Total};
+use crate::{Attribute, Discipline, HitPointRoll, Score, Source, Total};
 
 pub(super) const ARRAY: [u8; 6] = [14, 12, 11, 10, 9, 7];
 
@@ -67,8 +69,8 @@ pub enum Status {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-pub struct StepReport {
-    pub step: Step,
+pub struct StepReport<S = Step> {
+    pub step: S,
     pub status: Status,
     /// Why it has that status.
     pub notes: Vec<Note>,
@@ -92,31 +94,40 @@ enum Found {
 }
 
 /// What's wrong with the steps, and which were started.
-#[derive(Default)]
-pub(super) struct Notes {
-    found: Vec<(Step, Found, String)>,
-    started: Vec<Step>,
+pub(crate) struct Notes<S = Step> {
+    found: Vec<(S, Found, String)>,
+    started: Vec<S>,
 }
 
-impl Notes {
-    pub fn missing(&mut self, step: Step, text: impl Into<String>) {
+impl<S> Default for Notes<S> {
+    fn default() -> Self {
+        Self {
+            found: Vec::new(),
+            started: Vec::new(),
+        }
+    }
+}
+
+impl<S: Copy + PartialEq> Notes<S> {
+    pub fn missing(&mut self, step: S, text: impl Into<String>) {
         self.found.push((step, Found::Missing, text.into()));
     }
 
-    fn broken(&mut self, step: Step, key: String, text: impl Into<String>) {
+    pub fn broken(&mut self, step: S, key: String, text: impl Into<String>) {
         self.found.push((step, Found::Broken(key), text.into()));
     }
 
-    fn remark(&mut self, step: Step, text: impl Into<String>) {
+    pub fn remark(&mut self, step: S, text: impl Into<String>) {
         self.found.push((step, Found::Remark, text.into()));
     }
 
-    fn start(&mut self, step: Step) {
+    pub fn start(&mut self, step: S) {
         self.started.push(step);
     }
 
-    fn reports(&self, creation: &Creation) -> Vec<StepReport> {
-        let report = |step| {
+    /// `accepted` has the GM's reasons by the keys of the notes.
+    pub fn reports(&self, steps: &[S], accepted: &BTreeMap<String, String>) -> Vec<StepReport<S>> {
+        let report = |step: S| {
             let of_step = || self.found.iter().filter(move |(s, ..)| *s == step);
             let notes: Vec<Note> = of_step()
                 .map(|(_, found, text)| {
@@ -126,7 +137,7 @@ impl Notes {
                     };
                     Note {
                         text: text.clone(),
-                        accepted: key.as_ref().and_then(|k| creation.accepted.get(k).cloned()),
+                        accepted: key.as_ref().and_then(|k| accepted.get(k).cloned()),
                         key,
                     }
                 })
@@ -153,19 +164,34 @@ impl Notes {
                 notes,
             }
         };
-        Step::ALL.map(report).to_vec()
+        steps.iter().map(|step| report(*step)).collect()
     }
 }
 
 /// Works out everything about a character being made.
 pub fn review(creation: &Creation, content: &Content) -> Review {
     let mut notes = Notes::default();
+    let (state, slots) = make(creation, content, &mut notes);
+    Review {
+        steps: notes.reports(&Step::ALL, &creation.accepted),
+        slots,
+        sheet: Sheet::new(&state, content),
+    }
+}
+
+/// Goes through the steps. What comes out is the character at level 1, as far as it's made.
+pub(crate) fn make<'a>(
+    creation: &Creation,
+    content: &'a Content,
+    notes: &mut Notes,
+) -> (State<'a>, Vec<Slot>) {
     let mut picks = Picks::new(creation, content);
-    let mut scores = attributes(creation, &mut notes);
-    background(creation, content, &mut picks, &mut scores, &mut notes);
-    class(creation, &mut picks, &mut notes);
-    let taken = foci(creation, content, &mut picks, &mut notes);
-    let techniques = powers(creation, content, &mut picks, &taken, &mut notes);
+    let mut scores = attributes(creation, notes);
+    background(creation, content, &mut picks, &mut scores, notes);
+    class(creation, &mut picks, notes);
+    let own = picks.disciplines().first().map(|(own, _)| *own);
+    let foci = foci(creation, content, &mut picks, notes);
+    let (techniques, wild) = powers(creation, content, &mut picks, &foci, notes);
 
     let free = picks.below_level_1();
     if creation.picks.contains_key("free skill") {
@@ -176,7 +202,7 @@ pub fn review(creation: &Creation, content: &Content) -> Review {
         "free skill".into(),
         "Free skill",
         free,
-        &mut notes,
+        notes,
     );
 
     let hit_die = match creation.hit_die {
@@ -197,7 +223,7 @@ pub fn review(creation: &Creation, content: &Content) -> Review {
             }
         }
     };
-    let (items, credits) = equipment(creation, content, &mut notes);
+    let (items, credits) = equipment(creation, content, notes);
     if creation.name.trim().is_empty() {
         notes.missing(Step::Identity, "Give the character a name");
     }
@@ -208,29 +234,28 @@ pub fn review(creation: &Creation, content: &Content) -> Review {
         notes.start(Step::Identity);
     }
 
-    let sheet = Sheet::new(
-        Made {
-            class: creation.class,
-            scores,
-            skills: &picks.skills,
-            disciplines: picks.disciplines(),
-            foci: taken,
-            techniques,
-            hit_die,
-            items,
-            credits,
-        },
-        content,
-    );
-    Review {
-        steps: notes.reports(creation),
-        slots: picks.slots,
-        sheet,
-    }
+    let mut state = State {
+        class: creation.class,
+        own,
+        level: 1,
+        scores,
+        skills: picks.skills,
+        foci,
+        techniques,
+        wild,
+        rolls: Vec::new(),
+        items,
+        credits,
+    };
+    state.rolls = (hit_die.zip(state.modifier(Attribute::Constitution)))
+        .and_then(|(die, constitution)| HitPointRoll::new(&[die], constitution).ok())
+        .into_iter()
+        .collect();
+    (state, picks.slots)
 }
 
 /// A score with its parts, or nothing while it isn't known.
-pub(super) type Scores = [Option<Total>; 6];
+pub(crate) type Scores = [Option<Total>; 6];
 
 fn attributes(creation: &Creation, notes: &mut Notes) -> Scores {
     const STEP: Step = Step::Attributes;
@@ -470,10 +495,11 @@ fn class(creation: &Creation, picks: &mut Picks<'_>, notes: &mut Notes) {
 }
 
 /// A focus that was chosen, maybe more than once.
-pub(super) struct Taken<'a> {
+#[derive(Clone)]
+pub(crate) struct Taken<'a> {
     pub focus: &'a Focus,
     pub level: usize,
-    /// The skill a repeatable focus is for.
+    /// The bonus skill chosen with it.
     pub skill: Option<String>,
 }
 
@@ -487,7 +513,8 @@ impl Taken<'_> {
         FocusLine {
             name: self.focus.name.clone(),
             level: self.level,
-            detail: self.skill.clone(),
+            // Others can be taken only once, so there's nothing to tell apart.
+            detail: self.skill.clone().filter(|_| self.focus.repeatable),
         }
     }
 }
@@ -577,8 +604,8 @@ fn foci<'a>(
         }
         let key = format!("focus/{origin}/{name}");
         let skill = bonus_skills(focus, 1, key, None, creation, picks, notes);
-        let skill = skill.filter(|_| focus.repeatable);
         if let Some(skill) = &skill
+            && focus.repeatable
             && taken
                 .iter()
                 .any(|t| t.focus.name == *name && t.skill.as_ref() == Some(skill))
@@ -628,14 +655,14 @@ fn bonus_skills(
     gained
 }
 
-/// Chooses techniques, and returns the names of all a character has.
+/// Chooses techniques. Returns the names of all a character has, and the discipline of a wild talent.
 fn powers(
     creation: &Creation,
     content: &Content,
     picks: &mut Picks<'_>,
     taken: &[Taken<'_>],
     notes: &mut Notes,
-) -> Vec<String> {
+) -> (Vec<String>, Option<Discipline>) {
     const STEP: Step = Step::Powers;
     let of_level = |discipline: Discipline, level: u8| {
         (content.techniques.iter()).filter(move |t| t.discipline == discipline && t.level == level)
@@ -684,12 +711,7 @@ fn powers(
         let Some(own) = chosen.first().and_then(|name| discipline(name)) else {
             continue;
         };
-        // A later one may build on the first.
-        let options = (of_level(own, 0))
-            .chain(of_level(own, 1).filter(|t| t.stands_alone || first == Some(own)))
-            .map(|technique| technique.name.clone())
-            .filter(|name| !known.contains(name))
-            .collect();
+        let options = wild_techniques(content, own, first, &known);
         first = first.or(Some(own));
         known.extend(picks.choose(
             STEP,
@@ -705,11 +727,27 @@ fn powers(
         notes.remark(STEP, "This character has no psychic powers");
     }
     known.sort();
-    known
+    (known, first)
+}
+
+/// What a wild talent can be in a discipline. A later one may build on the first.
+pub(crate) fn wild_techniques(
+    content: &Content,
+    own: Discipline,
+    first: Option<Discipline>,
+    known: &[String],
+) -> Vec<String> {
+    (content.techniques.iter())
+        .filter(|t| t.discipline == own)
+        .filter(|t| t.level == 0 || (t.level == 1 && (t.stands_alone || first == Some(own))))
+        .map(|technique| technique.name.clone())
+        .filter(|name| !known.contains(name))
+        .collect()
 }
 
 /// Something owned, with the name the package gives it.
-pub(super) struct Owned {
+#[derive(Clone)]
+pub(crate) struct Owned {
     pub item: String,
     pub called: Option<String>,
     pub count: u32,

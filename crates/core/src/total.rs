@@ -93,6 +93,17 @@ impl Total {
         self
     }
 
+    /// Like `with`, but adds to the part that has the same source already.
+    pub(crate) fn plus(mut self, source: Source, value: i32) -> Self {
+        match self.parts.iter_mut().find(|part| part.source == source) {
+            Some(part) => {
+                part.value += value;
+                self
+            }
+            None => self.with(source, value),
+        }
+    }
+
     pub(crate) fn at_least(self, minimum: i32) -> Self {
         let missing = (minimum - self.value()).max(0);
         self.with(Source::Minimum, missing)

@@ -118,22 +118,8 @@ impl<'a> Picks<'a> {
         chosen
     }
 
-    /// Skills other than psychic ones.
     pub fn skills_for(&self, pick: &SkillPick) -> Vec<String> {
-        let of = |wanted: fn(SkillKind) -> bool| {
-            (self.content.skills.iter())
-                .filter(|skill| wanted(skill.kind))
-                .map(|skill| skill.name.clone())
-                .collect()
-        };
-        match pick {
-            SkillPick::Skill(name) => vec![name.clone()],
-            SkillPick::OneOf(names) => names.clone(),
-            SkillPick::Any => of(|_| true),
-            SkillPick::AnyCombat => of(|kind| kind == SkillKind::Combat),
-            SkillPick::AnyNonCombat => of(|kind| kind == SkillKind::General),
-            SkillPick::AnyPsychic => Discipline::ALL.iter().map(ToString::to_string).collect(),
-        }
+        skills_for(self.content, pick)
     }
 
     /// Non-psychic skills that can still rise.
@@ -205,6 +191,24 @@ impl<'a> Picks<'a> {
     }
 }
 
-pub(super) fn discipline(name: &str) -> Option<Discipline> {
+pub(crate) fn discipline(name: &str) -> Option<Discipline> {
     Discipline::ALL.into_iter().find(|d| d.to_string() == name)
+}
+
+/// The skills to choose from. Only [`SkillPick::AnyPsychic`] has psychic ones.
+pub(crate) fn skills_for(content: &Content, pick: &SkillPick) -> Vec<String> {
+    let of = |wanted: fn(SkillKind) -> bool| {
+        (content.skills.iter())
+            .filter(|skill| wanted(skill.kind))
+            .map(|skill| skill.name.clone())
+            .collect()
+    };
+    match pick {
+        SkillPick::Skill(name) => vec![name.clone()],
+        SkillPick::OneOf(names) => names.clone(),
+        SkillPick::Any => of(|_| true),
+        SkillPick::AnyCombat => of(|kind| kind == SkillKind::Combat),
+        SkillPick::AnyNonCombat => of(|kind| kind == SkillKind::General),
+        SkillPick::AnyPsychic => Discipline::ALL.iter().map(ToString::to_string).collect(),
+    }
 }

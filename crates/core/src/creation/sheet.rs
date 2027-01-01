@@ -11,10 +11,11 @@ use crate::{
     attack_bonus, maximum_effort, maximum_hit_points, save,
 };
 
-/// A level 1 character as far as it's made. Numbers that can't be known yet are missing.
+/// A character as far as it's made. Numbers that can't be known yet are missing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Sheet {
+    pub level: u8,
     pub attributes: Vec<AttributeLine>,
     pub physical: Option<Total>,
     pub evasion: Option<Total>,
@@ -79,25 +80,45 @@ pub struct Item {
     pub count: u32,
 }
 
-/// What the review found out so far.
-pub(super) struct Made<'a> {
+/// What a character is at some point, without the numbers that follow from it.
+#[derive(Clone)]
+pub(crate) struct State<'a> {
     pub class: Option<ClassChoice>,
+    /// The first discipline the class gave. A partial psychic has no other.
+    pub own: Option<Discipline>,
+    pub level: u8,
     pub scores: Scores,
-    pub skills: &'a BTreeMap<String, u8>,
-    pub disciplines: Vec<(Discipline, u8)>,
+    /// Levels by skill or discipline.
+    pub skills: BTreeMap<String, u8>,
     pub foci: Vec<Taken<'a>>,
     pub techniques: Vec<String>,
-    pub hit_die: Option<u8>,
+    /// The discipline of somebody's first wild talent.
+    pub wild: Option<Discipline>,
+    /// One for each level.
+    pub rolls: Vec<HitPointRoll>,
     pub items: Vec<Owned>,
     pub credits: Option<i64>,
 }
 
+impl State<'_> {
+    /// The level of each discipline.
+    pub fn disciplines(&self) -> Vec<(Discipline, u8)> {
+        (self.skills.iter())
+            .filter_map(|(name, level)| Some((discipline(name)?, *level)))
+            .collect()
+    }
+
+    /// Of a score that's known.
+    pub fn modifier(&self, attribute: Attribute) -> Option<i32> {
+        modifier(self.scores[attribute as usize].as_ref()?)
+    }
+}
+
 impl Sheet {
-    pub(super) fn new(made: Made<'_>, content: &Content) -> Self {
+    pub(crate) fn new(made: &State<'_>, content: &Content) -> Self {
         let attributes = known(&made.scores);
-        let level = Level::new(1).ok();
-        let class = (made.class)
-            .and_then(|class| class.class(made.disciplines.first().map(|(own, _)| *own)));
+        let level = Level::new(made.level).ok();
+        let class = made.class.and_then(|class| class.class(made.own));
         // A bonus of a focus, such as hit points per level.
         let bonuses = |of: fn(&Effect) -> Option<i32>| -> Vec<Bonus> {
             (made.foci.iter())
@@ -111,13 +132,15 @@ impl Sheet {
         let attack = class.zip(level).map(|(c, l)| attack_bonus(c, l));
 
         let hit_points = || {
-            let constitution = attributes.as_ref()?.modifier(Attribute::Constitution);
-            let roll = HitPointRoll::new(&[made.hit_die?], constitution).ok()?;
+            // Without a roll for this level, they'd be those of an earlier one.
+            if made.rolls.len() != usize::from(made.level) {
+                return None;
+            }
             let per_level = bonuses(|effect| match effect {
                 Effect::HitPointsPerLevel(points) => Some(*points),
                 _ => None,
             });
-            maximum_hit_points(class?, &[roll], &per_level).ok()
+            maximum_hit_points(class?, &made.rolls, &per_level).ok()
         };
         let effort = || {
             if !made.class?.is_psychic() {
@@ -129,8 +152,8 @@ impl Sheet {
                 let best = fixed.into_iter().max_by_key(|bonus| bonus.value)?;
                 return Some(Total::default().with(Source::Named(best.name), best.value));
             }
-            let skills: Vec<_> = (made.disciplines.iter())
-                .filter_map(|(own, level)| Some((*own, SkillLevel::new(*level).ok()?)))
+            let skills: Vec<_> = (made.disciplines().into_iter())
+                .filter_map(|(own, level)| Some((own, SkillLevel::new(level).ok()?)))
                 .collect();
             let more = bonuses(|effect| match effect {
                 Effect::MaximumEffort(effort) => Some(*effort),
@@ -154,7 +177,7 @@ impl Sheet {
             mental: saving(Save::Mental),
             hit_points: hit_points(),
             effort: effort(),
-            armor_class: armor_class(&made, attributes.as_ref(), content),
+            armor_class: armor_class(made, attributes.as_ref(), content),
             skills,
             foci: made.foci.iter().map(Taken::line).collect(),
             attacks: (made.items.iter())
@@ -164,7 +187,7 @@ impl Sheet {
                     Some(strike(
                         name,
                         weapon,
-                        &made,
+                        made,
                         attributes.as_ref(),
                         attack.as_ref(),
                     ))
@@ -179,8 +202,9 @@ impl Sheet {
                 .collect(),
             attack_bonus: attack,
             credits: made.credits,
-            techniques: made.techniques,
-            attributes: (made.scores.into_iter().zip(Attribute::ALL))
+            level: made.level,
+            techniques: made.techniques.clone(),
+            attributes: (made.scores.iter().cloned().zip(Attribute::ALL))
                 .map(|(score, attribute)| AttributeLine {
                     attribute,
                     modifier: score.as_ref().and_then(modifier),
@@ -206,7 +230,7 @@ fn known(scores: &Scores) -> Option<Attributes> {
 
 /// A shield gives its own armor class, or 1 more if that's no better than what's worn. Dexterity comes on top.
 fn armor_class(
-    made: &Made<'_>,
+    made: &State<'_>,
     attributes: Option<&Attributes>,
     content: &Content,
 ) -> Option<Total> {
@@ -222,9 +246,12 @@ fn armor_class(
     let innate = (made.foci.iter())
         .flat_map(|taken| taken.effects().map(|effect| (&taken.focus.name, effect)))
         .filter_map(|(name, effect)| match effect {
-            // Half of level 1, rounded up.
             Effect::InnateArmorClass { base, half_level } => {
-                Some((Source::Named(name.clone()), base + i32::from(*half_level)))
+                let more = match half_level {
+                    true => i32::from(made.level.div_ceil(2)),
+                    false => 0,
+                };
+                Some((Source::Named(name.clone()), base + more))
             }
             _ => None,
         })
@@ -246,7 +273,7 @@ fn armor_class(
 fn strike(
     name: &str,
     weapon: &Weapon,
-    made: &Made<'_>,
+    made: &State<'_>,
     attributes: Option<&Attributes>,
     attack: Option<&Total>,
 ) -> Attack {
