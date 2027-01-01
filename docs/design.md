@@ -144,7 +144,9 @@ corrected there or later, until the character has a level of its own. What no ru
 A snapshot is **missing** something or has something **odd**. What's missing has to be filled in before the character can advance; what's odd is only remarked on.
 
 Files come from anywhere, so they aren't trusted: size, pages, fields and nesting have limits, and a file beyond them is refused, never
-read in part.
+read in part. One gap is known: the PDF library limits each compressed stream by itself and not all of them together, so a file made for it can
+still use up the memory and end the app. Nothing saved is lost, as campaign files are written in transactions. Reading PDFs in a process of its own would close it, which is
+worth it once Dataslab opens files that nobody chose by hand.
 
 After an import, Dataslab works out every number itself and lists where the sheet differs. The sheet's numbers are never silently changed or silently believed.
 
