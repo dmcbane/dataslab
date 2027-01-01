@@ -1,0 +1,10 @@
+[package]
+name = "dataslab-core"
+description = "Pure rules engine for Stars Without Number: Revised Edition characters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror = { workspace = true }

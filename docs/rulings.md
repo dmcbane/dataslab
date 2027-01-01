@@ -1,0 +1,16 @@
+# Rulings
+
+Where the rulebook leaves something open or says it in two ways, this is how Dataslab reads it.
+
+| Question | Reading | Why |
+|---|---|---|
+| A warrior with a Constitution penalty rolls a 1 at level 1. Does the minimum of 1 hit point come before or after the class's +2? | Before, so they have 3 | The summary of character creation adds the 2 points to the total that can't fall below 1, and it's how levelling up works: no die counts less than 1. The warrior's own section can be read the other way |
+| Does the class's +2 a level count when a new roll is compared with the old maximum? | Yes | The book's example has a third level Warrior roll 3d6+6 |
+| Does *Die Hard*'s +2 a level count in that comparison? | Yes, like the class's, and as if the focus had been there from level 1 | The focus applies retroactively, and the two bonuses are worded alike. SWN Freebooter does the same. The other reading, adding it afterwards, gives a little more after a low roll |
+| Constitution rises between levels. Do hit points rise at once? | No, the new modifier counts from the next roll | The book only says what happens when Constitution falls: the extra hit points are lost. |
+| Somebody carries too many Readied and too many Stowed items. Do the two add up? | No, the worse of the two counts | The book gives each its own limits and says nothing about adding them |
+
+## Not built yet
+
+- ***Wild Psychic Talent*** gives a fixed Effort to characters who aren't psychics. It comes with the foci. Until then the engine reports no Effort for them.
+- **Losing Constitution** takes away the hit points that came from the higher modifier. It comes with tracking play.

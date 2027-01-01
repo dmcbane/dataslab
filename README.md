@@ -3,7 +3,8 @@
 A character manager for *Stars Without Number: Revised Edition*. It's named after the in-game dataslab, the compad's larger
 sibling, and is a companion project to [personafix](https://github.com/dmcbane/personafix), which does the same for Shadowrun.
 
-> **Status: planning.** Nothing is built yet. The plan is in [docs/design.md](docs/design.md).
+> **Status: early development.** There's no app yet, only the first part of the rules engine. The plan is in [docs/design.md](docs/design.md), and how unclear
+> rules are read is in [docs/rulings.md](docs/rulings.md).
 
 ## What it will do
 
@@ -23,6 +24,16 @@ Dataslab is planned to include content from the game's free edition, and will st
 content; [docs/design.md](docs/design.md#rules-content) quotes him and explains the limits. Content from the deluxe edition and supplements won't be included.
 
 Dataslab is an unofficial fan project. *Stars Without Number* is by Kevin Crawford, published by Sine Nomine Publishing.
+
+## Development
+
+Needs [Rust](https://rustup.rs/).
+
+```sh
+make test   # Run the tests
+make lint   # Clippy and formatting
+make help   # Show all commands
+```
 
 ## License
 

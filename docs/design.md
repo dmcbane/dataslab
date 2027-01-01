@@ -1,6 +1,6 @@
 # Dataslab: design plan
 
-Status: **draft for review**, 2027-01-01, third version. Nothing is built. What's still open is [at the end](#open-questions).
+Status: **draft for review**, 2027-01-01, third version. Step 1 is done. What's still open is [at the end](#open-questions).
 
 ## Decided
 
@@ -69,7 +69,7 @@ Checked against the Revised rulebook. These are the places where a simple model 
 | A technique is chosen at once when a psychic skill rises; more can be bought | The level-up screen must insist on the choice |
 | On a level-up all hit dice are rolled again, each at least 1; the total counts only if higher, otherwise the maximum rises by 1 | Hit points need the history |
 | At most five attribute boosts, each dearer, the later ones with a minimum level | Boosts are counted, not just added |
-| Maximum Effort depends on skill, attributes and foci, and is at least 1 | Foci change computed values |
+| Maximum Effort depends on skill, attributes, foci and the Metapsionics core technique, and is at least 1 | Foci change computed values |
 | Effort is committed for as long as a power is in use, for the scene or for the day | Each point remembers when it comes back |
 | A partial psychic has one discipline only | The choice of discipline is part of the class |
 

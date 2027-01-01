@@ -1,0 +1,20 @@
+//! Rules engine for *Stars Without Number: Revised Edition* characters.
+//!
+//! No files, database or screens: values in, explained totals out. Where the rulebook leaves something
+//! open, `docs/rulings.md` says how it's read here.
+
+mod attributes;
+mod class;
+mod encumbrance;
+mod error;
+mod hit_points;
+mod numbers;
+mod total;
+
+pub use attributes::{Attribute, Attributes, Score};
+pub use class::{Class, Discipline, Level, Mix, SkillLevel};
+pub use encumbrance::{Carrying, EncumbranceLevel, Limits, Load, carrying};
+pub use error::Error;
+pub use hit_points::{HitPointRoll, maximum_hit_points};
+pub use numbers::{Save, attack_bonus, maximum_effort, save};
+pub use total::{Bonus, Part, Source, Total};
