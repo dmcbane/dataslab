@@ -525,6 +525,100 @@ input[type="checkbox"] {
   color: var(--ink);
 }
 
+fieldset.body {
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* Levels */
+
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tabs button[aria-current] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.levels {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.levels .row {
+  align-items: center;
+}
+
+.levels .row:has(> .field) {
+  align-items: end;
+}
+
+.steps .heading,
+.steps .notice,
+.steps .finish {
+  padding: 1rem;
+}
+
+.steps .heading,
+.steps .notice {
+  border-bottom: 1px solid var(--line);
+}
+
+.steps .finish {
+  border-top: 1px solid var(--line);
+}
+
+.dice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.dice .field {
+  width: auto;
+}
+
+button.start {
+  justify-self: start;
+}
+
+ul.plain,
+.gains,
+.history ol,
+.history ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.gains,
+.history ol {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.gains .row > span {
+  flex: 1 1 12rem;
+}
+
+.gains .slot {
+  margin-top: 0.5rem;
+}
+
+.history ol {
+  list-style: none;
+  padding: 0;
+}
+
+.undone > strong,
+.undone li {
+  color: var(--quiet);
+  text-decoration: line-through;
+}
+
 /* The sheet */
 
 .sheet {
@@ -537,6 +631,10 @@ input[type="checkbox"] {
   border: 1px solid var(--line);
   border-radius: 8px;
   font-variant-numeric: tabular-nums;
+}
+
+.sheet h2 {
+  margin-bottom: 0.5rem;
 }
 
 .sheet ul {

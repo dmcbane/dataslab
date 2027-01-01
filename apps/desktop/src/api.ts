@@ -4,7 +4,9 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Content } from "./types/Content";
 import type { Creation } from "./types/Creation";
 import type { Draft } from "./types/Draft";
+import type { Event } from "./types/Event";
 import type { OpenCampaign } from "./types/OpenCampaign";
+import type { Preview } from "./types/Preview";
 import type { Saved } from "./types/Saved";
 import type { Step } from "./types/Step";
 
@@ -19,6 +21,9 @@ export const addCharacter = () => invoke<Draft>("add_character");
 export const readCharacter = (id: number) => invoke<Draft>("read_character", { id });
 export const saveCharacter = (id: number, revision: number, creation: Creation) =>
   invoke<Saved>("save_character", { id, revision, creation });
+export const previewEvent = (id: number, event: Event) => invoke<Preview>("preview_event", { id, event });
+export const recordEvent = (id: number, revision: number, event: Event) =>
+  invoke<Draft>("record_event", { id, revision, event });
 export const deleteCharacter = (id: number, revision: number) =>
   invoke<OpenCampaign>("delete_character", { id, revision });
 
@@ -35,3 +40,6 @@ export const beforeClosing = (mayClose: () => Promise<boolean>) =>
   getCurrentWindow().onCloseRequested(async (event) => {
     if (!(await mayClose())) event.preventDefault();
   });
+
+/** Asks `beforeClosing` again. */
+export const closeWindow = () => getCurrentWindow().close();

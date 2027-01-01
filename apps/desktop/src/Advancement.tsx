@@ -1,0 +1,399 @@
+import { useRef, useState } from "react";
+import * as api from "./api";
+import { Choice, type Group, NumberField, Prose, Trouble } from "./bits";
+import { roll } from "./dice";
+import { asEvent, type Draft, earlier, isFocus, isStarted, pointsLeft, withChoice, withFocus } from "./gains";
+import { ADVANCE_STEPS } from "./names";
+import { Section } from "./Section";
+import { isFailure } from "./saver";
+import type { AdvanceStep } from "./types/AdvanceStep";
+import type { Career } from "./types/Career";
+import type { Content } from "./types/Content";
+import type { Entry } from "./types/Entry";
+import type { Event } from "./types/Event";
+import type { Offer } from "./types/Offer";
+import type { Pick } from "./types/Pick";
+import type { Preview } from "./types/Preview";
+import type { Sheet } from "./types/Sheet";
+
+/** What to do once an unfinished level-up is thrown away. */
+export type Leaving = (() => void) | null;
+
+type Plan = { draft: Draft; preview: Preview };
+
+export function Advancement(props: {
+  id: number;
+  career: Career;
+  /** Steps of the creation that aren't finished. */
+  open: string[];
+  content: Content;
+  leaving: Leaving;
+  onStay: () => void;
+  onRecord: (event: Event) => Promise<void>;
+  onReload: () => void;
+  /** Also with `null`, when there's nothing planned anymore. */
+  onPlan: (sheet: Sheet | null, isStarted: boolean) => void;
+}) {
+  const { career } = props;
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [trouble, setTrouble] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  /** What's wanted, which can be ahead of what's shown. */
+  const latest = useRef<Draft | null>(null);
+
+  const show = (plan: Plan | null) => {
+    setPlan(plan);
+    props.onPlan(plan?.preview.sheet ?? null, plan !== null && isStarted(plan.draft));
+  };
+  const put = async (draft: Draft) => {
+    latest.current = draft;
+    try {
+      const preview = await api.previewEvent(props.id, asEvent(draft));
+      if (latest.current === draft) show({ draft, preview });
+    } catch (error) {
+      if (latest.current !== draft) return;
+      latest.current = plan?.draft ?? null;
+      setTrouble(error);
+    }
+  };
+  const drop = () => {
+    latest.current = null;
+    setTrouble(null);
+    show(null);
+  };
+  const record = async (event: Event) => {
+    setBusy(true);
+    setTrouble(null);
+    try {
+      await props.onRecord(event);
+    } catch (error) {
+      setTrouble(error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const finished = props.open.length === 0;
+  const left = pointsLeft(career.points);
+  const last = career.history.findLast((entry) => !entry.undone);
+  const next = career.level + 1;
+  return (
+    <div className="levels">
+      {trouble !== null && (
+        <Trouble error={trouble}>
+          {isFailure(trouble) && trouble.kind === "changed_elsewhere" && (
+            <button onClick={props.onReload}>Show the changed character</button>
+          )}
+          <button onClick={() => setTrouble(null)}>Dismiss</button>
+        </Trouble>
+      )}
+      {props.leaving && (
+        <div className="trouble" role="alert">
+          <span>This isn't recorded yet.</span>
+          <button onClick={props.onStay}>Keep working on it</button>
+          <button
+            className="danger"
+            onClick={() => {
+              const go = props.leaving;
+              drop();
+              props.onStay();
+              go?.();
+            }}
+          >
+            Throw it away
+          </button>
+        </div>
+      )}
+      {plan ? (
+        <Planner
+          plan={plan}
+          career={career}
+          content={props.content}
+          busy={busy}
+          change={(make) => void put({ ...(latest.current ?? plan.draft), ...make(latest.current ?? plan.draft) })}
+          onCancel={drop}
+          onRecord={() => void record(asEvent(latest.current ?? plan.draft))}
+        />
+      ) : (
+        <section className="panel">
+          <h2>Level {career.level}</h2>
+          <p>
+            Level {next} takes {career.next_level_at} experience points in all.
+          </p>
+          <PointsLeft left={left} />
+          {!finished && <p className="warning">Finish level 1 first. Still open: {props.open.join(", ")}.</p>}
+          <div className="row">
+            <button
+              className="main"
+              disabled={!finished || busy}
+              onClick={() => void put({ dice: Array.from({ length: next }, () => null), gains: [], accepted: {} })}
+            >
+              Level up to {next}
+            </button>
+            <button disabled={!finished || busy} onClick={() => void put({ dice: null, gains: [], accepted: {} })}>
+              Spend skill points
+            </button>
+            {last && !undoing && (
+              <button disabled={busy} onClick={() => setUndoing(true)}>
+                Undo {last.title}
+              </button>
+            )}
+          </div>
+          {last && undoing && (
+            <div className="row">
+              <span>Go back to before {last.title}? It stays in the history, but can't be brought back.</span>
+              <button className="danger" disabled={busy} onClick={() => void record("undo")}>
+                Undo it
+              </button>
+              <button onClick={() => setUndoing(false)}>Keep it</button>
+            </div>
+          )}
+        </section>
+      )}
+      <History entries={career.history} />
+    </div>
+  );
+}
+
+function PointsLeft({ left }: { left: string[] }) {
+  if (left.length === 0) return <p className="quiet">No skill points to spend.</p>;
+  return (
+    <div>
+      <p>Skill points to spend:</p>
+      <ul className="plain">
+        {left.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+type Change = (make: (draft: Draft) => Partial<Draft>) => void;
+type Body = { plan: Plan; career: Career; content: Content; change: Change };
+
+function Planner(props: Body & { busy: boolean; onCancel: () => void; onRecord: () => void }) {
+  const { plan, change } = props;
+  const { draft, preview } = plan;
+  const title = draft.dice === null ? "Training" : `Level ${preview.level}`;
+  const [closed, setClosed] = useState<AdvanceStep[]>([]);
+  return (
+    <section aria-label={title} className="planner">
+      <div className="steps">
+        <h2 className="heading">{title}</h2>
+        {preview.steps.map((report) => (
+          <Section
+            key={report.step}
+            step={report.step}
+            title={ADVANCE_STEPS[report.step]}
+            report={report}
+            open={!closed.includes(report.step)}
+            onToggle={() =>
+              setClosed(closed.includes(report.step) ? closed.filter((s) => s !== report.step) : [...closed, report.step])
+            }
+            onAllow={(key, reason) =>
+              change(({ accepted }) => {
+                const { [key]: _, ...others } = accepted;
+                return { accepted: reason === null ? others : { ...others, [key]: reason } };
+              })
+            }
+          >
+            {report.step === "hit_points" && <HitPoints {...props} />}
+            {report.step === "focus" && <Focus {...props} />}
+            {report.step === "points" && <Spending {...props} />}
+          </Section>
+        ))}
+        <div className="row finish">
+          <button className="main" disabled={!preview.ready || props.busy} onClick={props.onRecord}>
+            Record {title.toLowerCase()}
+          </button>
+          <button disabled={props.busy} onClick={props.onCancel}>
+            Cancel
+          </button>
+          <small>{preview.ready ? "It can be undone later." : "Something above is still open."}</small>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HitPoints({ plan, career, change }: Body) {
+  const dice = plan.draft.dice ?? [];
+  const before = career.sheet.hit_points?.value;
+  return (
+    <>
+      <p>
+        All {dice.length} hit dice are rolled again. If the new total isn't more than the {before} hit points before, they rise
+        by 1.
+      </p>
+      <button className="start" onClick={() => change(({ dice }) => ({ dice: dice && roll(dice.length, 6) }))}>
+        Roll all {dice.length}
+      </button>
+      <div className="dice">
+        {dice.map((die, at) => (
+          <NumberField
+            key={at}
+            label={`Die ${at + 1}`}
+            value={die}
+            onChange={(die) => change(({ dice }) => ({ dice: dice && dice.with(at, die) }))}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+const offered = (offers: Offer[]) =>
+  offers.map(({ label, cost, problem }) => ({
+    value: label,
+    label: [cost > 0 ? `${label}, ${cost} ${cost === 1 ? "point" : "points"}` : label, problem].filter(Boolean).join(" – "),
+  }));
+
+function Focus({ plan, career, content, change }: Body) {
+  const { gains } = plan.draft;
+  const at = gains.findIndex(isFocus);
+  const what = gains[at]?.what;
+  const chosen = what && "focus" in what ? what.focus : null;
+  const offer = plan.preview.foci.find(
+    ({ what }) => "focus" in what && what.focus.name === chosen?.name && what.focus.again === chosen.again,
+  );
+  const focus = content.foci.find((f) => f.name === chosen?.name);
+  const had = chosen?.again ? undefined : career.sheet.foci.find((line) => line.name === chosen?.name);
+  const level = Math.min((had?.level ?? 0) + 1, focus?.level.length ?? 1);
+  return (
+    <>
+      <Choice
+        label="Focus"
+        value={offer?.label ?? chosen?.name ?? null}
+        options={offered(plan.preview.foci)}
+        onChange={(label) => {
+          const to = plan.preview.foci.find((offer) => offer.label === label)?.what;
+          change(({ gains }) => ({ gains: withFocus(gains, to && "focus" in to ? to.focus : null) }));
+        }}
+      />
+      {at !== -1 && <Slots slots={plan.preview.gains[at].slots} at={at} content={content} change={change} />}
+      {focus && (
+        <>
+          <Prose text={focus.text} />
+          <Prose text={`Level ${level}: ${focus.level[level - 1]?.text ?? ""}`} />
+        </>
+      )}
+    </>
+  );
+}
+
+/** Choices that come with something gained. */
+function Slots({ slots, at, content, change }: { slots: Pick[]; at: number; content: Content; change: Change }) {
+  return slots.map((slot) => {
+    const text = content.techniques.find((t) => t.name === slot.chosen)?.text;
+    return (
+      <div className="slot" key={slot.key}>
+        <Choice
+          label={slot.label}
+          value={slot.chosen}
+          options={slot.options}
+          onChange={(choice) => change(({ gains }) => ({ gains: withChoice(gains, at, slot.key, choice) }))}
+        />
+        {text && <Prose text={text} />}
+      </div>
+    );
+  });
+}
+
+function Spending({ plan, content, change }: Body) {
+  const { draft, preview } = plan;
+  const [wanted, setWanted] = useState<string | null>(null);
+  const isDiscipline = (name: string) => content.techniques.some((t) => t.discipline === name);
+  const of = (test: (what: Offer["what"]) => boolean) => offered(preview.offers.filter(({ what }) => test(what)));
+  const groups: Group[] = [
+    { group: "Skills", options: of((what) => "skill" in what && !isDiscipline(what.skill)) },
+    { group: "Psychic skills", options: of((what) => "skill" in what && isDiscipline(what.skill)) },
+    { group: "Techniques", options: of((what) => "technique" in what) },
+    { group: "Attributes", options: of((what) => "attribute" in what) },
+    { group: "A focus from the GM", options: offered(preview.foci) },
+  ].filter(({ options }) => options.length > 0);
+  const first = draft.gains.findIndex(isFocus);
+  const hasFocusStep = preview.steps.some((step) => step.step === "focus");
+  return (
+    <>
+      <PointsLeft left={pointsLeft(preview.points)} />
+      {draft.gains.length > 0 && (
+        <ol className="gains">
+          {draft.gains.map((_, at) => {
+            const { text, slots } = preview.gains[at];
+            return (
+              <li key={at}>
+                <div className="row">
+                  <span>{text}</span>
+                  {at > 0 && (
+                    <button
+                      className="small"
+                      aria-label={`Move ${text} up`}
+                      onClick={() => change(({ gains }) => ({ gains: earlier(gains, at) }))}
+                    >
+                      Move up
+                    </button>
+                  )}
+                  <button
+                    className="small"
+                    aria-label={`Remove ${text}`}
+                    onClick={() => change(({ gains }) => ({ gains: gains.toSpliced(at, 1) }))}
+                  >
+                    Remove
+                  </button>
+                </div>
+                {/* The first focus has its choices in its own step. */}
+                {!(hasFocusStep && at === first) && <Slots slots={slots} at={at} content={content} change={change} />}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {draft.gains.length > 1 && (
+        <p className="quiet">They count in this order. A focus can lift a skill you buy before it further than your level allows.</p>
+      )}
+      <div className="row">
+        <Choice label="Learn" value={wanted} options={groups} onChange={setWanted} />
+        <button
+          disabled={wanted === null}
+          onClick={() => {
+            const offer = [...preview.offers, ...preview.foci].find((offer) => offer.label === wanted);
+            if (offer) change(({ gains }) => ({ gains: [...gains, { what: offer.what, picks: {} }] }));
+            setWanted(null);
+          }}
+        >
+          Add
+        </button>
+      </div>
+    </>
+  );
+}
+
+function History({ entries }: { entries: Entry[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <section className="panel history">
+      <h2>History</h2>
+      <ol>
+        {entries.toReversed().map((entry) => (
+          <li key={entry.at} className={entry.undone ? "undone" : undefined}>
+            <strong>{entry.title}</strong>
+            {entry.undone && <span className="quiet"> Undone</span>}
+            <ul>
+              {entry.lines.map((line, at) => (
+                <li key={at}>{line}</li>
+              ))}
+              {entry.notes.map((note, at) => (
+                <li key={`note ${at}`} className={note.accepted === null ? "warning" : "allowed"}>
+                  {note.text}
+                  {note.accepted !== null && `. Allowed by the GM: ${note.accepted}`}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

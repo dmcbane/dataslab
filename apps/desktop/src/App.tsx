@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import * as api from "./api";
 import { Prose, Trouble } from "./bits";
-import { Editor } from "./Editor";
+import { Editor, firstTab, type Tab } from "./Editor";
 import slab from "./images/slab.webp";
 import { CLASSES } from "./names";
 import { fileName } from "./text";
@@ -14,8 +14,14 @@ export function App() {
   const [content, setContent] = useState<Content | null>(null);
   const [campaign, setCampaign] = useState<OpenCampaign | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [tab, setTab] = useState<Tab>("creation");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+
+  const open = (draft: Draft) => {
+    setDraft(draft);
+    setTab(firstTab(draft));
+  };
 
   /** Does one thing at a time and shows what goes wrong. */
   const run = async (work: () => Promise<void>) => {
@@ -73,8 +79,8 @@ export function App() {
         <Characters
           campaign={campaign}
           busy={busy}
-          onAdd={() => run(async () => setDraft(await api.addCharacter()))}
-          onRead={(id) => run(async () => setDraft(await api.readCharacter(id)))}
+          onAdd={() => run(async () => open(await api.addCharacter()))}
+          onRead={(id) => run(async () => open(await api.readCharacter(id)))}
           onDelete={(line) =>
             run(async () => {
               try {
@@ -100,6 +106,9 @@ export function App() {
           draft={draft}
           content={content}
           campaign={campaign.name}
+          tab={tab}
+          onTab={setTab}
+          onRecorded={setDraft}
           onReload={() => run(async () => setDraft(await api.readCharacter(draft.id)))}
           onLeave={() =>
             run(async () => {
@@ -189,8 +198,7 @@ function Characters(props: {
                   <p className="warning">This character can't be read: {line.problem}</p>
                 ) : (
                   <p className="quiet">
-                    {[line.background, line.class && CLASSES[line.class].name].filter(Boolean).join(", ") ||
-                      "Nothing chosen yet"}
+                    {[`Level ${line.level}`, line.background, line.class && CLASSES[line.class].name].filter(Boolean).join(", ")}
                     {" · "}
                     {line.open === 0 ? "Finished" : line.open === 1 ? "1 step open" : `${line.open} steps open`}
                   </p>

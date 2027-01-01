@@ -1,26 +1,39 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
-import { StatusIcon, Trouble } from "./bits";
-import { STATUS, STEPS } from "./names";
+import { Advancement, type Leaving } from "./Advancement";
+import { Trouble } from "./bits";
+import { STEPS } from "./names";
 import { isFailure, Saver, type SaveState } from "./saver";
+import { Section } from "./Section";
 import { SheetView } from "./SheetView";
 import { type Change, StepBody } from "./steps";
 import type { Content } from "./types/Content";
 import type { Creation } from "./types/Creation";
 import type { Draft } from "./types/Draft";
-import type { Note } from "./types/Note";
+import type { Event } from "./types/Event";
 import type { Saved } from "./types/Saved";
+import type { Sheet } from "./types/Sheet";
 import type { Step } from "./types/Step";
-import type { StepReport } from "./types/StepReport";
+
+export type Tab = "creation" | "levels";
+
+/** Levels first, once there are any. */
+export const firstTab = ({ career }: Draft): Tab => (career.locked ? "levels" : "creation");
 
 export function Editor(props: {
   draft: Draft;
   content: Content;
   campaign: string;
+  tab: Tab;
+  onTab: (tab: Tab) => void;
+  /** After an event was recorded. */
+  onRecorded: (draft: Draft) => void;
   onLeave: () => void;
   onReload: () => void;
 }) {
-  const { draft, content } = props;
+  const { draft, content, tab } = props;
+  const [career, setCareer] = useState(draft.career);
+  const { locked } = career;
   const [creation, setCreation] = useState(draft.creation);
   const [review, setReview] = useState(draft.review);
   const [state, setState] = useState<SaveState>({ kind: "saved" });
@@ -30,13 +43,24 @@ export function Editor(props: {
   /** What was there before the last random choice. */
   const [before, setBefore] = useState<Creation | null>(null);
   const [trouble, setTrouble] = useState<unknown>(null);
+  /** The sheet of a level-up that isn't recorded yet. */
+  const [planned, setPlanned] = useState<Sheet | null>(null);
+  /** Whether throwing that level-up away would lose anything. */
+  const started = useRef(false);
+  const [leaving, setLeaving] = useState<Leaving>(null);
   const latest = useRef(draft.creation);
   const [saver] = useState(
     () =>
       new Saver<Creation, Saved>(
         draft.revision,
         (revision, creation) => api.saveCharacter(draft.id, revision, creation),
-        { state: setState, saved: (answer) => setReview(answer.review) },
+        {
+          state: setState,
+          saved: (answer) => {
+            setReview(answer.review);
+            setCareer(answer.career);
+          },
+        },
       ),
   );
 
@@ -63,13 +87,36 @@ export function Editor(props: {
       setTrouble(error);
     }
   };
-  const leave = async () => {
-    if (await saver.flush()) props.onLeave();
+  const record = async (event: Event) => {
+    // The event counts on what was changed before it.
+    if (!(await saver.flush())) return;
+    props.onRecorded(await api.recordEvent(draft.id, saver.revision, event));
   };
+  /** Does it at once, or asks first if there's a level-up that would be lost. */
+  const unlessStarted = (next: () => void) => {
+    if (started.current) setLeaving(() => next);
+    else next();
+  };
+  const leave = () =>
+    unlessStarted(async () => {
+      if (await saver.flush()) props.onLeave();
+    });
+
+  const show = (to: Tab) =>
+    unlessStarted(async () => {
+      // Levels are worked out from what's saved.
+      if (to === "creation" || (await saver.flush())) props.onTab(to);
+    });
 
   // The window stays open while there's something that can't be saved.
   useEffect(() => {
-    const asking = api.beforeClosing(() => saver.flush());
+    const asking = api.beforeClosing(async () => {
+      if (started.current) {
+        setLeaving(() => () => void api.closeWindow().catch(setTrouble));
+        return false;
+      }
+      return saver.flush();
+    });
     asking.catch((error) => setState({ kind: "failed", error }));
     return () => void asking.then((stop) => stop());
   }, [saver]);
@@ -84,19 +131,21 @@ export function Editor(props: {
           </button>
           <h1>{creation.name.trim() || "New character"}</h1>
         </div>
-        <div className="row tools">
-          {before !== null && (
-            <button
-              onClick={() => {
-                setBefore(null);
-                put(before);
-              }}
-            >
-              Undo random choice
-            </button>
-          )}
-          <button onClick={() => void chooseAtRandom(null)}>Choose everything at random</button>
-        </div>
+        {tab === "creation" && !locked && (
+          <div className="row tools">
+            {before !== null && (
+              <button
+                onClick={() => {
+                  setBefore(null);
+                  put(before);
+                }}
+              >
+                Undo random choice
+              </button>
+            )}
+            <button onClick={() => void chooseAtRandom(null)}>Choose everything at random</button>
+          </div>
+        )}
         <p className="quiet saving" role="status">
           {{ saved: "Saved", saving: "Saving…", failed: "Not saved" }[state.kind]}
         </p>
@@ -113,115 +162,69 @@ export function Editor(props: {
           <button onClick={() => setTrouble(null)}>Dismiss</button>
         </Trouble>
       )}
+      <nav className="tabs" aria-label="Parts of the character">
+        {(["creation", "levels"] as const).map((to) => (
+          <button key={to} aria-current={tab === to ? "page" : undefined} onClick={() => show(to)}>
+            {to === "creation" ? "Level 1" : "Levels and training"}
+          </button>
+        ))}
+      </nav>
       <div className="columns">
-        <div className="steps">
-          {review.steps.map((report, at) => (
-            <Section
-              key={report.step}
-              number={at + 1}
-              report={report}
-              open={open === report.step}
-              onToggle={() => setOpen(open === report.step ? null : report.step)}
-              onAllow={(key, reason) =>
-                change(({ accepted }) => {
-                  const { [key]: _, ...others } = accepted;
-                  return { accepted: reason === null ? others : { ...others, [key]: reason } };
-                })
-              }
-            >
-              {(report.step !== "powers" || review.slots.some((slot) => slot.step === "powers")) && (
-                <button
-                  className="random"
-                  aria-label={`Choose at random: ${STEPS[report.step]}`}
-                  onClick={() => void chooseAtRandom(report.step)}
-                >
-                  Choose at random
-                </button>
-              )}
-              <StepBody step={report.step} creation={creation} review={review} content={content} change={change} />
-            </Section>
-          ))}
-        </div>
-        <SheetView sheet={review.sheet} content={content} />
+        {tab === "levels" ? (
+          <Advancement
+            id={draft.id}
+            career={career}
+            open={review.steps.filter((s) => !["done", "optional", "allowed"].includes(s.status)).map((s) => STEPS[s.step])}
+            content={content}
+            leaving={leaving}
+            onStay={() => setLeaving(null)}
+            onRecord={record}
+            onReload={props.onReload}
+            onPlan={(sheet, isStarted) => {
+              setPlanned(sheet);
+              started.current = isStarted;
+            }}
+          />
+        ) : (
+          <div className="steps">
+            {locked && (
+              <p className="notice">
+                The choices of level 1 are locked, as what came later builds on them. Undo that to change them. Name and goal
+                can change any time.
+              </p>
+            )}
+            {review.steps.map((report, at) => (
+              <Section
+                key={report.step}
+                step={report.step}
+                title={`${at + 1}. ${STEPS[report.step]}`}
+                report={report}
+                open={open === report.step}
+                locked={locked && report.step !== "identity"}
+                onToggle={() => setOpen(open === report.step ? null : report.step)}
+                onAllow={(key, reason) =>
+                  change(({ accepted }) => {
+                    const { [key]: _, ...others } = accepted;
+                    return { accepted: reason === null ? others : { ...others, [key]: reason } };
+                  })
+                }
+              >
+                {!locked && (report.step !== "powers" || review.slots.some((slot) => slot.step === "powers")) && (
+                  <button
+                    className="random"
+                    aria-label={`Choose at random: ${STEPS[report.step]}`}
+                    onClick={() => void chooseAtRandom(report.step)}
+                  >
+                    Choose at random
+                  </button>
+                )}
+                <StepBody step={report.step} creation={creation} review={review} content={content} change={change} />
+              </Section>
+            ))}
+          </div>
+        )}
+        <SheetView sheet={planned ?? (locked ? career.sheet : review.sheet)} content={content} />
       </div>
     </main>
-  );
-}
-
-/** The most important reason for the status, in words. */
-function reason({ status, notes }: StepReport) {
-  const first = notes.find((note) => note.key === null || note.accepted === null) ?? notes[0];
-  if (status === "allowed") return notes.find((note) => note.accepted !== null)?.accepted ?? "";
-  if (status === "breaks_rule") return notes.find((note) => note.key !== null && note.accepted === null)?.text ?? "";
-  return first?.text ?? "";
-}
-
-function Section(props: {
-  number: number;
-  report: StepReport;
-  open: boolean;
-  onToggle: () => void;
-  onAllow: (key: string, reason: string | null) => void;
-  children: ReactNode;
-}) {
-  const { report, open } = props;
-  const body = `step-${report.step}`;
-  return (
-    <section className={open ? "step open" : "step"} data-step={report.step} data-status={report.status}>
-      <h2>
-        <button aria-expanded={open} aria-controls={body} onClick={props.onToggle}>
-          <StatusIcon status={report.status} />
-          <span className="title">
-            {props.number}. {STEPS[report.step]}
-          </span>
-          <span className={`status ${report.status}`}>{STATUS[report.status]}</span>
-          <span className="reason">{reason(report)}</span>
-        </button>
-      </h2>
-      <div id={body} className="body" hidden={!open}>
-        {open && props.children}
-        {open && report.notes.length > 0 && (
-          <ul className="notes">
-            {report.notes.map((note, at) => (
-              <NoteLine key={`${at}/${note.key ?? note.text}`} note={note} onAllow={props.onAllow} />
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function NoteLine({ note, onAllow }: { note: Note; onAllow: (key: string, reason: string | null) => void }) {
-  const [why, setWhy] = useState("");
-  const { key } = note;
-  if (key === null) return <li>{note.text}</li>;
-  if (note.accepted !== null) {
-    return (
-      <li>
-        {note.text}. Allowed by the GM: {note.accepted}{" "}
-        <button className="small" onClick={() => onAllow(key, null)}>
-          Withdraw
-        </button>
-      </li>
-    );
-  }
-  return (
-    <li className="warning">
-      {note.text}
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (why.trim() !== "") onAllow(key, why.trim());
-        }}
-      >
-        <div className="field">
-          <label htmlFor={`why-${key}`}>The GM allows it because</label>
-          <input id={`why-${key}`} value={why} onChange={(e) => setWhy(e.target.value)} autoComplete="off" />
-        </div>
-        <button disabled={why.trim() === ""}>Allow</button>
-      </form>
-    </li>
   );
 }

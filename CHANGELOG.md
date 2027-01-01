@@ -3,6 +3,19 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2027-01-01
+
+### Added
+
+- Level up, step by step like the creation: hit dice, foci, skills, techniques and attributes, with what each costs and the points that are left.
+- Spend saved skill points between levels.
+- A history of every level and training. The last one can be undone, which brings back the exact state before.
+
+### Changed
+
+- The choices of level 1 are locked while there are later levels. Name and goal aren't.
+- Campaign files of earlier versions are brought up to date when they're opened. **Dataslab 0.3.0 and older can't open them after that.**
+
 ## [0.3.0] - 2027-01-01
 
 ### Added

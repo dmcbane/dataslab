@@ -6,6 +6,7 @@ import type { Sheet } from "./types/Sheet";
 export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }) {
   return (
     <aside className="sheet" aria-label="Character sheet">
+      <h2>Level {sheet.level}</h2>
       <dl className="attributes">
         {sheet.attributes.map(({ attribute, score, modifier }) => (
           <div key={attribute} title={score ? explain(score) : undefined}>

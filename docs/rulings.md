@@ -13,6 +13,20 @@ Where the rulebook leaves something open or says it in two ways, this is how Dat
 | Somebody has *Wild Psychic Talent*. What's their maximum Effort? | 1, or 2 at its second level, whatever their attributes | The focus says so |
 | A roll on the Growth table would raise an attribute above 18 | The rest is lost, and the app says so | The book only gives 18 as the maximum |
 
+### Advancement
+
+| Question | Reading | Why |
+|---|---|---|
+| Does a new focus count before or after the skill points of the same level are spent? | In whatever order the player lists them | The book lists the focus last, but doesn't say the order is fixed. It can matter: at level 2, a skill bought to level 1 can be lifted to 2 by the focus, but not bought to 2 after it |
+| A focus's three points leave some over. Does the skill's minimum level count for the next rise? | Yes, if any other points help to pay for it | The book lifts the minimum for what the three points reach |
+| What's left over once a skill is at level 4? | It's lost | The book only moves the points of a focus taken when the skill is at 4 already |
+| Can an Expert's extra point or a psychic's reserved one raise an attribute? | No | One is for a non-combat, non-psychic skill, the other for psychic skills and techniques. They can be saved like the others |
+| Which points are spent first? | Those that can be spent on the least | It never leaves a player worse off |
+| *Psychic Training* is raised to level 2 at character level 5. How many points does it give at once? | 4, one for each level gained so far | The book awards them retroactively, for when "you advance a level" |
+| Can the focus of levels 2, 5, 7 and 10 be saved for later? | No | The book says so for skill points, and not for foci |
+| A psychic skill rises, and every technique up to that level is known already | There's nothing to choose | |
+| Can levels go beyond 10? | If the GM allows it | The book leaves it to the GM |
+
 ## Judgements in the content
 
 The first two match how the author's group plays.

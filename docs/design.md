@@ -56,10 +56,19 @@ Most of these come from bugs recorded in personafix's dev journal.
 4. **Exports hold the creation record as stored**, never the computed character. Otherwise an import applies the history twice.
 5. **Campaign files aren't trusted.** They open with `trusted_schema` off, and no SQL found inside one is ever run. As triggers would still run, a file
    whose schema isn't exactly Dataslab's is refused.
-6. **Two versions are stored:** one for the tables and one for each character's record. Anything newer than the program is refused, never half read.
+6. **Two versions are stored:** one for the tables and one for each record of a character. Anything newer than the program is refused, never half read.
 7. **Every character has a revision**, which goes up with each change. Saving an old one is refused, so two windows can't overwrite each other.
 
-The ledger starts with step 4. Until then a level 1 character is its creation record, and can be changed freely.
+**Three kinds of event** so far: a level-up, training (saved points spent between levels), and undo. What's gained in one is a list in the player's order, and each
+entry holds the choices that come with it, such as a free technique.
+
+**A level-up is a draft until it's recorded**, and only complete ones are: nothing may be missing, and every broken rule needs the GM's reason. The app's command
+checks that again, whatever the screen says.
+
+**The creation is locked while later events count**, except for name and goal, as they build on it. Undoing them unlocks it. What was undone stays in the history.
+
+**Version 2 of the tables** added the events. Files of version 1 are first checked like any other, then brought up to date when they're opened. Older programs refuse
+them from then on.
 
 ## Rules that shape the model
 
@@ -171,10 +180,11 @@ unusable, so content comes early here.
 | 6 | **Play.** Hit points, System Strain, Effort, gear, ammunition, credits | A whole session can be tracked without paper |
 | 7 | **Sheets.** Print, and Markdown for an Obsidian vault | A sheet can replace one kept by hand |
 
-**So far:** steps 1 to 3 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
+**So far:** steps 1 to 4 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
 Vehicles, drones and services aren't part of it, as version 1 is about characters.
 
-Steps 1 to 3 are the first version worth trying at the table, as 0.1.0. Its sheet has no encumbrance and no unarmed attack yet; they come with step 6.
+The sheet has no encumbrance and no unarmed attack yet, and gear can't change after level 1. They come with step 6. Experience points aren't tracked either, as groups
+award them in different ways. The app only shows how many the next level takes.
 
 **Real sheets as a second check.** From step 1 on, tests that only run locally compare the engine with the sheets in `vendor/characters/`. They're marked as ignored
 with the reason, so nobody takes them for passed. The book decides when they disagree, since sheets contain mistakes. Committed tests use made-up characters.

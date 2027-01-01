@@ -323,6 +323,118 @@ const scenarios = {
     await page.text("New character");
   },
 
+  async "from level 1 to 10 and back"() {
+    await page.click("Open Warrior");
+    await page.text("Level 1");
+    const creation = await characterOnDisk("Warrior");
+    await page.click("Levels and training");
+    const sheets = { 1: (await shown()).at(-1) };
+    const foci = { 2: "Die Hard 1", 5: "Die Hard 2", 7: "Ironhide 1", 10: "Ironhide 2" };
+    for (let level = 2; level <= 10; level++) {
+      await page.click(`Level up to ${level}`);
+      await status("hit_points", "to_do");
+      await page.click(`Roll all ${level}`);
+      await status("hit_points", "done");
+      if (foci[level]) {
+        await status("focus", "to_do");
+        await page.select("Focus", foci[level]);
+        await status("focus", "done");
+      }
+      if (level === 2) {
+        await page.select("Learn", "Stab-0");
+        await page.click("Add");
+        await page.text("Stab-0 for 1 point");
+        await status("points", "done");
+        await shot("12-level-up");
+        // Neither leaving nor changing the tab loses it by accident.
+        await back();
+        await page.text("This isn't recorded yet");
+        await page.click("Keep working on it");
+        await page.click("Level 1");
+        await page.text("This isn't recorded yet");
+        await page.click("Keep working on it");
+        await page.text("Stab-0 for 1 point");
+      }
+      await page.click(`Record level ${level}`);
+      await page.text(`Level ${level + 1} takes`);
+      sheets[level] = (await shown()).at(-1);
+      assert.match(sheets[level], new RegExp(`^Level ${level}\\s`));
+    }
+    assert.match(sheets[10], /Attack bonus\s+\+10/);
+    await shot("13-level-10");
+
+    await page.click("Level 1");
+    await page.text("are locked");
+    await step("class");
+    assert.equal(await page.evaluate(() => document.querySelector("[data-step=class] input").matches(":disabled")), true);
+    await step("identity");
+    await page.fill("Goal", "Retire");
+    await saved();
+    await shot("14-locked");
+    await back();
+    await page.text("Level 10, Scholar, Warrior");
+    await reopen();
+    await page.click("Open Warrior");
+    for (let level = 10; level >= 2; level--) {
+      await page.text(`Level ${level + 1} takes`);
+      assert.equal((await shown()).at(-1), sheets[level], `level ${level}`);
+      await page.click(`Undo Level ${level}`);
+      await page.click("Undo it");
+      await page.click(`Level up to ${level}`);
+      await page.click("Cancel");
+    }
+    assert.equal((await shown()).at(-1), sheets[1]);
+    await page.click("Level 1");
+    await step("class");
+    assert.equal(await page.evaluate(() => document.querySelector("[data-step=class] input").matches(":disabled")), false);
+    assert.deepEqual(await characterOnDisk("Warrior"), { ...creation, goal: "Retire" });
+    await back();
+  },
+
+  async "a psychic's techniques, training and a rule the GM bends"() {
+    await page.click("Open Psychic");
+    await page.click("Levels and training");
+    await page.click("Level up to 2");
+    await page.fill("Die 1", 3);
+    await page.fill("Die 2", 4);
+    await page.select("Focus", "Psychic Training 1");
+    await page.select("Psychic Training", "Telepathy");
+    await status("focus", "unfinished");
+    await page.select("Telepathy-1", "Facile Mind");
+    await status("focus", "done");
+    await page.select("Learn", "Telepathy-2");
+    await page.click("Add");
+    await page.select("Telepathy-2", "Far Thought");
+    await status("points", "breaks_rule");
+    await shot("15-breaks-a-rule");
+    await page.fill("The GM allows it because", "A strong mentor");
+    await page.click("Allow");
+    await status("points", "allowed");
+    await page.click("Record level 2");
+    await page.text("Allowed by the GM: A strong mentor");
+    await page.text("No skill points to spend");
+
+    await page.click("Level up to 3");
+    await page.click("Roll all 3");
+    await status("points", "optional");
+    await page.click("Record level 3");
+    await page.text("1 for psychic skills and techniques");
+    await page.click("Spend skill points");
+    await page.select("Learn", "Transmit Thought");
+    await page.click("Add");
+    await page.click("Record training");
+    await page.text("Transmit Thought for 1 point");
+    await shot("16-history");
+
+    // Thrown away on purpose.
+    await page.click("Level up to 4");
+    await page.click("Roll all 4");
+    await status("hit_points", "done");
+    await back();
+    await page.click("Throw it away");
+    await page.text("Level 3, Scholar, Psychic");
+  },
+
   async "deleting asks first"() {
     await page.click("Delete Ruled");
     await page.click("Keep");
@@ -346,6 +458,12 @@ const scenarios = {
     await page.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 900, deviceScaleFactor: 1, mobile: false });
     await shot("9-narrow-campaign");
     await page.click("Open Psychic");
+    await shot("9-narrow-levels");
+    await page.click("Level up to 4");
+    await page.click("Roll all 4");
+    await shot("9-narrow-level-up");
+    await page.click("Cancel");
+    await page.click("Level 1");
     await step("class");
     await shot("9-narrow-class");
     await page.send("Emulation.clearDeviceMetricsOverride");
