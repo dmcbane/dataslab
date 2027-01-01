@@ -741,7 +741,7 @@ const scenarios = {
     await shot("28-export");
     await page.tick("Letter");
     await page.click("Print…");
-    await page.text("open in your program for PDFs");
+    await page.text("sent to your program for PDFs");
     // Letters that would be boxes are told.
     await page.text("so they're boxes: 名");
     const printed = await page.evaluate(() => window.printed);

@@ -93,6 +93,8 @@ can't disagree.
   file is complete before it takes the place of the old one.
 - **Letters that the font lacks** would be empty boxes on paper, so the app names them. It has Latin, Greek and Cyrillic ones.
 - **The rules text** is that of foci and techniques, up to the character's level. Gear only has its numbers.
+- **Compared with the official form and Freebooter's sheets**, everything that the rules work with is there. Not there: species, homeworld, languages, contacts, employer,
+  debts and achievements, which have no place in the app but the notes of imported characters, as well as cyberware, vehicles and ships.
 - **How pages look can't be tested**, only what's on them and how many there are.
   `SHEETS=folder cargo test -p dataslab-desktop --lib -- --ignored` writes some to look at.
 

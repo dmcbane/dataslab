@@ -141,6 +141,7 @@ mod tests {
     use dataslab_core::content::Content;
     use dataslab_core::creation::ClassChoice;
     use dataslab_core::document::document;
+    use dataslab_core::play::{Action, Mode, Place, Played, Until, act, playing};
     use dataslab_core::snapshot::{Belonging, KnownFocus, Snapshot};
     use typst::layout::{Frame, FrameItem};
 
@@ -184,6 +185,68 @@ mod tests {
         assert!(text.contains(&plain), "`{wanted}` isn't in {text}");
     }
 
+    /// Why somebody can't play yet.
+    fn problems(character: &Character) -> Vec<String> {
+        act(character, &Action::EndScene, &CONTENT)
+            .err()
+            .into_iter()
+            .collect()
+    }
+
+    /// What the veteran looks like in the middle of a session.
+    fn in_trouble() -> Character {
+        let mut made = veteran();
+        let rifle = |made: &Character| {
+            let things = playing(made, &CONTENT)
+                .unwrap_or_else(|| panic!("{:?}", problems(made)))
+                .things;
+            things
+                .iter()
+                .find(|thing| thing.name == "Revolver")
+                .unwrap()
+                .id
+        };
+        let id = rifle(&made);
+        for action in [
+            Action::Hurt {
+                points: 17,
+                lethal: true,
+            },
+            Action::Extra { points: 5 },
+            Action::Strain {
+                points: 2,
+                permanent: true,
+                what: "An implant".into(),
+            },
+            Action::Strain {
+                points: 3,
+                permanent: false,
+                what: "Healing".into(),
+            },
+            Action::Commit {
+                what: "Telepathic Contact with the harbor master".into(),
+                until: Until::InUse,
+            },
+            Action::Commit {
+                what: "Telekinetic Manipulation".into(),
+                until: Until::Day,
+            },
+            Action::Move {
+                id,
+                count: 1,
+                place: Place::Readied,
+            },
+            Action::Fire {
+                id,
+                mode: Mode::Single,
+            },
+        ] {
+            let outcome = act(&made, &action, &CONTENT).unwrap();
+            made.play.push(Played::Deed(outcome.deed));
+        }
+        made
+    }
+
     /// Somebody of level 10 with every technique of two disciplines and a lot of gear.
     fn veteran() -> Character {
         let of = |name: &str| {
@@ -215,12 +278,14 @@ mod tests {
             .map(|name| KnownFocus {
                 name: name.into(),
                 level: 1,
-                skill: None,
+                // Only this one asks.
+                skill: (name == "Psychic Training").then(|| "Telepathy".into()),
             })
             .into(),
             techniques: [of("Telepathy"), of("Telekinesis")].concat(),
             hit_points: Some(40),
             items: (CONTENT.gear.iter().map(|gear| &gear.name))
+                .chain(CONTENT.armor.iter().map(|armor| &armor.name))
                 .chain(CONTENT.weapons.iter().take(8).map(|weapon| &weapon.name))
                 .map(|name| Belonging {
                     name: name.clone(),
@@ -235,7 +300,7 @@ mod tests {
 
     #[test]
     fn everything_is_on_the_pages() {
-        let sheet = document(&veteran(), &CONTENT, true);
+        let sheet = document(&in_trouble(), &CONTENT, true);
         for paper in [Paper::A4, Paper::Letter] {
             let (pages, text) = read(&sheet, paper);
             assert!((4..=12).contains(&pages), "{pages} pages");
@@ -257,6 +322,37 @@ mod tests {
                     .for_each(|piece| has(&text, &piece.text));
             }
             has(&text, "Kevin Crawford");
+            for ability in &sheet.abilities {
+                has(&text, ability);
+            }
+            assert_eq!(sheet.armor.len(), CONTENT.armor.len());
+            for armor in &sheet.armor {
+                has(&text, &armor.name);
+                has(&text, &armor.protection);
+            }
+            for note in sheet
+                .trackers
+                .iter()
+                .filter_map(|tracker| tracker.note.as_ref())
+            {
+                has(&text, note);
+            }
+            has(&text, "Printed at 23, 5 on top");
+            for thing in sheet.gear.iter().flat_map(|pile| &pile.things) {
+                let items = thing.items.map_or(String::new(), |items| items.to_string());
+                has(
+                    &text,
+                    &format!("{}{}{items}", thing.name, thing.about.join(", ")),
+                );
+            }
+            has(&text, "5 of 6 loaded");
+            assert!(
+                sheet
+                    .gear
+                    .iter()
+                    .flat_map(|pile| &pile.things)
+                    .any(|thing| thing.items.is_some())
+            );
         }
     }
 
@@ -285,7 +381,7 @@ mod tests {
         for (name, character, texts) in [
             ("new", new, false),
             ("psychic", psychic, true),
-            ("veteran", veteran(), true),
+            ("veteran", in_trouble(), true),
             ("empty", Character::default(), true),
         ] {
             let sheet = document(&character, &CONTENT, texts);

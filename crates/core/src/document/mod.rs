@@ -8,7 +8,7 @@ mod markdown;
 use serde::Serialize;
 
 use crate::advance::{Character, Points, Start, career};
-use crate::content::Content;
+use crate::content::{Content, Protection};
 use crate::creation::{ClassChoice, Creation, Sheet};
 use crate::play::{Health, Place, Playing, ThingLine, Until, playing};
 use crate::snapshot::Snapshot;
@@ -20,11 +20,14 @@ pub struct Document {
     pub facts: Vec<Fact>,
     pub attributes: Vec<AttributeBox>,
     pub numbers: Vec<Number>,
+    /// What the class can do at the table. What it changes in numbers is in those already.
+    pub abilities: Vec<String>,
     /// What changes during play.
     pub trackers: Vec<Tracker>,
     pub skills: Vec<String>,
     /// Skill points that aren't spent yet.
     pub points: Vec<String>,
+    pub armor: Vec<ArmorRow>,
     pub attacks: Vec<AttackRow>,
     pub gear: Vec<Pile>,
     /// What all of it comes to.
@@ -69,6 +72,16 @@ pub struct Tracker {
     /// The most there can be, or what there has to be.
     pub of: Option<i64>,
     pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ArmorRow {
+    pub name: String,
+    /// Without Dexterity. Shields also say what they add to other armor.
+    pub armor_class: String,
+    /// What it stops.
+    pub protection: String,
+    pub place: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -173,6 +186,20 @@ fn class_name(class: ClassChoice) -> &'static str {
     }
 }
 
+/// Adventurers don't have those of their partial classes.
+fn abilities(class: ClassChoice) -> &'static [&'static str] {
+    match class {
+        ClassChoice::Expert => &["Once per scene, they can reroll a failed skill check."],
+        ClassChoice::Warrior => &[
+            "Once per scene, they can turn a hit they just took into a miss, or an attack they just missed into a hit.",
+        ],
+        ClassChoice::Psychic
+        | ClassChoice::ExpertPsychic
+        | ClassChoice::ExpertWarrior
+        | ClassChoice::PsychicWarrior => &[],
+    }
+}
+
 fn place_name(place: Place) -> &'static str {
     match place {
         Place::Readied => "Readied",
@@ -203,6 +230,7 @@ pub fn document(character: &Character, content: &Content, texts: bool) -> Docume
             ..
         }) => (name, goal, class, background, notes.as_str()),
     };
+    let abilities = class.map_or(&[][..], abilities);
     let class = class.map_or("", class_name);
     let background = background.as_deref().unwrap_or("");
     let level = match career.level {
@@ -236,11 +264,13 @@ pub fn document(character: &Character, content: &Content, texts: bool) -> Docume
             })
             .collect(),
         numbers: numbers(sheet),
+        abilities: abilities.iter().map(|&text| text.to_owned()).collect(),
         trackers: trackers(sheet, now.as_ref(), career.level, career.next_level_at),
         skills: (sheet.skills.iter())
             .map(|line| format!("{}-{}", line.name, line.level))
             .collect(),
         points: points(&career.points),
+        armor: armor(sheet, content),
         attacks: attacks(sheet),
         load: (piles.iter().any(|pile| !pile.things.is_empty()))
             .then(|| sheet.carrying.map(load))
@@ -360,6 +390,29 @@ fn points(points: &Points) -> Vec<String> {
         .collect()
 }
 
+fn armor(sheet: &Sheet, content: &Content) -> Vec<ArmorRow> {
+    (sheet.items.iter())
+        .filter_map(|item| {
+            let name = item.of.as_ref().unwrap_or(&item.name);
+            let known = content.armor.iter().find(|armor| armor.name == *name)?;
+            let protection = match known.protection {
+                Protection::Primitive => "Primitive: AC 10 against advanced weapons",
+                Protection::Modern => "Modern",
+                Protection::Powered => "Powered: immune to primitive melee weapons, bare hands, and firearms and grenades up to TL3",
+            };
+            Some(ArmorRow {
+                name: counted(item.count, &item.name),
+                armor_class: match known.shield {
+                    true => format!("{}, or +1", known.armor_class),
+                    false => known.armor_class.to_string(),
+                },
+                protection: protection.to_owned(),
+                place: place_name(item.place).to_owned(),
+            })
+        })
+        .collect()
+}
+
 fn attacks(sheet: &Sheet) -> Vec<AttackRow> {
     (sheet.attacks.iter())
         .map(|attack| AttackRow {
@@ -401,7 +454,10 @@ fn counted(count: u32, name: &str) -> String {
 fn thing(line: &ThingLine) -> GearLine {
     let loaded =
         (line.loaded).map(|magazine| format!("{} of {} loaded", magazine.left, magazine.of));
-    let rounds = line.rounds.map(|rounds| format!("{rounds} rounds"));
+    let rounds = (line.rounds).map(|rounds| match rounds {
+        1 => "1 round".to_owned(),
+        rounds => format!("{rounds} rounds"),
+    });
     let spent = line.spent.then(|| "to recharge".to_owned());
     GearLine {
         name: counted(line.count, &line.name),

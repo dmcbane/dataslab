@@ -3,6 +3,13 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2027-01-01
+
+### Fixed
+
+- Sheets and notes list each armor with its armor class and what it protects against, and the once-per-scene ability of Experts and Warriors.
+- After printing, the app no longer claims that the PDF is open, as it can't know that.
+
 ## [0.7.0] - 2027-01-01
 
 ### Added

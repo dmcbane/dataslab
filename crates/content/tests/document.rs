@@ -110,6 +110,62 @@ fn an_unfinished_character_has_blanks() {
     assert_eq!(all["class"], Yaml::Null);
 }
 
+/// What armor stops depends on its kind, and not only on its armor class.
+#[test]
+fn armor_and_class_abilities() {
+    let item = |name: &str, place| Belonging {
+        name: name.into(),
+        called: None,
+        count: 1,
+        place: Some(place),
+    };
+    let made = plain(&Character::new(Snapshot {
+        name: "Test".into(),
+        class: Some(ClassChoice::ExpertWarrior),
+        level: 1,
+        scores: [10; 6].map(Some),
+        items: vec![
+            item("Woven Body Armor", Place::Readied),
+            item("Shield", Place::Stowed),
+            item("Compad", Place::Stowed),
+        ],
+        ..Snapshot::default()
+    }));
+    let armor: Vec<_> = (made.armor.iter())
+        .map(|row| {
+            (
+                row.name.as_str(),
+                row.armor_class.as_str(),
+                row.place.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        armor,
+        [
+            ("Woven Body Armor", "15", "Readied"),
+            ("Shield", "13, or +1", "Stowed")
+        ]
+    );
+    assert_eq!(made.armor[0].protection, "Modern");
+    assert!(made.armor[1].protection.starts_with("Primitive"));
+    // An Adventurer has neither class's own ability, only what the partial classes gain.
+    assert!(made.abilities.is_empty());
+    let note = made.to_markdown();
+    assert!(
+        note.contains("| Woven Body Armor | 15 | Modern | Readied |"),
+        "{note}"
+    );
+
+    let warrior = plain(&Character::new(scholar()));
+    assert_eq!(warrior.abilities.len(), 1);
+    assert!(
+        warrior
+            .to_markdown()
+            .contains(&format!("- {}\n", warrior.abilities[0]))
+    );
+}
+
 #[test]
 fn psychics_have_effort_and_techniques() {
     let made = plain(&Character::new(of_class(ClassChoice::Psychic)));

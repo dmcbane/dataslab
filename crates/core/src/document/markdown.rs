@@ -134,6 +134,22 @@ impl Document {
             numbers,
         ));
 
+        if let Some(abilities) = lines(self.abilities.iter().map(|text| format!("- {text}"))) {
+            add(&abilities);
+        }
+        if !self.armor.is_empty() {
+            add("## Armor");
+            let header = ["Armor", "AC", "Protection", ""];
+            let armor = (self.armor.iter()).map(|row| {
+                vec![
+                    escaped(&row.name),
+                    row.armor_class.clone(),
+                    row.protection.clone(),
+                    row.place.clone(),
+                ]
+            });
+            add(&table(header.map(str::to_owned).into(), armor));
+        }
         if !self.attacks.is_empty() {
             add("## Attacks");
             let header = ["Attack", "To hit", "Damage", "Shock", "Range", "Magazine"];

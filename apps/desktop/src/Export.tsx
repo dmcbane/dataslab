@@ -27,7 +27,7 @@ export function Export({ id, name }: { id: number; name: string }) {
   const print = () =>
     run(async () => ({
       missing: await api.printSheet(id, paper, texts),
-      text: "The sheet is open in your program for PDFs. Print it from there.",
+      text: "The sheet was sent to your program for PDFs. Print it from there. If nothing opens, save it as PDF instead.",
     }));
   const save = (kind: "pdf" | "md") =>
     run(async () => {

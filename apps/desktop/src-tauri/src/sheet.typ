@@ -89,6 +89,17 @@
   ..all.flatten(),
 )
 
+#for ability in sheet.abilities { block(ability) }
+
+#if sheet.armor.len() > 0 {
+  title[Armor]
+  rows(
+    (2fr, auto, 2fr, auto),
+    ("", "AC", "Protection", ""),
+    sheet.armor.map(row => (strong(row.name), row.armor_class, row.protection, small(row.place))),
+  )
+}
+
 #if sheet.attacks.len() > 0 {
   title[Attacks]
   rows(
