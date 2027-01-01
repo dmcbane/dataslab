@@ -1,24 +1,30 @@
 //! Campaign files: one SQLite file with the characters of a campaign.
 //!
 //! The files are passed around, so they aren't trusted: the schema has to be exactly ours, as a trigger in the
-//! file would run on our own statements. Only the choices and rolls of a character are stored. Everything
-//! else is worked out again each time.
+//! file would run on our own statements. Only the choices and rolls of a character are stored, and what happened
+//! to it since. Everything else is worked out again each time.
 
 use std::fs::OpenOptions;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use dataslab_core::advance::{Character, Event};
 use dataslab_core::creation::Creation;
 use rusqlite::config::DbConfig;
-use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension, Row, params};
+use rusqlite::{
+    Connection, ErrorCode, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
+};
 
-const SCHEMA: &str = include_str!("schema.sql");
+/// What each version of the tables added. SQLite keeps these texts, and they're compared, so they never change.
+const SCHEMA: [&str; 2] = [include_str!("schema.sql"), include_str!("events.sql")];
 /// Tells campaigns from other SQLite files: "SLAB".
 const APPLICATION: i32 = 0x534C_4142;
 /// Of the tables.
-const VERSION: i32 = 1;
+const VERSION: i64 = SCHEMA.len() as i64;
 /// Of a stored [`Creation`].
 const FORMAT: i64 = 1;
+/// Of a stored [`Event`].
+const EVENT_FORMAT: i64 = 1;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -36,6 +42,10 @@ pub enum Error {
     NoCharacter,
     #[error("The character has been changed elsewhere in the meantime")]
     ChangedElsewhere,
+    #[error(
+        "While there are levels after the first, only name and goal can change. Undo them first"
+    )]
+    Locked,
     #[error("The character can't be read: {0}")]
     Unreadable(String),
     #[error("The character can't be stored: {0}")]
@@ -60,7 +70,7 @@ pub struct Stored {
     /// Goes up with every change. Saving needs the one that was read.
     pub revision: i64,
     /// Or why it can't be read.
-    pub creation: std::result::Result<Creation, String>,
+    pub character: std::result::Result<Character, String>,
 }
 
 impl Campaign {
@@ -82,7 +92,7 @@ impl Campaign {
     fn fill(path: &Path, name: &str) -> Result<Self> {
         let mut connection = connect(path)?;
         let transaction = connection.transaction()?;
-        transaction.execute_batch(SCHEMA)?;
+        transaction.execute_batch(&SCHEMA.concat())?;
         transaction.pragma_update(None, "application_id", APPLICATION)?;
         transaction.pragma_update(None, "user_version", VERSION)?;
         transaction.execute("INSERT INTO campaign (id, name) VALUES (1, ?1)", [name])?;
@@ -98,24 +108,23 @@ impl Campaign {
             Err(e) => return Err(Error::File(path.into(), e)),
         }
         let connection = connect(path)?;
-        let number = |pragma| connection.pragma_query_value(None, pragma, |row| row.get(0));
-        let application: i32 = match number("application_id") {
-            Err(e) if e.sqlite_error_code() == Some(ErrorCode::NotADatabase) => {
-                return Err(Error::NotACampaign(path.into()));
-            }
-            other => other?,
-        };
-        let version: i32 = number("user_version")?;
-        if application != APPLICATION || version < 1 {
+        let application: i32 =
+            match connection.pragma_query_value(None, "application_id", |row| row.get(0)) {
+                Err(e) if e.sqlite_error_code() == Some(ErrorCode::NotADatabase) => {
+                    return Err(Error::NotACampaign(path.into()));
+                }
+                other => other?,
+            };
+        if application != APPLICATION {
             return Err(Error::NotACampaign(path.into()));
         }
-        if version > VERSION {
-            return Err(Error::Newer);
-        }
-        let ours = Connection::open_in_memory()?;
-        ours.execute_batch(SCHEMA)?;
-        if schema(&connection)? != schema(&ours)? {
-            return Err(Error::OtherSchema);
+        if checked_version(&connection, path)? < VERSION {
+            // Again inside, as another window may be doing the same.
+            let transaction = writing(&connection)?;
+            let version = checked_version(&transaction, path)?;
+            transaction.execute_batch(&SCHEMA[version as usize..].concat())?;
+            transaction.pragma_update(None, "user_version", VERSION)?;
+            transaction.commit()?;
         }
         Ok(Self { connection })
     }
@@ -132,16 +141,16 @@ impl Campaign {
 
     /// In the order they were added.
     pub fn characters(&self) -> Result<Vec<Stored>> {
-        let sql = "SELECT id, revision, format, creation FROM characters ORDER BY id";
-        let mut statement = self.connection.prepare(sql)?;
-        let all = statement.query_map([], stored)?;
-        Ok(all.collect::<rusqlite::Result<_>>()?)
+        // All from the same moment.
+        let transaction = self.connection.unchecked_transaction()?;
+        let ids: Vec<i64> = (transaction.prepare("SELECT id FROM characters ORDER BY id")?)
+            .query_map([], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        ids.into_iter().map(|id| read(&transaction, id)).collect()
     }
 
     pub fn character(&self, id: i64) -> Result<Stored> {
-        let sql = "SELECT id, revision, format, creation FROM characters WHERE id = ?1";
-        let found = self.connection.query_row(sql, [id], stored).optional()?;
-        found.ok_or(Error::NoCharacter)
+        read(&*self.connection.unchecked_transaction()?, id)
     }
 
     pub fn add(&self, creation: &Creation) -> Result<Stored> {
@@ -153,29 +162,120 @@ impl Campaign {
 
     /// Returns the new revision.
     pub fn save(&self, id: i64, revision: i64, creation: &Creation) -> Result<i64> {
-        // What can't be read may be from a newer version, and is worth keeping.
-        self.character(id)?.creation.map_err(Error::Unreadable)?;
-        let sql = "UPDATE characters SET revision = revision + 1, format = ?3, creation = ?4
-                   WHERE id = ?1 AND revision = ?2";
+        let transaction = writing(&self.connection)?;
+        let before = current(&transaction, id, revision)?;
+        if before.has_advanced() && !before.creation.has_same_choices(creation) {
+            return Err(Error::Locked);
+        }
+        let sql = "UPDATE characters SET format = ?2, creation = ?3 WHERE id = ?1";
         let text = serde_json::to_string(creation)?;
-        let changed = (self.connection).execute(sql, params![id, revision, FORMAT, text])?;
-        self.was_there(id, changed)?;
-        Ok(revision + 1)
+        transaction.execute(sql, params![id, FORMAT, text])?;
+        let revision = raise(&transaction, id)?;
+        transaction.commit()?;
+        Ok(revision)
     }
 
+    /// Adds to the ledger of a character. Whether the event makes sense is for the caller to check. Returns the
+    /// new revision.
+    pub fn append(&self, id: i64, revision: i64, event: &Event) -> Result<i64> {
+        let transaction = writing(&self.connection)?;
+        let before = current(&transaction, id, revision)?;
+        let sql = "INSERT INTO events (character, number, format, event) VALUES (?1, ?2, ?3, ?4)";
+        let number = before.events.len() as i64 + 1;
+        let text = serde_json::to_string(event)?;
+        transaction.execute(sql, params![id, number, EVENT_FORMAT, text])?;
+        let revision = raise(&transaction, id)?;
+        transaction.commit()?;
+        Ok(revision)
+    }
+
+    /// Also works for one that can't be read.
     pub fn delete(&self, id: i64, revision: i64) -> Result<()> {
-        let sql = "DELETE FROM characters WHERE id = ?1 AND revision = ?2";
-        let changed = self.connection.execute(sql, [id, revision])?;
-        self.was_there(id, changed)
-    }
-
-    /// Says why a statement changed nothing.
-    fn was_there(&self, id: i64, changed: usize) -> Result<()> {
-        if changed == 0 {
-            self.character(id)?;
+        let transaction = writing(&self.connection)?;
+        if read(&transaction, id)?.revision != revision {
             return Err(Error::ChangedElsewhere);
         }
-        Ok(())
+        transaction.execute("DELETE FROM events WHERE character = ?1", [id])?;
+        transaction.execute("DELETE FROM characters WHERE id = ?1", [id])?;
+        Ok(transaction.commit()?)
+    }
+}
+
+/// Keeps others from writing until it's done. Without a commit, nothing changes.
+fn writing(connection: &Connection) -> Result<Transaction<'_>> {
+    let behavior = TransactionBehavior::Immediate;
+    Ok(Transaction::new_unchecked(connection, behavior)?)
+}
+
+/// The version of a file whose tables are exactly those of that version.
+fn checked_version(connection: &Connection, path: &Path) -> Result<i64> {
+    let version = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    match version {
+        ..1 => return Err(Error::NotACampaign(path.into())),
+        1..=VERSION => {}
+        _ => return Err(Error::Newer),
+    }
+    let ours = Connection::open_in_memory()?;
+    ours.execute_batch(&SCHEMA[..version as usize].concat())?;
+    if schema(connection)? != schema(&ours)? {
+        return Err(Error::OtherSchema);
+    }
+    Ok(version)
+}
+
+/// A character that's about to change, if it's still the one that was read before.
+fn current(connection: &Connection, id: i64, revision: i64) -> Result<Character> {
+    let stored = read(connection, id)?;
+    // What can't be read may be from a newer version, and is worth keeping.
+    let character = stored.character.map_err(Error::Unreadable)?;
+    if stored.revision != revision {
+        return Err(Error::ChangedElsewhere);
+    }
+    Ok(character)
+}
+
+fn raise(connection: &Connection, id: i64) -> Result<i64> {
+    let sql = "UPDATE characters SET revision = revision + 1 WHERE id = ?1 RETURNING revision";
+    Ok(connection.query_row(sql, [id], |row| row.get(0))?)
+}
+
+fn read(connection: &Connection, id: i64) -> Result<Stored> {
+    let sql = "SELECT revision, format, creation FROM characters WHERE id = ?1";
+    let found = (connection.query_row(sql, [id], |row| {
+        Ok((row.get(0)?, row.get::<_, i64>(1)?, row.get::<_, String>(2)?))
+    }))
+    .optional()?;
+    let (revision, format, creation) = found.ok_or(Error::NoCharacter)?;
+    let sql = "SELECT number, format, event FROM events WHERE character = ?1 ORDER BY number";
+    let events: Vec<(i64, i64, String)> = (connection.prepare(sql)?)
+        .query_map([id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let character = || {
+        let creation = parsed(format == FORMAT, &creation)?;
+        let events = (events.iter().zip(1..))
+            .map(|((number, format, event), expected)| {
+                if *number != expected {
+                    return Err(format!("event {expected} of its history is missing"));
+                }
+                parsed(*format == EVENT_FORMAT, event)
+            })
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(Character { creation, events })
+    };
+    Ok(Stored {
+        id,
+        revision,
+        character: character(),
+    })
+}
+
+fn parsed<T: serde::de::DeserializeOwned>(
+    known: bool,
+    text: &str,
+) -> std::result::Result<T, String> {
+    match known {
+        true => serde_json::from_str(text).map_err(|e| e.to_string()),
+        false => Err("it was made with a newer version of Dataslab".into()),
     }
 }
 
@@ -194,16 +294,4 @@ fn schema(connection: &Connection) -> Result<Vec<(String, String, Option<String>
     let mut statement = connection.prepare(sql)?;
     let all = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
     Ok(all.collect::<rusqlite::Result<_>>()?)
-}
-
-fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
-    let (format, text): (i64, String) = (row.get("format")?, row.get("creation")?);
-    Ok(Stored {
-        id: row.get("id")?,
-        revision: row.get("revision")?,
-        creation: match format {
-            FORMAT => serde_json::from_str(&text).map_err(|e| e.to_string()),
-            _ => Err("it was made with a newer version of Dataslab".into()),
-        },
-    })
 }

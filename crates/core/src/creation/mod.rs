@@ -40,6 +40,18 @@ pub struct Creation {
     pub accepted: BTreeMap<String, String>,
 }
 
+impl Creation {
+    /// Whether they're the same but for name and goal, which no rule depends on.
+    pub fn has_same_choices(&self, other: &Self) -> bool {
+        let named = Self {
+            name: other.name.clone(),
+            goal: other.goal.clone(),
+            ..self.clone()
+        };
+        named == *other
+    }
+}
+
 /// Scores in the order of [`Attribute`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
