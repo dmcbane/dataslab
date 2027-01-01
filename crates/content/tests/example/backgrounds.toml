@@ -1,7 +1,7 @@
 [[background]]
 name = "Orchardist"
 page = 2
-summary = "Looked after tin trees."
+text = "Looked after tin trees."
 free_skill = "Gardening"
 quick_skills = ["Gardening", "Juggling", "any combat"]
 growth = ["+1 any", "+2 physical", "+2 physical", "+2 mental", "Gardening", "any"]
@@ -10,7 +10,7 @@ learning = ["Gardening", "Juggling", "Baking", "Whistling", "any combat", "Slap"
 [[background]]
 name = "Bee Guard"
 page = 2
-summary = "Kept the bees safe, or people safe from them."
+text = "Kept the bees safe, or people safe from them."
 free_skill = "any combat"
 quick_skills = ["any combat", "Whistling", ["Lob", "Gardening"]]
 growth = ["+1 any", "+2 physical", "+2 physical", "+2 mental", "Whistling", "any"]

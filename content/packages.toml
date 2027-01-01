@@ -1,0 +1,142 @@
+# From Stars Without Number: Revised Edition, free edition, by Kevin Crawford. Not under the licence of the code, see LICENSE.md.
+
+[[package]]
+name = "Barbarian"
+page = 25
+credits = 500
+items = [
+  { item = "Medium primitive weapon", called = "Spear" },
+  { item = "Leather jacks, thick hides, quilted armor", called = "Primitive hide armor" },
+  { item = "Shield", called = "Primitive shield" },
+  { item = "Small primitive weapon", called = "Knife" },
+  { item = "Backpack (TL0)" },
+  { item = "Rations, 1 day", count = 7 },
+  { item = "Rope, 20 meters (TL0)" },
+]
+
+[[package]]
+name = "Blade"
+page = 25
+credits = 50
+items = [
+  { item = "Medium advanced weapon", called = "Monoblade sword" },
+  { item = "Woven Body Armor" },
+  { item = "Secure Clothing" },
+  { item = "Small advanced weapon", called = "Thermal knife" },
+  { item = "Backpack (TL0)" },
+  { item = "Compad" },
+  { item = "Lazarus patch" },
+]
+
+[[package]]
+name = "Thief"
+page = 25
+credits = 25
+items = [
+  { item = "Laser Pistol" },
+  { item = "Armored Undersuit" },
+  { item = "Small advanced weapon", called = "Monoblade knife" },
+  { item = "Climbing harness" },
+  { item = "Low-light goggles" },
+  { item = "Power cell, type A", count = 2 },
+  { item = "Backpack (TL0)" },
+  { item = "Compad" },
+  { item = "Metatool" },
+]
+
+[[package]]
+name = "Hacker"
+page = 25
+credits = 100
+items = [
+  { item = "Laser Pistol" },
+  { item = "Secure Clothing" },
+  { item = "Toolkit/Postech", called = "Postech toolkit" },
+  { item = "Spare parts", count = 3 },
+  { item = "Power cell, type A", count = 2 },
+  { item = "Dataslab" },
+  { item = "Metatool" },
+  { item = "Line shunt", count = 2 },
+]
+
+[[package]]
+name = "Gunslinger"
+page = 25
+credits = 100
+items = [
+  { item = "Laser Pistol" },
+  { item = "Armored Undersuit" },
+  { item = "Small advanced weapon", called = "Monoblade knife" },
+  { item = "Power cell, type A", count = 8 },
+  { item = "Backpack (TL0)" },
+  { item = "Compad" },
+]
+
+[[package]]
+name = "Soldier"
+page = 25
+credits = 100
+items = [
+  { item = "Combat Rifle" },
+  { item = "Woven Body Armor" },
+  { item = "Small primitive weapon", called = "Knife" },
+  { item = "Ammo, 20 rounds", count = 4 },
+  { item = "Backpack (TL0)" },
+  { item = "Compad" },
+]
+
+[[package]]
+name = "Scout"
+page = 25
+credits = 25
+items = [
+  { item = "Laser Rifle" },
+  { item = "Armored Vacc Suit" },
+  { item = "Small primitive weapon", called = "Knife" },
+  { item = "Survey scanner" },
+  { item = "Survival kit" },
+  { item = "Binoculars (TL3)" },
+  { item = "Power cell, type A", count = 8 },
+  { item = "Backpack (TL0)" },
+  { item = "Compad" },
+]
+
+[[package]]
+name = "Medic"
+page = 25
+credits = 25
+items = [
+  { item = "Laser Pistol" },
+  { item = "Secure Clothing" },
+  { item = "Lazarus patch", count = 4 },
+  { item = "Lift", count = 2 },
+  { item = "Backpack (TL0)" },
+  { item = "Medkit" },
+  { item = "Compad" },
+  { item = "Bioscanner" },
+]
+
+[[package]]
+name = "Civilian"
+page = 25
+credits = 700
+items = [
+  { item = "Secure Clothing" },
+  { item = "Compad" },
+]
+
+[[package]]
+name = "Technician"
+page = 25
+credits = 200
+items = [
+  { item = "Laser Pistol" },
+  { item = "Armored Undersuit" },
+  { item = "Small advanced weapon", called = "Monoblade knife" },
+  { item = "Toolkit/Postech", called = "Postech toolkit" },
+  { item = "Spare parts", count = 6 },
+  { item = "Power cell, type A", count = 4 },
+  { item = "Backpack (TL0)" },
+  { item = "Dataslab" },
+  { item = "Metatool" },
+]

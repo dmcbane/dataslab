@@ -28,11 +28,12 @@ pub trait Entry {
     fn name(&self) -> &str;
     /// The page of the book it's from.
     fn page(&self) -> u16;
-    fn summary(&self) -> &str;
+    /// The book's text, with `*emphasis*` and a blank line between paragraphs. Packages have none.
+    fn text(&self) -> Option<&str>;
 }
 
 macro_rules! entries {
-    ($($entry:ty),*) => {$(
+    ($($entry:ty: $text:expr),* $(,)?) => {$(
         impl Entry for $entry {
             fn name(&self) -> &str {
                 &self.name
@@ -40,14 +41,22 @@ macro_rules! entries {
             fn page(&self) -> u16 {
                 self.page
             }
-            fn summary(&self) -> &str {
-                &self.summary
+            fn text(&self) -> Option<&str> {
+                let text: fn(&Self) -> Option<&str> = $text;
+                text(self)
             }
         }
     )*};
 }
 entries!(
-    Skill, Background, Focus, Technique, Armor, Weapon, Gear, Package
+    Skill: |entry| Some(&entry.text),
+    Background: |entry| Some(&entry.text),
+    Focus: |entry| Some(&entry.text),
+    Technique: |entry| Some(&entry.text),
+    Armor: |entry| Some(&entry.text),
+    Weapon: |entry| Some(&entry.text),
+    Gear: |entry| Some(&entry.text),
+    Package: |_| None,
 );
 
 fn one() -> u32 {
@@ -62,7 +71,7 @@ fn one() -> u32 {
 pub struct Skill {
     pub name: String,
     pub page: u16,
-    pub summary: String,
+    pub text: String,
     pub kind: SkillKind,
 }
 
@@ -161,7 +170,7 @@ impl<'de> Deserialize<'de> for SkillPick {
 pub struct Background {
     pub name: String,
     pub page: u16,
-    pub summary: String,
+    pub text: String,
     pub free_skill: SkillPick,
     /// Three, the free skill among them.
     pub quick_skills: Vec<SkillPick>,
@@ -210,7 +219,7 @@ impl TryFrom<String> for Growth {
 pub struct Focus {
     pub name: String,
     pub page: u16,
-    pub summary: String,
+    pub text: String,
     pub kind: FocusKind,
     #[serde(default)]
     pub audience: Audience,
@@ -242,8 +251,8 @@ pub enum Audience {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FocusLevel {
-    pub summary: String,
-    /// What the engine works out by itself. Everything else is only in the summary.
+    pub text: String,
+    /// What the engine works out by itself. Everything else is only in the text.
     #[serde(default)]
     pub effects: Vec<Effect>,
 }
@@ -276,7 +285,7 @@ pub enum Effect {
 pub struct Technique {
     pub name: String,
     pub page: u16,
-    pub summary: String,
+    pub text: String,
     pub discipline: Discipline,
     /// 0 is the core technique of the discipline.
     pub level: u8,
@@ -401,7 +410,7 @@ impl fmt::Display for Dice {
 pub struct Armor {
     pub name: String,
     pub page: u16,
-    pub summary: String,
+    pub text: String,
     pub armor_class: i32,
     /// Adds 1 instead if the armor class is as good without it.
     #[serde(default)]
@@ -427,7 +436,7 @@ pub enum Protection {
 pub struct Weapon {
     pub name: String,
     pub page: u16,
-    pub summary: String,
+    pub text: String,
     pub kind: WeaponKind,
     /// The best of these counts. Empty, like the attributes, for what's placed instead of aimed.
     pub skills: Vec<String>,
@@ -476,7 +485,7 @@ pub struct Shock {
 pub struct Gear {
     pub name: String,
     pub page: u16,
-    pub summary: String,
+    pub text: String,
     pub cost: Price,
     pub encumbrance: Encumbrance,
     /// How many together have that encumbrance.
@@ -491,7 +500,6 @@ pub struct Gear {
 pub struct Package {
     pub name: String,
     pub page: u16,
-    pub summary: String,
     pub credits: u32,
     pub items: Vec<PackageItem>,
 }

@@ -19,7 +19,7 @@ const DISCIPLINES: [Discipline; 6] = [
     Discipline::Teleportation,
 ];
 
-/// Checks name, page and summary. Names in `seen` are taken already.
+/// Checks name, page and text. Names in `seen` are taken already.
 fn common<T: Entry>(list: &List<T>, seen: &mut HashSet<String>, problems: &mut Problems) {
     for entry in &list.entries {
         let name = entry.name();
@@ -33,8 +33,8 @@ fn common<T: Entry>(list: &List<T>, seen: &mut HashSet<String>, problems: &mut P
         if entry.page() == 0 {
             add("pages start at 1");
         }
-        if entry.summary().trim().is_empty() {
-            add("the summary is empty");
+        if entry.text().is_some_and(|text| text.trim().is_empty()) {
+            add("the text is empty");
         }
     }
 }
@@ -110,12 +110,8 @@ pub fn foci(list: &List<Focus>, skills: &List<Skill>, problems: &mut Problems) {
             );
         }
         for level in &focus.levels {
-            if level.summary.trim().is_empty() {
-                problems.add(
-                    list.file,
-                    Some(&focus.name),
-                    "the summary of a level is empty",
-                );
+            if level.text.trim().is_empty() {
+                problems.add(list.file, Some(&focus.name), "the text of a level is empty");
             }
             for effect in &level.effects {
                 if let Effect::BonusSkill(pick) = effect {

@@ -1,0 +1,613 @@
+# From Stars Without Number: Revised Edition, free edition, by Kevin Crawford. Not under the licence of the code, see LICENSE.md.
+
+[[weapon]]
+name = "Primitive Bow"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d6"
+range = [50, 75]
+magazine = 1
+cost = 15
+encumbrance = 2
+tech_level = 1
+text = "Bows are uncommon weapons in the far future, though some lostworlder barbarians have nothing better. Some sophisticated “conversion bows” use special materials to convert the kinetic energy of the draw into a force field “glazing” around the arrow, improving penetration. Bows can be reloaded with a Move action, or faster if the *Gunslinger* focus is applied."
+
+[[weapon]]
+name = "Advanced Bow"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d6"
+range = [100, 150]
+magazine = 1
+cost = 50
+encumbrance = 2
+tech_level = 3
+text = "Bows are uncommon weapons in the far future, though some lostworlder barbarians have nothing better. Some sophisticated “conversion bows” use special materials to convert the kinetic energy of the draw into a force field “glazing” around the arrow, improving penetration. Bows can be reloaded with a Move action, or faster if the *Gunslinger* focus is applied."
+
+[[weapon]]
+name = "Conversion Bow"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d8"
+range = [150, 300]
+magazine = 1
+cost = 500
+encumbrance = 2
+tech_level = 4
+text = "Bows are uncommon weapons in the far future, though some lostworlder barbarians have nothing better. Some sophisticated “conversion bows” use special materials to convert the kinetic energy of the draw into a force field “glazing” around the arrow, improving penetration. Bows can be reloaded with a Move action, or faster if the *Gunslinger* focus is applied."
+
+[[weapon]]
+name = "Grenade"
+page = 66
+kind = "ranged"
+skills = ["Shoot", "Exert"]
+attributes = ["Dexterity"]
+damage = "2d6"
+range = [10, 30]
+cost = 25
+encumbrance = 1
+tech_level = 3
+text = "Grenade users always roll to attack AC 10. On a miss, the grenade lands 1d10 meters away from the target in a random direction. Hit or miss, the grenade then explodes for 2d6 damage to all targets within 5 meters. Victims are allowed an Evasion save for half damage. Targets take 1 less point of damage for each point of AC above 14. Grenades can be thrown with the Exert skill instead of Shoot, if desired."
+
+[[weapon]]
+name = "Crude Pistol"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d6"
+range = [5, 15]
+magazine = 1
+reload_actions = 2
+cost = 20
+encumbrance = 1
+tech_level = 2
+text = "Crude pistols and muskets represent the rawest and most primitive forms of gunpowder weaponry, usually makeshift weapons improvised by criminals or the desperate. Reloading a crude pistol or a musket requires two rounds instead of one."
+
+[[weapon]]
+name = "Musket"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d12"
+range = [25, 50]
+magazine = 1
+reload_actions = 2
+cost = 30
+encumbrance = 2
+tech_level = 2
+text = "Crude pistols and muskets represent the rawest and most primitive forms of gunpowder weaponry, usually makeshift weapons improvised by criminals or the desperate. Reloading a crude pistol or a musket requires two rounds instead of one."
+
+[[weapon]]
+name = "Revolver"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d8"
+range = [30, 100]
+magazine = 6
+cost = 50
+encumbrance = 1
+tech_level = 2
+text = "Revolvers are quite popular on frontier worlds, as the weapons are extremely reliable and can be repaired and manufactured even by primitive metallurgists. Some revolver variants are specially built to handle atmospheres that would destroy more fragile weapons."
+
+[[weapon]]
+name = "Rifle"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d10+2"
+range = [200, 400]
+magazine = 6
+cost = 75
+encumbrance = 2
+tech_level = 2
+text = "Rifles are the mainstays of most TL2 armies and hunters, thanks to their superior range and power."
+
+[[weapon]]
+name = "Shotgun"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "3d4"
+range = [10, 30]
+magazine = 2
+cost = 50
+encumbrance = 2
+tech_level = 2
+text = "Shotguns are cheaper and more easily manufactured than rifles, and are popular weapons for home defense on the frontier. The statistics given are for shot ammunition. Slug rounds do 2d6 damage and have ranges of 50/75 meters."
+
+[[weapon]]
+name = "Semi-Auto Pistol"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d6+1"
+range = [30, 100]
+magazine = 12
+cost = 75
+encumbrance = 1
+tech_level = 3
+text = "Semi-automatic pistols trade some of the reliability of the revolver for a larger magazine size. They tend to be the favorite sidearm for locals on planets that lack the harsh conditions or uncertain maintenance opportunities of a frontier world."
+
+[[weapon]]
+name = "Submachine Gun"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d8"
+range = [30, 100]
+magazine = 20
+burst = true
+cost = 200
+encumbrance = 1
+tech_level = 3
+text = "Submachine guns take pistol ammunition but fire it at a high rate of speed. These weapons can fire in burst mode."
+
+[[weapon]]
+name = "Combat Rifle"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d12"
+range = [100, 300]
+magazine = 30
+burst = true
+cost = 300
+encumbrance = 2
+tech_level = 3
+text = "Combat rifles are favored by the militaries of tech level 3 worlds, trading some of the often-unnecessary range and penetration of a conventional rifle for a larger ammunition capacity and burst fire capabilities. On more strait-laced worlds such military weaponry is often illegal for civilians to possess."
+
+[[weapon]]
+name = "Combat Shotgun"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "3d4"
+range = [10, 30]
+magazine = 12
+burst = true
+cost = 300
+encumbrance = 2
+tech_level = 3
+text = "Combat shotguns are more complicated and temperamental versions of conventional shotguns. These weapons have substantially larger ammunition capacity and are capable of firing in burst mode. Combat shotguns can fire slug rounds just as normal shotguns."
+
+[[weapon]]
+name = "Sniper Rifle"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "2d8"
+range = [1000, 2000]
+magazine = 1
+cost = 400
+encumbrance = 2
+tech_level = 3
+text = "Sniper rifles are designed to be exceptionally effective at dropping unsuspecting targets at long range. Aside from the additional effective range of a sniper rifle, any target it mortally wounds via an execution attack will die instantly, with no chance for stabilization. The execution attack must qualify according to the terms on page 52. If the rifle is used outside of such conditions, it has no special qualities."
+
+[[weapon]]
+name = "Void Carbine"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "2d6"
+range = [100, 300]
+magazine = 10
+cost = 400
+encumbrance = 2
+tech_level = 4
+text = "Void carbines are designed for vacuum and zero-gee use, and have essentially no recoil. Their rounds cannot penetrate ordinary ship equipment plating."
+
+[[weapon]]
+name = "Mag Pistol"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "2d6+2"
+range = [100, 300]
+magazine = 6
+cost = 400
+encumbrance = 1
+tech_level = 4
+text = "Mag weaponry involves the magnetic acceleration of metal flechettes, while spike throwers are the shotgun equivalents of these weapons. Mag ammunition is packaged with integral power supplies, so no additional power cells are necessary to fire these weapons."
+
+[[weapon]]
+name = "Mag Rifle"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "2d8+2"
+range = [300, 600]
+magazine = 10
+cost = 500
+encumbrance = 2
+tech_level = 4
+text = "Mag weaponry involves the magnetic acceleration of metal flechettes, while spike throwers are the shotgun equivalents of these weapons. Mag ammunition is packaged with integral power supplies, so no additional power cells are necessary to fire these weapons."
+
+[[weapon]]
+name = "Spike Thrower"
+page = 66
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "3d8"
+range = [20, 40]
+magazine = 15
+burst = true
+cost = 600
+encumbrance = 2
+tech_level = 4
+text = "Mag weaponry involves the magnetic acceleration of metal flechettes, while spike throwers are the shotgun equivalents of these weapons. Mag ammunition is packaged with integral power supplies, so no additional power cells are necessary to fire these weapons."
+
+[[weapon]]
+name = "Laser Pistol"
+page = 67
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d6"
+range = [100, 300]
+magazine = 10
+hit_bonus = 1
+cost = 200
+encumbrance = 1
+tech_level = 4
+text = "Laser pistols and laser rifles are the most common type of energy weapon, though pistols are considerably less energy-efficient. Depending on the tech used in the sector, they might produce silent, invisible beams of death or noisy, brightly-colored streaks of lethal light. The phased multifrequency beam is capable of penetrating any ordinary mist or haze, but a thick cloud of thermally-resistant particulate matter such as ash or sand can seriously degrade the beam, applying up to a -4 penalty to hit and cutting ranges in half."
+
+[[weapon]]
+name = "Laser Rifle"
+page = 67
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "1d10"
+range = [300, 500]
+magazine = 20
+burst = true
+hit_bonus = 1
+cost = 300
+encumbrance = 2
+tech_level = 4
+text = "Laser pistols and laser rifles are the most common type of energy weapon, though pistols are considerably less energy-efficient. Depending on the tech used in the sector, they might produce silent, invisible beams of death or noisy, brightly-colored streaks of lethal light. The phased multifrequency beam is capable of penetrating any ordinary mist or haze, but a thick cloud of thermally-resistant particulate matter such as ash or sand can seriously degrade the beam, applying up to a -4 penalty to hit and cutting ranges in half."
+
+[[weapon]]
+name = "Thermal Pistol"
+page = 67
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "2d6"
+range = [25, 50]
+magazine = 5
+hit_bonus = 1
+cost = 300
+encumbrance = 1
+tech_level = 4
+text = "Thermal pistols and their larger, two-handed plasma projector cousins replace the beam of a laser with a small sphere of magnetically-shaped plasma. The spheres tend to dissipate at much shorter ranges than a laser beam, but do significantly more damage to targets within range and are not affected by ambient particulates. They tend to be extremely loud in operation."
+
+[[weapon]]
+name = "Plasma Projector"
+page = 67
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "2d8"
+range = [50, 100]
+magazine = 6
+hit_bonus = 1
+cost = 400
+encumbrance = 2
+tech_level = 4
+text = "Thermal pistols and their larger, two-handed plasma projector cousins replace the beam of a laser with a small sphere of magnetically-shaped plasma. The spheres tend to dissipate at much shorter ranges than a laser beam, but do significantly more damage to targets within range and are not affected by ambient particulates. They tend to be extremely loud in operation."
+
+[[weapon]]
+name = "Shear Rifle"
+page = 67
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "2d8"
+range = [100, 300]
+magazine = 10
+burst = true
+hit_bonus = 1
+cost = 600
+encumbrance = 2
+tech_level = 5
+text = "Shear rifles are the product of a relatively few functioning pretech manufactories. These weapons use miniaturized grav projectors to create dangerous repulsor fields inside a target, tearing the object apart along perfectly smooth planes. Shear rifles are completely silent in operation."
+
+[[weapon]]
+name = "Thunder Gun"
+page = 67
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "2d10"
+range = [100, 300]
+magazine = 6
+hit_bonus = 1
+cost = 1000
+encumbrance = 2
+tech_level = 5
+text = "Thunder guns are named for the basso vibrations caused by their operation, a sound that can be felt as far as thirty meters away from an operator. This two-handed weapon uses grav plates to create rapid, randomized disruptions in a target that increase the chance of complete structural collapse. If a thunder gun hits a target with an unmodified hit roll of 16 or higher an extra 1d10 damage is rolled. This bonus damage always applies to inanimate targets."
+
+[[weapon]]
+name = "Distortion Cannon"
+page = 67
+kind = "ranged"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "2d12"
+range = [100, 300]
+magazine = 6
+hit_bonus = 1
+cost = 1250
+encumbrance = 2
+tech_level = 5
+text = "Distortion cannons are among the most sophisticated man-portable weapons. These two-handed energy weapons rely on the same principle as does a spike drive, manipulating the underlying fabric of space to disrupt a target. Provided the wielder can see a target within range or accurately fix its location within one meter, the distortion cannon can ignore up to one meter of solid cover between the gun and its target."
+
+[[weapon]]
+name = "Small primitive weapon"
+page = 68
+kind = "melee"
+skills = ["Stab"]
+attributes = ["Strength", "Dexterity"]
+damage = "1d4"
+shock = { points = 1, armor_class = 15 }
+cost = 0
+encumbrance = 1
+tech_level = 0
+text = """
+Small weapons are small one-handed implements no larger than a baton or knife. These weapons are easily concealed in normal clothing, and can even be kept readied up sleeves or in tailored pockets. Many can be thrown at a range up to 10 meters.
+
+Aside from their type, weapons are counted as primitive or advanced. A primitive weapon is simply one of ordinary metal or wood, with no high-tech augmentations. An advanced one has been given a monoblade edge, kinetic sheathing, thermal wires, a chainsaw blade, or some other TL4 touch. Primitive weapons are often unable to harm targets in powered armor, while advanced weapons can ignore primitive plate and hide protections."""
+
+[[weapon]]
+name = "Medium primitive weapon"
+page = 68
+kind = "melee"
+skills = ["Stab"]
+attributes = ["Strength", "Dexterity"]
+damage = "1d6+1"
+shock = { points = 2, armor_class = 13 }
+cost = 20
+encumbrance = 1
+tech_level = 0
+text = """
+Medium weapons are one-handed swords, axes, spears, or other obvious implements of war. While they can't be effectively concealed in anything smaller than an enveloping cloak or coat, they're also more damaging to an unfortunate victim struck by them, albeit they're somewhat less nimble when the wielder needs to strike at unprotected flesh. Spears and similar aerodynamic weapons can be thrown up to 30 meters.
+
+Aside from their type, weapons are counted as primitive or advanced. A primitive weapon is simply one of ordinary metal or wood, with no high-tech augmentations. An advanced one has been given a monoblade edge, kinetic sheathing, thermal wires, a chainsaw blade, or some other TL4 touch. Primitive weapons are often unable to harm targets in powered armor, while advanced weapons can ignore primitive plate and hide protections."""
+
+[[weapon]]
+name = "Large primitive weapon"
+page = 68
+kind = "melee"
+skills = ["Stab"]
+attributes = ["Strength"]
+damage = "1d8+1"
+shock = { points = 2, armor_class = 15 }
+cost = 30
+encumbrance = 2
+tech_level = 0
+text = """
+Large weapons are two-handed implements of bodily ruin such as claymores, halberds, tetsubos, or other such weapons. Unlike smaller weapons, they rely largely on Strength for their employ, and can bash through lighter forms of armor. Large weapons count as two encumbrance items.
+
+Aside from their type, weapons are counted as primitive or advanced. A primitive weapon is simply one of ordinary metal or wood, with no high-tech augmentations. An advanced one has been given a monoblade edge, kinetic sheathing, thermal wires, a chainsaw blade, or some other TL4 touch. Primitive weapons are often unable to harm targets in powered armor, while advanced weapons can ignore primitive plate and hide protections."""
+
+[[weapon]]
+name = "Small advanced weapon"
+page = 68
+kind = "melee"
+skills = ["Stab"]
+attributes = ["Strength", "Dexterity"]
+damage = "1d6"
+shock = { points = 1, armor_class = 15 }
+cost = 40
+encumbrance = 1
+tech_level = 4
+text = """
+Small weapons are small one-handed implements no larger than a baton or knife. These weapons are easily concealed in normal clothing, and can even be kept readied up sleeves or in tailored pockets. Many can be thrown at a range up to 10 meters.
+
+Aside from their type, weapons are counted as primitive or advanced. A primitive weapon is simply one of ordinary metal or wood, with no high-tech augmentations. An advanced one has been given a monoblade edge, kinetic sheathing, thermal wires, a chainsaw blade, or some other TL4 touch. Primitive weapons are often unable to harm targets in powered armor, while advanced weapons can ignore primitive plate and hide protections."""
+
+[[weapon]]
+name = "Medium advanced weapon"
+page = 68
+kind = "melee"
+skills = ["Stab"]
+attributes = ["Strength", "Dexterity"]
+damage = "1d8+1"
+shock = { points = 2, armor_class = 13 }
+cost = 60
+encumbrance = 1
+tech_level = 4
+text = """
+Medium weapons are one-handed swords, axes, spears, or other obvious implements of war. While they can't be effectively concealed in anything smaller than an enveloping cloak or coat, they're also more damaging to an unfortunate victim struck by them, albeit they're somewhat less nimble when the wielder needs to strike at unprotected flesh. Spears and similar aerodynamic weapons can be thrown up to 30 meters.
+
+Aside from their type, weapons are counted as primitive or advanced. A primitive weapon is simply one of ordinary metal or wood, with no high-tech augmentations. An advanced one has been given a monoblade edge, kinetic sheathing, thermal wires, a chainsaw blade, or some other TL4 touch. Primitive weapons are often unable to harm targets in powered armor, while advanced weapons can ignore primitive plate and hide protections."""
+
+[[weapon]]
+name = "Large advanced weapon"
+page = 68
+kind = "melee"
+skills = ["Stab"]
+attributes = ["Strength"]
+damage = "1d10+1"
+shock = { points = 2, armor_class = 15 }
+cost = 80
+encumbrance = 2
+tech_level = 4
+text = """
+Large weapons are two-handed implements of bodily ruin such as claymores, halberds, tetsubos, or other such weapons. Unlike smaller weapons, they rely largely on Strength for their employ, and can bash through lighter forms of armor. Large weapons count as two encumbrance items.
+
+Aside from their type, weapons are counted as primitive or advanced. A primitive weapon is simply one of ordinary metal or wood, with no high-tech augmentations. An advanced one has been given a monoblade edge, kinetic sheathing, thermal wires, a chainsaw blade, or some other TL4 touch. Primitive weapons are often unable to harm targets in powered armor, while advanced weapons can ignore primitive plate and hide protections."""
+
+[[weapon]]
+name = "Stun baton"
+page = 68
+kind = "melee"
+skills = ["Stab"]
+attributes = ["Strength", "Dexterity"]
+damage = "1d8"
+shock = { points = 1, armor_class = 15 }
+cost = 50
+encumbrance = 1
+tech_level = 4
+text = "Stun batons are common law enforcement tools. The damage they do can drop a target to zero hit points, but will not kill them, the victim awakening in ten minutes with one hit point. Stun batons trickle-charge from normal movement and will not run out of electrical energy under normal use conditions."
+
+[[weapon]]
+name = "Suit ripper"
+page = 68
+kind = "melee"
+skills = ["Stab"]
+attributes = ["Strength", "Dexterity"]
+damage = "1d6"
+cost = 75
+encumbrance = 1
+tech_level = 4
+text = "Suit rippers are rods with fractal cutting surfaces designed to cripple vacc suit auto-repair routines. Every hit with a suit ripper counts as a suit tear on a vacc suit-wearing enemy. Unsurprisingly, these weapons are strictly illegal in space environments."
+
+[[weapon]]
+name = "Unarmed attack"
+page = 68
+kind = "melee"
+skills = ["Punch"]
+attributes = ["Strength", "Dexterity"]
+damage = "1d2"
+adds_skill = true
+cost = "not listed"
+encumbrance = 0
+tech_level = 0
+text = "Unarmed attacks reflect ordinary kicks and punches. Unarmed attacks always add the attacker's Punch skill to damage rolls, unlike other weapons. Kinesis wraps, spiked knuckles, and other small fist weapons may be treated as small advanced or primitive weapons that use the Punch skill and add the skill level to their rolled damage, but not to Shock. Such weapons do not augment a hero with the *Unarmed Combatant* focus."
+
+[[weapon]]
+name = "Heavy Machine Gun"
+page = 69
+kind = "heavy"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "3d6"
+range = [500, 2000]
+magazine = 10
+suppresses = true
+cost = 5000
+encumbrance = 3
+tech_level = 3
+text = "Heavy machine guns represent a large family of air- or water-cooled projectile weapons that are usually fed with belts of linked ammunition. HMGs require a vehicle mounting or emplaced firing position for effective results. An HMG magazine contains enough ammunition for 10 rounds of firing, but each round of firing eats 25 credits worth of projectile ammunition."
+
+[[weapon]]
+name = "Rocket Launcher"
+page = 69
+kind = "heavy"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "3d10"
+range = [2000, 4000]
+magazine = 1
+cost = 4000
+encumbrance = 2
+tech_level = 3
+text = "Rocket launchers cover a wide variety of man-portable missile launchers of varying degrees of sophistication. The weapons are usually equipped with basic tracking sensors, but are of limited accuracy against human-sized targets. Rocket launchers take a -4 hit penalty against targets of human size or smaller. Unlike most Heavy weapons, rocket launchers can be shoulder-fired without a prepared emplacement to support them."
+
+[[weapon]]
+name = "Demo Charge"
+page = 69
+kind = "heavy"
+skills = []
+attributes = []
+damage = "3d10"
+range = [20, 40]
+cost = 250
+encumbrance = 1
+tech_level = 3
+text = "Demo Charges are the general run of placed explosives beloved of terrorists and adventurers the world over. The usual variety can be detonated by radio signals, timers, or electrical charges, and inflict their damage on any objects within twenty meters, with an Evasion saving throw for half damage. Victims within forty meters take half damage, with an Evasion save for none. The charge is sufficient to blow a four-meter wide hole in anything short of a reinforced wall. PCs with a background in demolitions or Fix-0 skill can shape the charge so it directs the blast in only one direction, sparing all but two meters of the rest."
+
+[[weapon]]
+name = "Railgun"
+page = 69
+kind = "heavy"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "3d8"
+range = [4000, 8000]
+magazine = 20
+suppresses = true
+cost = 8000
+encumbrance = "mounted"
+tech_level = 4
+text = "Railguns are simply scaled-up versions of personal mag rifles. They accelerate large metallic slugs along the weapon's barrel, creating a steady spray of hypervelocity rounds. Ammunition sufficient for one round of firing costs 50 credits."
+
+[[weapon]]
+name = "Anti-Vehicle Laser"
+page = 69
+kind = "heavy"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "3d10"
+range = [2000, 4000]
+magazine = 15
+cost = 10000
+encumbrance = "mounted"
+tech_level = 4
+text = "Anti-vehicle lasers are less useful against soft targets, but excel at penetrating vehicle armor. Against vehicles and other hard-skinned targets, damage is rolled twice and the better result is used."
+
+[[weapon]]
+name = "Hydra Array"
+page = 69
+kind = "heavy"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "3d6"
+range = [4000, 8000]
+magazine = 10
+suppresses = true
+cost = 20000
+encumbrance = "mounted"
+tech_level = 4
+text = "Hydra arrays sequence a number of missile launchers to fire at once. The gunner designates up to three targets and can then make three rolls to hit divided among them. Each successful hit on a target allows the gunner to roll damage once, but only the highest damage roll is applied to the target. Thus, if all three volleys were aimed at a single target and two of them hit, the gunner would roll damage twice and apply the best result. A volley from the array costs 150 credits."
+
+[[weapon]]
+name = "Wheatcutter Belt"
+page = 69
+kind = "heavy"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "2d12"
+range = [10, 20]
+magazine = 5
+cost = 10000
+encumbrance = "mounted"
+tech_level = 4
+text = "Wheatcutter belts are one of several different antipersonnel measures often installed on gravtanks and other fighting vehicles. When triggered, a belt of explosives fires off a scything blast of shrapnel on any side of the vehicle. All creatures within 10 meters of that side of the vehicle must make an Evasion save for half damage. Those within 20 meters take half damage, and can make an Evasion save to take none at all. Wheatcutter belts do not ignore a vehicle's Armor like other Heavy weapons do. Reloading a wheatcutter belt costs 200 credits per round."
+
+[[weapon]]
+name = "Vortex Cannon"
+page = 69
+kind = "heavy"
+skills = ["Shoot"]
+attributes = ["Dexterity"]
+damage = "5d12"
+range = [1000, 2000]
+magazine = 5
+cost = 75000
+encumbrance = "mounted"
+tech_level = 5
+text = "Vortex cannons use controlled gravitic shear planes to cause a target to simply fall apart into component fragments. The cannons are silent in operation, but so heavy and complex that they can only be mounted on gravtanks and other similar dedicated fighting vehicles."

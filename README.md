@@ -4,7 +4,7 @@ A character manager for *Stars Without Number: Revised Edition*. It's named afte
 sibling, and is a companion project to [personafix](https://github.com/dmcbane/personafix), which does the same for Shadowrun.
 
 > **Status: early development.** There's no app yet, only the first part of the rules engine and the
-> [file format](docs/content-format.md) for game content. The plan is in [docs/design.md](docs/design.md), and how unclear
+> [game content](content). The plan is in [docs/design.md](docs/design.md), and how unclear
 > rules are read is in [docs/rulings.md](docs/rulings.md).
 
 ## What it will do
@@ -21,8 +21,8 @@ Ships, factions and GM tools aren't part of the first version.
 
 ## Rules content
 
-Dataslab is planned to include content from the game's free edition, and will stay non-commercial. Its author has said informally that non-commercial tools may use that
-content; [docs/design.md](docs/design.md#rules-content) quotes him and explains the limits. Content from the deluxe edition and supplements won't be included.
+Dataslab includes skills, backgrounds, foci, psychic techniques and equipment from the game's free edition, by permission of its author, Kevin Crawford. It will stay
+non-commercial. Content from the deluxe edition and supplements isn't included, nor is the setting. See [content/LICENSE.md](content/LICENSE.md).
 
 Dataslab is an unofficial fan project. *Stars Without Number* is by Kevin Crawford, published by Sine Nomine Publishing.
 

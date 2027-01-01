@@ -3,6 +3,18 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.4] - 2027-01-01
+
+### Added
+
+- The [content](content) of the free edition, with Kevin Crawford's permission: 19 skills, 20 backgrounds, 25 foci, 69 psychic techniques, 18 kinds of
+  armor, 42 weapons, 65 pieces of gear and 10 starting packages.
+- `make check-book` compares it with your own PDF of the book.
+
+### Changed
+
+- Content format: entries have the book's `text` instead of a `summary`, and packages have neither.
+
 ## [0.0.3] - 2027-01-01
 
 ### Changed

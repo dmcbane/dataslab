@@ -1,0 +1,17 @@
+# From Stars Without Number: Revised Edition, free edition, by Kevin Crawford. Not under the licence of the code, see LICENSE.md.
+
+title = "Stars Without Number: Revised Edition, free edition"
+notice = """
+Stars Without Number: Revised Edition is written by Kevin Crawford and published by Sine Nomine Publishing. Its text is included with his permission, for non-commercial use in Dataslab. Mentions of the setting have been taken out.
+
+Dataslab is an unofficial fan project."""
+
+[counts]
+skills = 19
+backgrounds = 20
+foci = 25
+techniques = 69
+armor = 18
+weapons = 42
+gear = 65
+packages = 10

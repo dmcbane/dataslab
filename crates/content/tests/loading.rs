@@ -254,7 +254,7 @@ fn every_mistake_is_reported_at_once() {
 }
 
 #[test]
-fn names_and_summaries() {
+fn names_and_texts() {
     assert_eq!(
         problems("skills.toml", "\"Baking\"\n", "\"Juggling\"\n"),
         [
@@ -273,7 +273,7 @@ fn names_and_summaries() {
         "gear.toml",
         "\"Loud and small.\"",
         "\" \"",
-        "gear.toml, Whistle: the summary is empty",
+        "gear.toml, Whistle: the text is empty",
     );
     one_problem(
         "gear.toml",
@@ -330,7 +330,7 @@ fn picks_that_make_no_sense() {
 fn foci_that_do_not_fit() {
     one_problem(
         "foci.toml",
-        "[[focus.level]]\nsummary = \"Practised with hands or sticks.\"\neffects = [{ bonus_skill = [\"Slap\", \"Poke\"] }]\n",
+        "[[focus.level]]\ntext = \"Practised with hands or sticks.\"\neffects = [{ bonus_skill = [\"Slap\", \"Poke\"] }]\n",
         "level = []\n",
         "foci.toml, Two Left Hands: a focus has 1 or 2 levels, not 0",
     );
@@ -357,8 +357,8 @@ fn techniques_that_do_not_fit() {
     );
     one_problem(
         "techniques.toml",
-        "summary = \"The same in half the time.\"",
-        "summary = \"The same in half the time.\"\nby_level = [\"Quick.\"]",
+        "text = \"The same in half the time.\"",
+        "text = \"The same in half the time.\"\nby_level = [\"Quick.\"]",
         "techniques.toml, Mend Faster: only core techniques describe levels",
     );
     assert_eq!(
@@ -479,7 +479,7 @@ fn levels_are_described() {
         "foci.toml",
         "\"Once a day, shrug off a falling branch.\"",
         "\"\"",
-        "foci.toml, Thick Bark: the summary of a level is empty",
+        "foci.toml, Thick Bark: the text of a level is empty",
     );
     one_problem(
         "techniques.toml",

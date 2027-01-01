@@ -1,7 +1,8 @@
 # Content files
 
 Game content is a folder of nine [TOML](https://toml.io/) files. `make check-content FOLDER=path` checks one and lists everything that's wrong with it.
-[`crates/content/tests/example/`](../crates/content/tests/example) is a complete, made-up example.
+[`crates/content/tests/example/`](../crates/content/tests/example) is a complete, made-up example, and
+[`content/`](../content) is the free edition.
 
 `about.toml` has the `title`, a `notice` of whose content it is and how it may be used, and the number of entries of each file under `[counts]`,
 so a file that's cut short is noticed. Each other file is a list:
@@ -17,7 +18,8 @@ so a file that's cut short is noticed. Each other file is a list:
 | `gear.toml` | `[[gear]]` |
 | `packages.toml` | `[[package]]` |
 
-Every entry has a `name`, the `page` of the book and a `summary` in our own words. Names are unique within a file; armor, weapons and gear share
+Every entry has a `name`, the `page` of the book and, except for packages, its `text`. Texts mark emphasis with `*asterisks*` and separate paragraphs by a
+blank line. Names are unique within a file; armor, weapons and gear share
 theirs, since packages refer to them by name. A field that isn't known is a mistake, so typos don't get lost.
 
 ## Picking skills
@@ -41,7 +43,7 @@ Fields in *italics* may be left out.
 `"+1 any"`, `"+2 physical"`, `"+2 mental"`.
 
 **Foci**: `kind` is `"combat"`, `"non_combat"` or `"psychic"`. *`audience`* is `"psychics"` or `"not_psychics"` if it isn't for everyone, and *`repeatable`* is
-true if it can be taken again for another skill. One or two `[[focus.level]]` follow, each with a `summary` and *`effects`*.
+true if it can be taken again for another skill. One or two `[[focus.level]]` follow, each with a `text` and *`effects`*.
 
 **Techniques**: `discipline`, `level` from 0 for the core technique to 4, and `stands_alone`, false if it only improves another technique.
 Core techniques have `by_level`, five texts for skill levels 0 to 4.
@@ -63,14 +65,14 @@ that uses another name for the item.
 
 ## Effects
 
-What the engine works out by itself. Anything else a focus does is only in its summary, for the players to apply.
+What the engine works out by itself. Anything else a focus does is only in its text, for the players to apply.
 
 | Effect | Means |
 |---|---|
 | `{ bonus_skill = "Baking" }` | Gain a skill, or pick one as above |
 | `{ hit_points_per_level = 2 }` | More maximum hit points per character level |
 | `{ maximum_effort = 1 }` | More maximum Effort for a psychic |
-| `{ fixed_effort = 1 }` | The maximum Effort of somebody who isn't a psychic |
+| `{ fixed_effort = 1 }` | The maximum Effort of somebody who isn't a psychic. The highest one counts |
 | `{ lone_techniques = 1 }` | Techniques for somebody who isn't a psychic |
 | `{ psychic_points_per_level = 1 }` | Skill points each level for the discipline chosen with the focus |
 | `{ innate_armor_class = { base = 15, half_level = true } }` | Armor class without armor, plus half the character level, rounded up, if `half_level` is true |

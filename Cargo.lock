@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "dataslab-content"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "dataslab-core",
  "serde",
@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "dataslab-core"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "serde",
  "thiserror",

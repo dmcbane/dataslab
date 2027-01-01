@@ -2,40 +2,40 @@
 name = "Juggling"
 kind = "general"
 page = 1
-summary = "Keep several things in the air."
+text = "Keep several things in the air."
 
 [[skill]]
 name = "Baking"
 kind = "general"
 page = 1
-summary = "Bread, cakes and diplomacy."
+text = "Bread, cakes and diplomacy."
 
 [[skill]]
 name = "Gardening"
 kind = "general"
 page = 1
-summary = "Grow things, also in vacuum."
+text = "Grow things, also in vacuum."
 
 [[skill]]
 name = "Whistling"
 kind = "general"
 page = 1
-summary = "Be heard over engines."
+text = "Be heard over engines."
 
 [[skill]]
 name = "Slap"
 kind = "combat"
 page = 1
-summary = "Fight with empty hands."
+text = "Fight with empty hands."
 
 [[skill]]
 name = "Poke"
 kind = "combat"
 page = 1
-summary = "Fight with long things."
+text = "Fight with long things."
 
 [[skill]]
 name = "Lob"
 kind = "combat"
 page = 1
-summary = "Fight from afar."
+text = "Fight from afar."

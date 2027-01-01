@@ -10,6 +10,16 @@ Where the rulebook leaves something open or says it in two ways, this is how Dat
 | Constitution rises between levels. Do hit points rise at once? | No, the new modifier counts from the next roll | The book only says what happens when Constitution falls: the extra hit points are lost. |
 | Somebody carries too many Readied and too many Stowed items. Do the two add up? | No, the worse of the two counts | The book gives each its own limits and says nothing about adding them |
 
+## Judgements in the content
+
+- **Combat foci.** Warriors get a free combat focus and Experts a free non-combat one, but the book doesn't say which is which. Combat foci are *Alert*, *Armsman*,
+  *Assassin*, *Close Combatant*, *Die Hard*, *Gunslinger*, *Ironhide*, *Savage Fray*, *Shocking Assault*, *Sniper* and *Unarmed Combatant*. *Alert* and *Die Hard* are the
+  debatable ones. *Star Captain* counts as non-combat, as it's about commanding a ship.
+- **Techniques that stand alone.** *Wild Psychic Talent* allows only level 1 techniques that don't augment another. The book names two examples. By this reading, these
+  don't stand alone: *Mastered Succor*, *Organic Purification Protocols*, *Remote Repair*, *Synthetic Adaptation*, *Terminal Reflection*, *Facile Mind*, *Transmit Thought* and
+  *Proficient Apportation*.
+- **Unarmed attacks** have no tech level, cost or encumbrance in the book. They're entered as level 0, not listed and 0.
+
 ## Not built yet
 
 - ***Wild Psychic Talent*** gives a fixed Effort to characters who aren't psychics. It comes with the foci. Until then the engine reports no Effort for them.

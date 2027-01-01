@@ -1,7 +1,7 @@
 [[gear]]
 name = "Apples"
 page = 10
-summary = "For eating or throwing."
+text = "For eating or throwing."
 cost = 1
 encumbrance = 1
 bundle = 3
@@ -10,7 +10,7 @@ tech_level = 0
 [[gear]]
 name = "Whistle"
 page = 10
-summary = "Loud and small."
+text = "Loud and small."
 cost = 4
 encumbrance = 0
 tech_level = 1
@@ -18,7 +18,7 @@ tech_level = 1
 [[gear]]
 name = "Golden Seed"
 page = 10
-summary = "Nobody sells theirs."
+text = "Nobody sells theirs."
 cost = "not listed"
 encumbrance = 1
 tech_level = 5

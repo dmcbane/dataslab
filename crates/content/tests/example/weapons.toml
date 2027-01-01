@@ -1,7 +1,7 @@
 [[weapon]]
 name = "Apple Thrower"
 page = 9
-summary = "Three apples at a time, if need be."
+text = "Three apples at a time, if need be."
 kind = "ranged"
 skills = ["Lob"]
 attributes = ["Dexterity"]
@@ -17,7 +17,7 @@ tech_level = 4
 [[weapon]]
 name = "Rolling Pin"
 page = 9
-summary = "Found in every galley."
+text = "Found in every galley."
 kind = "melee"
 skills = ["Poke"]
 attributes = ["Strength", "Dexterity"]
@@ -30,7 +30,7 @@ tech_level = 0
 [[weapon]]
 name = "Cider Cannon"
 page = 9
-summary = "Bolted to the deck."
+text = "Bolted to the deck."
 kind = "heavy"
 skills = ["Lob"]
 attributes = ["Dexterity"]
@@ -46,7 +46,7 @@ tech_level = 4
 [[weapon]]
 name = "Overripe Melon"
 page = 9
-summary = "Thrown by soldiers and jugglers alike."
+text = "Thrown by soldiers and jugglers alike."
 kind = "ranged"
 skills = ["Lob", "Juggling"]
 attributes = ["Dexterity"]
@@ -59,7 +59,7 @@ tech_level = 0
 [[weapon]]
 name = "Fermenting Barrel"
 page = 9
-summary = "Leave it somewhere and run. Nobody aims it."
+text = "Leave it somewhere and run. Nobody aims it."
 kind = "heavy"
 skills = []
 attributes = []
@@ -72,7 +72,7 @@ tech_level = 1
 [[weapon]]
 name = "Bare Hands"
 page = 9
-summary = "Always there."
+text = "Always there."
 kind = "melee"
 skills = ["Slap"]
 attributes = ["Strength", "Dexterity"]

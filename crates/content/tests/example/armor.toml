@@ -1,7 +1,7 @@
 [[armor]]
 name = "Padded Apron"
 page = 8
-summary = "Flour-proof."
+text = "Flour-proof."
 armor_class = 12
 protection = "primitive"
 cost = 7
@@ -11,7 +11,7 @@ tech_level = 1
 [[armor]]
 name = "Barrel Lid"
 page = 8
-summary = "Held in one hand."
+text = "Held in one hand."
 armor_class = 11
 shield = true
 protection = "modern"

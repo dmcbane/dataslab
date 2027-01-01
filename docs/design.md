@@ -1,6 +1,6 @@
 # Dataslab: design plan
 
-Status: **draft for review**, 2027-01-01, third version. Step 1 is done, step 2 has its format and loader. What's still open is [at the end](#open-questions).
+Status: **draft for review**, 2027-01-01, third version. Steps 1 and 2 are done. What's still open is [at the end](#open-questions).
 
 ## Decided
 
@@ -11,7 +11,7 @@ Status: **draft for review**, 2027-01-01, third version. Step 1 is done, step 2 
 | Code | A separate project. Ideas and fitting code are copied from personafix; no crates are shared |
 | House rules | None. The rulebook decides wherever an old sheet or template differs from it |
 | Repository | Public. Code under MIT or Apache 2.0, game content under its own notice |
-| Content | Free edition content is to ship with the app once Sine Nomine agrees. The app stays non-commercial |
+| Content | Free edition content ships with the app, by permission. The app stays non-commercial |
 | Import | From swncharactercreator.com and swnfreebooter.net, not from the Obsidian vault |
 
 ## Scope of version 1
@@ -28,7 +28,7 @@ Status: **draft for review**, 2027-01-01, third version. Step 1 is done, step 2 
 crates/core/       Rules engine: pure Rust, no files, database or UI
 crates/data/       SQLite storage and migrations
 crates/content/    Loads game content and checks it
-content/           Game content of the free edition with its effects, not published yet
+content/           Game content of the free edition with its effects
 crates/import/     Reads characters from other tools
 apps/desktop/      Tauri 2 app: thin Rust commands, React + TypeScript screens
 ```
@@ -81,26 +81,21 @@ Real characters need this: they carry GM rulings, rewards and old mistakes.
 
 ## Rules content
 
-**The author allows free edition content in non-commercial tools.** In a [Reddit thread](https://www.reddit.com/r/SWN/comments/6dp5er/ok_to_write_software_for_swn_revised/)
-about writing software for SWN Revised, Kevin Crawford (u/CardinalXimenes) answered:
+**Kevin Crawford allows it.** On 2027-01-01 he answered an email that described Dataslab as free, non-commercial and open source, with his content in a
+folder of its own under its own notice:
 
-> If the content's in the free version and the tool is non-commercial, then indeed, you can make it for SWN Revised.
+- **The free edition's text may be included as written**: psychic powers, foci, gear and backgrounds, much like what's in the SRDs of his other games.
+- **Setting content stays out.** Mentions of the Scream and other setting details are trimmed from the texts.
+- **GM tools stay out.**
+- **Credit:** naming the source and his authorship in the folder with the data is enough.
 
-**Limits of that answer.** He was replying to the maker of another tool, SWN Freebooter, about 10 years ago. It's an informal reply, not a licence, it wasn't given to Dataslab, and it
-doesn't mention copying text word for word. Asking Sine Nomine directly about Dataslab is planned.
+So these are the rules for [`content/`](../content):
 
-**Until there's an answer, no game content is published.** The format and loader are developed with made-up entries, and real ones stay in `/content/`,
-which git ignores. If the answer is yes:
-
-- **Backgrounds, skills, foci, techniques and gear of the free edition ship with the app**, as names, numbers, effects and summaries in our own words.
-  No descriptions are copied.
 - **Dataslab stays free of charge**, without ads or paid features.
-- **The content isn't under MIT or Apache**, as those allow commercial use. It sits in a folder of its own, with a notice that says whose it is, quotes the
-  reply above and states its limits.
-- **Every entry is checked against the free edition.** Anything only in the deluxe edition or in supplements stays out of the repository, tests and screenshots.
+- **The content isn't under MIT or Apache**, as those allow commercial use. Its [notice](../content/LICENSE.md) says whose it is and what the permission covers.
+- **Everything comes from the free edition.** Anything only in the deluxe edition or in supplements stays out of the repository, tests and screenshots.
+  `make check-book` compares every sentence, page and table row with the PDF.
 - Books and players' character sheets stay in `vendor/`, which git ignores.
-
-If Sine Nomine says no, the content stays out and is imported from the user's own copy instead.
 
 The illustrations of the publisher's art pack may be used royalty-free, also in other projects, with credit to the artists. Its `README.txt` says so.
 
@@ -167,8 +162,8 @@ unusable, so content comes early here.
 | 6 | **Play.** Hit points, System Strain, Effort, gear, ammunition, credits | A whole session can be tracked without paper |
 | 7 | **Sheets.** Print, and Markdown for an Obsidian vault | A sheet can replace one kept by hand |
 
-**So far:** step 1 is done. Step 2 has its [file format](content-format.md), loader and checks, tested with made-up content. The real content
-waits for Sine Nomine's answer before it's published.
+**So far:** step 1 is done. Step 2 is done: the [file format](content-format.md), its loader and the free edition's content.
+Vehicles, drones and services aren't part of it, as version 1 is about characters.
 
 Steps 1 to 3 are the first version worth trying at the table, as 0.1.0.
 
@@ -177,4 +172,4 @@ with the reason, so nobody takes them for passed. The book decides when they dis
 
 ## Open questions
 
-1. **Does Sine Nomine agree for Dataslab itself, and may descriptions be included word for word?** To be asked by email.
+None at the moment.

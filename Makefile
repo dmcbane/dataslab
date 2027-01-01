@@ -1,4 +1,4 @@
-.PHONY: help test lint fmt check-wasm check-content sheets test-sheets
+.PHONY: help test lint fmt check-wasm check-content check-book sheets test-sheets
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-14s %s\n", $$1, $$2}'
@@ -19,6 +19,10 @@ check-wasm: ## Build the rules engine for WASM
 FOLDER ?= content
 check-content: ## Check a folder of content files (FOLDER=content)
 	@cargo run --quiet -p dataslab-content --bin check-content -- "$(FOLDER)"
+
+BOOK ?= vendor/rule books/StarsWithoutNumberRevised-FreeEdition-122917.pdf
+check-book: ## Compare the content with your own PDF of the free edition (needs pdftotext)
+	@python3 tools/check_book.py "$(BOOK)"
 
 sheets: ## Read the numbers of your own sheets in vendor/characters/ (needs uv and pdftotext)
 	uv run --no-project --with pypdf python tools/read_sheets.py

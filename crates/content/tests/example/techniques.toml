@@ -4,7 +4,7 @@ discipline = "Biopsionics"
 level = 0
 stands_alone = true
 page = 5
-summary = "Close small wounds."
+text = "Close small wounds."
 by_level = ["A scratch.", "A cut.", "A gash.", "A limb.", "A trunk."]
 
 [[technique]]
@@ -13,7 +13,7 @@ discipline = "Biopsionics"
 level = 1
 stands_alone = false
 page = 5
-summary = "The same in half the time."
+text = "The same in half the time."
 
 [[technique]]
 name = "Hush Others"
@@ -21,7 +21,7 @@ discipline = "Metapsionics"
 level = 0
 stands_alone = true
 page = 5
-summary = "Notice other minds at work."
+text = "Notice other minds at work."
 by_level = ["One.", "Two.", "Three.", "Four.", "Five."]
 
 [[technique]]
@@ -30,7 +30,7 @@ discipline = "Precognition"
 level = 0
 stands_alone = true
 page = 6
-summary = "Know the weather early."
+text = "Know the weather early."
 by_level = ["A minute.", "An hour.", "A day.", "A week.", "A season."]
 
 [[technique]]
@@ -39,7 +39,7 @@ discipline = "Telekinesis"
 level = 0
 stands_alone = true
 page = 6
-summary = "Reach what's too high."
+text = "Reach what's too high."
 by_level = ["One.", "A bowl.", "A basket.", "A cart.", "The tree."]
 
 [[technique]]
@@ -48,7 +48,7 @@ discipline = "Telekinesis"
 level = 1
 stands_alone = true
 page = 6
-summary = "Get all of them at once."
+text = "Get all of them at once."
 
 [[technique]]
 name = "Talk to Bees"
@@ -56,7 +56,7 @@ discipline = "Telepathy"
 level = 0
 stands_alone = true
 page = 7
-summary = "They have much to say."
+text = "They have much to say."
 by_level = ["A bee.", "Two bees.", "A swarm.", "A hive.", "All bees."]
 
 [[technique]]
@@ -65,5 +65,5 @@ discipline = "Teleportation"
 level = 0
 stands_alone = true
 page = 7
-summary = "Be among the next trees."
+text = "Be among the next trees."
 by_level = ["One row.", "Two rows.", "Ten rows.", "The field.", "The farm."]
