@@ -32,7 +32,7 @@ impl fmt::Display for Source {
             Self::Attribute(attribute) => attribute.fmt(f),
             Self::Discipline(discipline) => discipline.fmt(f),
             Self::CoreTechnique(discipline) => write!(f, "{discipline} core technique"),
-            Self::HitDice => f.write_str("hit dice"),
+            Self::HitDice => f.write_str("rolled"),
             Self::DieMinimum => f.write_str("minimum of 1 a die"),
             Self::Minimum => f.write_str("minimum"),
             Self::LowRoll(level) => write!(f, "low roll at level {level}"),

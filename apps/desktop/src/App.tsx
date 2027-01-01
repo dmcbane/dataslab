@@ -102,8 +102,9 @@ export function App() {
           onReload={() => run(async () => setDraft(await api.readCharacter(draft.id)))}
           onLeave={() =>
             run(async () => {
-              setCampaign(await api.currentCampaign());
+              // First, so there's always a way out, even if the file can't be read anymore.
               setDraft(null);
+              setCampaign(await api.currentCampaign());
             })
           }
         />

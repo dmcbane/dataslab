@@ -387,7 +387,7 @@ fn learn(
     }
     let options = picks.skills_for(pick);
     let key = format!("{name}/learning/{number}/{result}");
-    let label = format!("Learning {result}");
+    let label = format!("{} {number}, {pick}", if picked { "Pick" } else { "Roll" });
     picks.gain(Step::Background, key, &label, options, notes);
 }
 
@@ -407,7 +407,7 @@ fn grow(
         return;
     };
     let key = format!("{name}/growth/{number}/{result}");
-    let label = format!("Growth {result}");
+    let label = format!("Roll {number}, {growth}");
     let (points, attributes) = match growth {
         Growth::Skill(pick) => {
             let options = picks.skills_for(pick);
@@ -423,7 +423,7 @@ fn grow(
         STEP,
         SlotKind::Attribute,
         key.clone(),
-        &format!("{label}, {growth}"),
+        &label,
         options,
         points.into(),
         notes,

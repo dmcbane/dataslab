@@ -108,11 +108,6 @@ pub struct Saved {
     review: Review,
 }
 
-fn opened(open: &Open<'_>) -> Answer<(PathBuf, String, Vec<Stored>)> {
-    let (path, campaign) = there(open)?;
-    Ok((path.clone(), campaign.name()?, campaign.characters()?))
-}
-
 fn there<'a>(open: &'a Open<'_>) -> Answer<&'a (PathBuf, Campaign)> {
     open.as_ref()
         .ok_or_else(|| Failure::other("No campaign is open"))
@@ -125,8 +120,7 @@ fn nothing_open(open: &Open<'_>) -> Answer<()> {
     }
 }
 
-fn listed(open: &Open<'_>, content: &Content) -> Answer<OpenCampaign> {
-    let (path, name, characters) = opened(open)?;
+fn listed((path, campaign): &(PathBuf, Campaign), content: &Content) -> Answer<OpenCampaign> {
     let line = |stored: Stored| {
         let (creation, problem) = match stored.creation {
             Ok(creation) => (creation, None),
@@ -151,9 +145,20 @@ fn listed(open: &Open<'_>, content: &Content) -> Answer<OpenCampaign> {
     };
     Ok(OpenCampaign {
         path: path.display().to_string(),
-        name,
-        characters: characters.into_iter().map(line).collect(),
+        name: campaign.name()?,
+        characters: campaign.characters()?.into_iter().map(line).collect(),
     })
+}
+
+/// Only keeps a campaign open that can be shown. The screens couldn't close any other.
+fn show(
+    open: &mut Open<'_>,
+    campaign: (PathBuf, Campaign),
+    content: &Content,
+) -> Answer<OpenCampaign> {
+    let shown = listed(&campaign, content)?;
+    **open = Some(campaign);
+    Ok(shown)
 }
 
 fn draft(stored: Stored, content: &Content) -> Answer<Draft> {
@@ -187,10 +192,9 @@ fn content(desk: State<'_, Desk>) -> Content {
 #[tauri::command(async)]
 fn current_campaign(desk: State<'_, Desk>) -> Answer<Option<OpenCampaign>> {
     let open = desk.lock();
-    match *open {
-        Some(_) => listed(&open, &desk.content).map(Some),
-        None => Ok(None),
-    }
+    open.as_ref()
+        .map(|open| listed(open, &desk.content))
+        .transpose()
 }
 
 #[tauri::command(async)]
@@ -199,8 +203,7 @@ fn create_campaign(desk: State<'_, Desk>, path: PathBuf, name: String) -> Answer
     nothing_open(&open)?;
     let path = with_extension(&path);
     let campaign = Campaign::create(&path, name.trim())?;
-    *open = Some((path, campaign));
-    listed(&open, &desk.content)
+    show(&mut open, (path, campaign), &desk.content)
 }
 
 #[tauri::command(async)]
@@ -208,8 +211,7 @@ fn open_campaign(desk: State<'_, Desk>, path: PathBuf) -> Answer<OpenCampaign> {
     let mut open = desk.lock();
     nothing_open(&open)?;
     let campaign = Campaign::open(&path)?;
-    *open = Some((path, campaign));
-    listed(&open, &desk.content)
+    show(&mut open, (path, campaign), &desk.content)
 }
 
 #[tauri::command(async)]
@@ -249,8 +251,9 @@ fn save_character(
 #[tauri::command(async)]
 fn delete_character(desk: State<'_, Desk>, id: i64, revision: i64) -> Answer<OpenCampaign> {
     let open = desk.lock();
-    there(&open)?.1.delete(id, revision)?;
-    listed(&open, &desk.content)
+    let open = there(&open)?;
+    open.1.delete(id, revision)?;
+    listed(open, &desk.content)
 }
 
 /// Everything but the window, so tests can use it without one.

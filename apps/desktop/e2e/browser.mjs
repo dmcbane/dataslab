@@ -200,6 +200,23 @@ export async function launch(profile) {
         found?.click();
         return !!found;
       }, label),
+    /** Press keys as a person does, with the cursor in the field with that label. */
+    async type(label, ...keys) {
+      await page.until(`field "${label}"`, (l) => {
+        const input = [...document.querySelectorAll("input")].find((i) => i.labels?.[0]?.textContent === l);
+        input?.focus();
+        input?.setSelectionRange(input.value.length, input.value.length);
+        return !!input;
+      }, label);
+      for (const key of keys) {
+        const code = key === "Backspace" ? 8 : key.toUpperCase().charCodeAt(0);
+        const text = key.length === 1 ? { text: key } : {};
+        await send("Input.dispatchKeyEvent", { type: "keyDown", key, windowsVirtualKeyCode: code, ...text });
+        await send("Input.dispatchKeyEvent", { type: "keyUp", key, windowsVirtualKeyCode: code });
+      }
+    },
+    valueOf: (label) =>
+      page.evaluate((l) => [...document.querySelectorAll("input")].find((i) => i.labels?.[0]?.textContent === l)?.value, label),
     async screenshot(file) {
       const { data } = await send("Page.captureScreenshot");
       writeFileSync(file, Buffer.from(data, "base64"));

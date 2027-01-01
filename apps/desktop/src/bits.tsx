@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { roll } from "./dice";
 import { messageOf } from "./saver";
 import { emphasis, explain } from "./text";
@@ -105,6 +105,8 @@ export function NumberField(props: {
 }) {
   const id = useId();
   const { min = 0, max = 255, dice } = props;
+  // Half-typed numbers stay in the field until the cursor leaves it.
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <div className="field number">
       <label htmlFor={id} className={props.hideLabel ? "unseen" : undefined}>
@@ -114,11 +116,14 @@ export function NumberField(props: {
         id={id}
         inputMode="numeric"
         autoComplete="off"
-        value={props.value ?? ""}
+        value={typed ?? props.value ?? ""}
+        onBlur={() => setTyped(null)}
         onChange={(e) => {
           const text = e.target.value.trim();
+          if (!/^\d*$/.test(text)) return;
+          setTyped(text);
           if (text === "") props.onChange(null);
-          else if (/^\d+$/.test(text) && Number(text) >= min && Number(text) <= max) props.onChange(Number(text));
+          else if (Number(text) >= min && Number(text) <= max) props.onChange(Number(text));
         }}
       />
       {dice && (

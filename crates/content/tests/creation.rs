@@ -592,6 +592,32 @@ fn buying_gear() {
     );
 }
 
+/// Each has to be told from the other on the screen.
+#[test]
+fn the_same_result_twice_has_two_labels() {
+    let mut made = scholar();
+    let roll = TableRoll {
+        table: Table::Growth,
+        result: 2,
+    };
+    made.training = Some(Training::Roll {
+        rolls: vec![roll, roll, roll],
+    });
+    let review = check(&made);
+    let labels: Vec<&str> = (review.slots.iter())
+        .filter(|slot| slot.step == Step::Background)
+        .map(|slot| slot.label.as_str())
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "Roll 1, +2 mental",
+            "Roll 2, +2 mental",
+            "Roll 3, +2 mental"
+        ]
+    );
+}
+
 #[test]
 fn a_package_still_to_choose() {
     let mut made = scholar();

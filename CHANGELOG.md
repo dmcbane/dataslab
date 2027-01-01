@@ -3,6 +3,15 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2027-01-01
+
+### Fixed
+
+- The number of a bought item can be typed normally.
+- A campaign file that can't be read no longer keeps others from being opened.
+- "Leave without saving" works even when the campaign file is gone.
+- Choices from the same result rolled twice can be told apart.
+
 ## [0.1.0] - 2027-01-01
 
 The first version of the app.

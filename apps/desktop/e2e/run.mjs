@@ -22,6 +22,7 @@ await page.send("Page.addScriptToEvaluateOnNewDocument", {
           return ${JSON.stringify(file)};
         }
         if (cmd.startsWith("plugin:event|")) return 1;
+        if (window.unplugged) throw { kind: "other", message: "The disk is gone" };
         const reply = await fetch("/invoke", { method: "POST", body: JSON.stringify({ cmd, args }) });
         const value = await reply.json();
         if (!reply.ok) throw value;
@@ -209,8 +210,8 @@ const scenarios = {
     await page.tick("Roll three times");
     await page.click("Roll on Growth");
     await page.select("Roll 1, Growth table", "2.");
-    await page.select("Growth 2, +2 mental: choice 1", "Wisdom");
-    await page.select("Growth 2, +2 mental: choice 2", "Wisdom");
+    await page.select("Roll 1, +2 mental: choice 1", "Wisdom");
+    await page.select("Roll 1, +2 mental: choice 2", "Wisdom");
     await saved();
     await page.tick("Take the quick skills");
     await page.tick("Roll three times");
@@ -227,7 +228,12 @@ const scenarios = {
     await page.click("Add");
     await page.select("Buy", "Ammo, 20 rounds");
     await page.click("Add");
-    await page.fill("Ammo, 20 rounds", 2);
+    await page.type("Ammo, 20 rounds", "Backspace", "2");
+    assert.equal(await page.valueOf("Ammo, 20 rounds"), "2");
+    // What isn't a number of items changes nothing, and is gone once the cursor leaves.
+    await page.type("Ammo, 20 rounds", "Backspace");
+    await page.type("Revolver");
+    await page.until("the number to be back", () => [...document.querySelectorAll("input")].find((i) => i.labels[0]?.textContent === "Ammo, 20 rounds").value === "2");
     await page.text("230 credits");
     await status("equipment", "done");
     await shot("7-shopping");
@@ -252,6 +258,20 @@ const scenarios = {
     await saved();
     assert.equal((await characterOnDisk("Warrior")).goal, "Both");
     await back();
+  },
+
+  async "leaving works even when nothing can be saved"() {
+    await page.click("Open Expert");
+    await step("identity");
+    const before = await characterOnDisk("Expert");
+    await page.evaluate(() => void (window.unplugged = true));
+    await page.fill("Goal", "Lost");
+    await page.text("The disk is gone");
+    await page.click("Leave without saving");
+    await page.text("New character");
+    await page.evaluate(() => void (window.unplugged = false));
+    await page.click("Dismiss");
+    assert.deepEqual(await characterOnDisk("Expert"), before);
   },
 
   async "deleting asks first"() {

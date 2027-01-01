@@ -268,7 +268,7 @@ fn a_better_roll_replaces_the_maximum() {
     // Level 1: 4. Level 2: 3+1 and 5+1 make 10.
     let hp = maximum_hit_points(Class::Expert, &rolls(1, &[&[3], &[3, 5]]), &[]).unwrap();
     assert_eq!(hp.value(), 10);
-    assert_eq!(hp.to_string(), "10 = 8 hit dice + 2 Constitution");
+    assert_eq!(hp.to_string(), "10 = 8 rolled + 2 Constitution");
 }
 
 #[test]
@@ -277,7 +277,7 @@ fn a_roll_that_is_not_better_adds_1() {
     for dice in [[1, 1], [2, 2]] {
         let hp = maximum_hit_points(Class::Expert, &rolls(0, &[&[4], &dice]), &[]).unwrap();
         assert_eq!(hp.value(), 5);
-        assert_eq!(hp.to_string(), "5 = 4 hit dice + 1 low roll at level 2");
+        assert_eq!(hp.to_string(), "5 = 4 rolled + 1 low roll at level 2");
     }
 }
 
@@ -289,7 +289,7 @@ fn a_penalty_counts_for_each_die_but_not_below_1() {
     assert_eq!(hp.value(), 6);
     assert_eq!(
         hp.to_string(),
-        "6 = 8 hit dice - 6 Constitution + 4 minimum of 1 a die"
+        "6 = 8 rolled - 6 Constitution + 4 minimum of 1 a die"
     );
 }
 
@@ -299,7 +299,7 @@ fn a_third_level_warrior_adds_6() {
     let hp = maximum_hit_points(Class::Warrior, &all, &[]).unwrap();
     assert_eq!(
         hp.to_string(),
-        "21 = 12 hit dice + 3 Constitution + 6 class"
+        "21 = 12 rolled + 3 Constitution + 6 class"
     );
 }
 
@@ -311,12 +311,12 @@ fn bonuses_per_level_count_like_those_of_the_class() {
     let hp = maximum_hit_points(Class::Expert, &all, &tough).unwrap();
     assert_eq!(
         hp.to_string(),
-        "9 = 6 hit dice + 2 Tough + 1 low roll at level 2"
+        "9 = 6 rolled + 2 Tough + 1 low roll at level 2"
     );
 
     let all = rolls(0, &[&[6], &[3, 2]]);
     let hp = maximum_hit_points(Class::Expert, &all, &tough).unwrap();
-    assert_eq!(hp.to_string(), "9 = 5 hit dice + 4 Tough");
+    assert_eq!(hp.to_string(), "9 = 5 rolled + 4 Tough");
 }
 
 #[test]

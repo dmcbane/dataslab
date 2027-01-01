@@ -134,8 +134,8 @@ function Section(props: {
         {open && props.children}
         {open && report.notes.length > 0 && (
           <ul className="notes">
-            {report.notes.map((note) => (
-              <NoteLine key={note.key ?? note.text} note={note} onAllow={props.onAllow} />
+            {report.notes.map((note, at) => (
+              <NoteLine key={`${at}/${note.key ?? note.text}`} note={note} onAllow={props.onAllow} />
             ))}
           </ul>
         )}

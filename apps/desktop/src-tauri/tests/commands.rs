@@ -136,6 +136,28 @@ fn an_open_campaign_is_not_pushed_aside() {
     assert_eq!(desk.fails("open_campaign", same), "other");
 }
 
+/// A file can have the right tables and still be of no use.
+#[test]
+fn a_broken_campaign_does_not_stay_open() {
+    let folder = tempfile::tempdir().unwrap();
+    let desk = Desk::new();
+    create(&desk, folder.path());
+    desk.ok("close_campaign", json!({}));
+    let good = folder.path().join("test.slab");
+    let broken = folder.path().join("broken.slab");
+    std::fs::copy(&good, &broken).unwrap();
+    let file = rusqlite::Connection::open(&broken).unwrap();
+    file.execute("DELETE FROM campaign", []).unwrap();
+    file.close().unwrap();
+
+    assert_eq!(
+        desk.fails("open_campaign", json!({"path": broken})),
+        "other"
+    );
+    assert_eq!(desk.ok("current_campaign", json!({})), Value::Null);
+    desk.ok("open_campaign", json!({"path": good}));
+}
+
 #[test]
 fn the_content_is_there() {
     let content = Desk::new().ok("content", json!({}));
