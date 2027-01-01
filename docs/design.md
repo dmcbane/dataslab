@@ -1,6 +1,6 @@
 # Dataslab: design plan
 
-Status: **draft for review**, 2027-01-01, third version. Step 1 is done. What's still open is [at the end](#open-questions).
+Status: **draft for review**, 2027-01-01, third version. Step 1 is done, step 2 has its format and loader. What's still open is [at the end](#open-questions).
 
 ## Decided
 
@@ -164,6 +164,9 @@ unusable, so content comes early here.
 | 5 | **Import.** Share links, form PDFs, Freebooter PDFs | Every sample in `vendor/characters/` is read, except scans, and its differences are listed |
 | 6 | **Play.** Hit points, System Strain, Effort, gear, ammunition, credits | A whole session can be tracked without paper |
 | 7 | **Sheets.** Print, and Markdown for an Obsidian vault | A sheet can replace one kept by hand |
+
+**So far:** step 1 is done. Step 2 has its [file format](content-format.md), loader and checks, tested with made-up content. The real content
+waits for Sine Nomine's answer before it's published.
 
 Steps 1 to 3 are the first version worth trying at the table, as 0.1.0.
 

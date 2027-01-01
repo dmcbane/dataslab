@@ -36,7 +36,7 @@ impl SkillLevel {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
 pub enum Discipline {
     Biopsionics,
     Metapsionics,

@@ -5,6 +5,7 @@
 
 mod attributes;
 mod class;
+pub mod content;
 mod encumbrance;
 mod error;
 mod hit_points;

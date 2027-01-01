@@ -1,7 +1,7 @@
-.PHONY: help test lint fmt check-wasm sheets test-sheets
+.PHONY: help test lint fmt check-wasm check-content sheets test-sheets
 
 help: ## Show this help
-	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-14s %s\n", $$1, $$2}'
 
 test: ## Run the tests
 	cargo test
@@ -15,6 +15,10 @@ fmt: ## Format the code
 
 check-wasm: ## Build the rules engine for WASM
 	cargo build -p dataslab-core --target wasm32-unknown-unknown
+
+FOLDER ?= content
+check-content: ## Check a folder of content files (FOLDER=content)
+	@cargo run --quiet -p dataslab-content --bin check-content -- "$(FOLDER)"
 
 sheets: ## Read the numbers of your own sheets in vendor/characters/ (needs uv and pdftotext)
 	uv run --no-project --with pypdf python tools/read_sheets.py

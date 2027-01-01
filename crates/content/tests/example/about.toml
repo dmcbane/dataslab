@@ -1,0 +1,14 @@
+# Made-up content for tests. None of it is from a rulebook.
+title = "The Tin Orchard"
+notice = "Invented for the tests of Dataslab."
+
+# How many entries each file has, so one that's cut short is noticed.
+[counts]
+skills = 7
+backgrounds = 1
+foci = 5
+techniques = 8
+armor = 2
+weapons = 3
+gear = 3
+packages = 1

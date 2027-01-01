@@ -2,7 +2,7 @@ use std::fmt;
 
 use crate::Error;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
 pub enum Attribute {
     Strength,
     Dexterity,

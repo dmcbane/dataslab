@@ -1,0 +1,59 @@
+[[focus]]
+name = "Thick Bark"
+kind = "combat"
+page = 3
+summary = "Hard to fell."
+
+[[focus.level]]
+summary = "More hit points, and a hide like armor."
+effects = [{ hit_points_per_level = 3 }, { innate_armor_class = { base = 12, half_level = true } }]
+
+[[focus.level]]
+summary = "Once a day, shrug off a falling branch."
+
+[[focus]]
+name = "Two Left Hands"
+kind = "combat"
+page = 3
+summary = "Dangerous to everybody nearby."
+
+[[focus.level]]
+summary = "Practised with hands or sticks."
+effects = [{ bonus_skill = ["Slap", "Poke"] }]
+
+[[focus]]
+name = "Hobbyist"
+kind = "non_combat"
+page = 3
+summary = "Very good at one thing."
+repeatable = true
+
+[[focus.level]]
+summary = "Practised in one thing."
+effects = [{ bonus_skill = "any non-combat" }]
+
+[[focus]]
+name = "Deep Roots"
+kind = "psychic"
+audience = "psychics"
+page = 4
+summary = "Calm and patient."
+
+[[focus.level]]
+summary = "More to draw on."
+effects = [{ bonus_skill = "any psychic" }, { maximum_effort = 1 }]
+
+[[focus.level]]
+summary = "Keeps learning."
+effects = [{ psychic_points_per_level = 1 }]
+
+[[focus]]
+name = "Odd Dreams"
+kind = "psychic"
+audience = "not_psychics"
+page = 4
+summary = "One small trick."
+
+[[focus.level]]
+summary = "A single technique."
+effects = [{ fixed_effort = 1 }, { lone_techniques = 1 }]

@@ -1,0 +1,69 @@
+[[technique]]
+name = "Mend Bark"
+discipline = "Biopsionics"
+level = 0
+stands_alone = true
+page = 5
+summary = "Close small wounds."
+by_level = ["A scratch.", "A cut.", "A gash.", "A limb.", "A trunk."]
+
+[[technique]]
+name = "Mend Faster"
+discipline = "Biopsionics"
+level = 1
+stands_alone = false
+page = 5
+summary = "The same in half the time."
+
+[[technique]]
+name = "Hush Others"
+discipline = "Metapsionics"
+level = 0
+stands_alone = true
+page = 5
+summary = "Notice other minds at work."
+by_level = ["One.", "Two.", "Three.", "Four.", "Five."]
+
+[[technique]]
+name = "Smell Rain"
+discipline = "Precognition"
+level = 0
+stands_alone = true
+page = 6
+summary = "Know the weather early."
+by_level = ["A minute.", "An hour.", "A day.", "A week.", "A season."]
+
+[[technique]]
+name = "Pick Apples"
+discipline = "Telekinesis"
+level = 0
+stands_alone = true
+page = 6
+summary = "Reach what's too high."
+by_level = ["One.", "A bowl.", "A basket.", "A cart.", "The tree."]
+
+[[technique]]
+name = "Shake Tree"
+discipline = "Telekinesis"
+level = 1
+stands_alone = true
+page = 6
+summary = "Get all of them at once."
+
+[[technique]]
+name = "Talk to Bees"
+discipline = "Telepathy"
+level = 0
+stands_alone = true
+page = 7
+summary = "They have much to say."
+by_level = ["A bee.", "Two bees.", "A swarm.", "A hive.", "All bees."]
+
+[[technique]]
+name = "Skip a Row"
+discipline = "Teleportation"
+level = 0
+stands_alone = true
+page = 7
+summary = "Be among the next trees."
+by_level = ["One row.", "Two rows.", "Ten rows.", "The field.", "The farm."]

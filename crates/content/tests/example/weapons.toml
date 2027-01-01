@@ -1,0 +1,44 @@
+[[weapon]]
+name = "Apple Thrower"
+page = 9
+summary = "Three apples at a time, if need be."
+kind = "ranged"
+skill = "Lob"
+attributes = ["Dexterity"]
+damage = "1d6+1"
+range = [20, 60]
+magazine = 9
+burst = true
+hit_bonus = 1
+cost = 120
+encumbrance = 1
+tech_level = 4
+
+[[weapon]]
+name = "Rolling Pin"
+page = 9
+summary = "Found in every galley."
+kind = "melee"
+skill = "Poke"
+attributes = ["Strength", "Dexterity"]
+damage = "1d4"
+shock = { points = 1, armor_class = 12 }
+cost = 2
+encumbrance = 1
+tech_level = 0
+
+[[weapon]]
+name = "Cider Cannon"
+page = 9
+summary = "Bolted to the deck."
+kind = "heavy"
+skill = "Lob"
+attributes = ["Dexterity"]
+damage = "4d10"
+range = [500, 1500]
+magazine = 5
+suppresses = true
+reload_actions = 2
+cost = 9000
+encumbrance = "mounted"
+tech_level = 4

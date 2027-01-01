@@ -1,0 +1,8 @@
+[[background]]
+name = "Orchardist"
+page = 2
+summary = "Looked after tin trees."
+free_skill = "Gardening"
+quick_skills = ["Gardening", "Juggling", "any combat"]
+growth = ["+1 any", "+2 physical", "+2 physical", "+2 mental", "Gardening", "any"]
+learning = ["Gardening", "Juggling", "Baking", "Whistling", "any combat", "Slap", "Poke", "Lob"]

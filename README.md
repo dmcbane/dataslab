@@ -3,7 +3,8 @@
 A character manager for *Stars Without Number: Revised Edition*. It's named after the in-game dataslab, the compad's larger
 sibling, and is a companion project to [personafix](https://github.com/dmcbane/personafix), which does the same for Shadowrun.
 
-> **Status: early development.** There's no app yet, only the first part of the rules engine. The plan is in [docs/design.md](docs/design.md), and how unclear
+> **Status: early development.** There's no app yet, only the first part of the rules engine and the
+> [file format](docs/content-format.md) for game content. The plan is in [docs/design.md](docs/design.md), and how unclear
 > rules are read is in [docs/rulings.md](docs/rulings.md).
 
 ## What it will do

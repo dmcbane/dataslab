@@ -1,0 +1,486 @@
+//! What game content looks like. The content itself comes from files, see the crate `dataslab-content` and
+//! `docs/content-format.md`.
+
+use std::fmt;
+use std::str::FromStr;
+
+use serde::de::{self, Deserialize, Deserializer, SeqAccess, Visitor};
+
+use crate::{Attribute, Discipline};
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Content {
+    pub title: String,
+    /// Whose content it is and how it may be used. To be shown in the app.
+    pub notice: String,
+    pub skills: Vec<Skill>,
+    pub backgrounds: Vec<Background>,
+    pub foci: Vec<Focus>,
+    pub techniques: Vec<Technique>,
+    pub armor: Vec<Armor>,
+    pub weapons: Vec<Weapon>,
+    pub gear: Vec<Gear>,
+    pub packages: Vec<Package>,
+}
+
+/// What every entry has.
+pub trait Entry {
+    fn name(&self) -> &str;
+    /// The page of the book it's from.
+    fn page(&self) -> u16;
+    fn summary(&self) -> &str;
+}
+
+macro_rules! entries {
+    ($($entry:ty),*) => {$(
+        impl Entry for $entry {
+            fn name(&self) -> &str {
+                &self.name
+            }
+            fn page(&self) -> u16 {
+                self.page
+            }
+            fn summary(&self) -> &str {
+                &self.summary
+            }
+        }
+    )*};
+}
+entries!(
+    Skill, Background, Focus, Technique, Armor, Weapon, Gear, Package
+);
+
+fn one() -> u32 {
+    1
+}
+
+// Skills
+
+/// Psychic skills aren't among them, they're [`Discipline`]s.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Skill {
+    pub name: String,
+    pub page: u16,
+    pub summary: String,
+    pub kind: SkillKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkillKind {
+    General,
+    Combat,
+}
+
+/// A skill to gain, or the choice of one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SkillPick {
+    Skill(String),
+    OneOf(Vec<String>),
+    /// Any but psychic ones.
+    Any,
+    AnyCombat,
+    /// Neither combat nor psychic.
+    AnyNonCombat,
+    AnyPsychic,
+}
+
+impl SkillPick {
+    /// The skills it mentions by name.
+    pub fn names(&self) -> &[String] {
+        match self {
+            Self::Skill(name) => std::slice::from_ref(name),
+            Self::OneOf(names) => names,
+            Self::Any | Self::AnyCombat | Self::AnyNonCombat | Self::AnyPsychic => &[],
+        }
+    }
+}
+
+impl FromStr for SkillPick {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, String> {
+        match text {
+            "any" => Ok(Self::Any),
+            "any combat" => Ok(Self::AnyCombat),
+            "any non-combat" => Ok(Self::AnyNonCombat),
+            "any psychic" => Ok(Self::AnyPsychic),
+            _ if text.starts_with("any ") => Err(format!("`{text}` isn't a kind of skill")),
+            _ => Ok(Self::Skill(text.to_owned())),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for SkillPick {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Pick;
+        impl<'de> Visitor<'de> for Pick {
+            type Value = SkillPick;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a skill, a list of skills to choose from, or `any`")
+            }
+
+            fn visit_str<E: de::Error>(self, text: &str) -> Result<SkillPick, E> {
+                text.parse().map_err(E::custom)
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut list: A) -> Result<SkillPick, A::Error> {
+                let mut names = Vec::new();
+                while let Some(name) = list.next_element()? {
+                    names.push(name);
+                }
+                if names.len() < 2 {
+                    return Err(de::Error::custom("a choice needs at least 2 skills"));
+                }
+                Ok(SkillPick::OneOf(names))
+            }
+        }
+        deserializer.deserialize_any(Pick)
+    }
+}
+
+// Backgrounds
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Background {
+    pub name: String,
+    pub page: u16,
+    pub summary: String,
+    pub free_skill: String,
+    /// Three, the free skill among them.
+    pub quick_skills: Vec<SkillPick>,
+    /// Results of a d6.
+    pub growth: Vec<Growth>,
+    /// Results of a d8.
+    pub learning: Vec<SkillPick>,
+}
+
+/// A result of a background's growth table.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(try_from = "String")]
+pub enum Growth {
+    /// Points for any attribute.
+    AnyAttribute(u8),
+    /// Points for Strength, Dexterity or Constitution.
+    Physical(u8),
+    /// Points for Intelligence, Wisdom or Charisma.
+    Mental(u8),
+    Skill(SkillPick),
+}
+
+impl TryFrom<String> for Growth {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        let Some(bonus) = text.strip_prefix('+') else {
+            return text.parse().map(Self::Skill);
+        };
+        let unclear = || format!("`{text}` isn't like `+1 any`, `+2 physical` or `+2 mental`");
+        let (points, attributes) = bonus.split_once(' ').ok_or_else(unclear)?;
+        let points = points.parse().map_err(|_| unclear())?;
+        match attributes {
+            "any" => Ok(Self::AnyAttribute(points)),
+            "physical" => Ok(Self::Physical(points)),
+            "mental" => Ok(Self::Mental(points)),
+            _ => Err(unclear()),
+        }
+    }
+}
+
+// Foci
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Focus {
+    pub name: String,
+    pub page: u16,
+    pub summary: String,
+    pub kind: FocusKind,
+    #[serde(default)]
+    pub audience: Audience,
+    /// Can be taken again for another skill.
+    #[serde(default)]
+    pub repeatable: bool,
+    #[serde(rename = "level")]
+    pub levels: Vec<FocusLevel>,
+}
+
+/// Decides who may take it as the free focus of their class.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FocusKind {
+    Combat,
+    NonCombat,
+    Psychic,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Audience {
+    #[default]
+    Everyone,
+    Psychics,
+    NotPsychics,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FocusLevel {
+    pub summary: String,
+    /// What the engine works out by itself. Everything else is only in the summary.
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Effect {
+    BonusSkill(SkillPick),
+    HitPointsPerLevel(i32),
+    /// Added to a psychic's maximum Effort.
+    MaximumEffort(i32),
+    /// The maximum Effort of somebody who isn't a psychic.
+    FixedEffort(i32),
+    /// Techniques for somebody who isn't a psychic.
+    LoneTechniques(u32),
+    /// Skill points a level for the discipline chosen with this focus.
+    PsychicPointsPerLevel(u32),
+    InnateArmorClass {
+        base: i32,
+        /// Adds half the character level, rounded up.
+        #[serde(default)]
+        half_level: bool,
+    },
+}
+
+// Techniques
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Technique {
+    pub name: String,
+    pub page: u16,
+    pub summary: String,
+    pub discipline: Discipline,
+    /// 0 is the core technique of the discipline.
+    pub level: u8,
+    /// Works without another technique.
+    pub stands_alone: bool,
+    /// What a core technique does at skill levels 0 to 4.
+    #[serde(default)]
+    pub by_level: Vec<String>,
+}
+
+// Equipment
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Price {
+    Credits(u32),
+    NotListed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Encumbrance {
+    Items(u32),
+    /// Too heavy to carry, for vehicles and emplacements.
+    Mounted,
+}
+
+/// Reads a whole number or the one word that may stand in its place.
+fn number_or<'de, D: Deserializer<'de>>(
+    deserializer: D,
+    word: &'static str,
+) -> Result<Option<u32>, D::Error> {
+    struct NumberOr(&'static str);
+    impl Visitor<'_> for NumberOr {
+        type Value = Option<u32>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(f, "a whole number from 0 or \"{}\"", self.0)
+        }
+
+        fn visit_i64<E: de::Error>(self, number: i64) -> Result<Self::Value, E> {
+            u32::try_from(number)
+                .map(Some)
+                .map_err(|_| E::invalid_value(de::Unexpected::Signed(number), &self))
+        }
+
+        fn visit_u64<E: de::Error>(self, number: u64) -> Result<Self::Value, E> {
+            u32::try_from(number)
+                .map(Some)
+                .map_err(|_| E::invalid_value(de::Unexpected::Unsigned(number), &self))
+        }
+
+        fn visit_str<E: de::Error>(self, text: &str) -> Result<Self::Value, E> {
+            if text == self.0 {
+                Ok(None)
+            } else {
+                Err(E::invalid_value(de::Unexpected::Str(text), &self))
+            }
+        }
+    }
+    deserializer.deserialize_any(NumberOr(word))
+}
+
+impl<'de> Deserialize<'de> for Price {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(number_or(deserializer, "not listed")?.map_or(Self::NotListed, Self::Credits))
+    }
+}
+
+impl<'de> Deserialize<'de> for Encumbrance {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(number_or(deserializer, "mounted")?.map_or(Self::Mounted, Self::Items))
+    }
+}
+
+/// Such as 2d6+1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(try_from = "String")]
+pub struct Dice {
+    pub count: u32,
+    pub sides: u32,
+    pub bonus: u32,
+}
+
+impl TryFrom<String> for Dice {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        let number = |part: &str| part.parse::<u32>().ok();
+        let read = || {
+            let (count, rest) = text.split_once('d')?;
+            let (sides, bonus) = match rest.split_once('+') {
+                Some((sides, bonus)) => (sides, number(bonus)?),
+                None => (rest, 0),
+            };
+            let (count, sides) = (number(count)?, number(sides)?);
+            (count > 0 && sides > 0).then_some(Self {
+                count,
+                sides,
+                bonus,
+            })
+        };
+        read().ok_or_else(|| format!("`{text}` isn't dice like `1d6` or `2d8+1`"))
+    }
+}
+
+impl fmt::Display for Dice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}d{}", self.count, self.sides)?;
+        match self.bonus {
+            0 => Ok(()),
+            bonus => write!(f, "+{bonus}"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Armor {
+    pub name: String,
+    pub page: u16,
+    pub summary: String,
+    pub armor_class: i32,
+    /// Adds 1 instead if the armor class is as good without it.
+    #[serde(default)]
+    pub shield: bool,
+    pub protection: Protection,
+    pub cost: Price,
+    pub encumbrance: Encumbrance,
+    pub tech_level: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Protection {
+    /// No help against advanced weapons.
+    Primitive,
+    Modern,
+    /// Primitive weapons and bare hands can't get through.
+    Powered,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Weapon {
+    pub name: String,
+    pub page: u16,
+    pub summary: String,
+    pub kind: WeaponKind,
+    pub skill: String,
+    /// The best of these counts.
+    pub attributes: Vec<Attribute>,
+    pub damage: Dice,
+    /// Normal and maximum range in meters.
+    pub range: Option<[u32; 2]>,
+    pub shock: Option<Shock>,
+    /// None for what's used up or needs no ammunition.
+    pub magazine: Option<u32>,
+    #[serde(default = "one")]
+    pub reload_actions: u32,
+    #[serde(default)]
+    pub burst: bool,
+    #[serde(default)]
+    pub suppresses: bool,
+    #[serde(default)]
+    pub hit_bonus: i32,
+    pub cost: Price,
+    pub encumbrance: Encumbrance,
+    pub tech_level: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WeaponKind {
+    Melee,
+    Ranged,
+    Heavy,
+}
+
+/// Damage on a miss, up to an armor class.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shock {
+    pub points: i32,
+    pub armor_class: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gear {
+    pub name: String,
+    pub page: u16,
+    pub summary: String,
+    pub cost: Price,
+    pub encumbrance: Encumbrance,
+    /// How many together have that encumbrance.
+    #[serde(default = "one")]
+    pub bundle: u32,
+    pub tech_level: u8,
+}
+
+/// Equipment to start with instead of credits.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Package {
+    pub name: String,
+    pub page: u16,
+    pub summary: String,
+    pub credits: u32,
+    pub items: Vec<PackageItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PackageItem {
+    /// The name of armor, a weapon or gear.
+    pub item: String,
+    /// What the package calls it, if it's another name.
+    pub called: Option<String>,
+    #[serde(default = "one")]
+    pub count: u32,
+}

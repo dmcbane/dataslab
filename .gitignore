@@ -1,6 +1,9 @@
 # The user's own rulebooks, art and players' character sheets. Never commit.
 /vendor/
 
+# Real game content. Stays private until Sine Nomine has answered, see docs/design.md.
+/content/
+
 /target/
 node_modules/
 dist/

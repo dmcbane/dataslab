@@ -1,0 +1,10 @@
+[[package]]
+name = "Harvest Hand"
+page = 11
+summary = "Ready for the season."
+credits = 40
+items = [
+  { item = "Padded Apron" },
+  { item = "Rolling Pin", called = "Grandmother's pin" },
+  { item = "Apples", count = 6 },
+]
