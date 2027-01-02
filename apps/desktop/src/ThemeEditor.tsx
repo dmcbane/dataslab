@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import * as api from "./api";
 import { Choice, Trouble } from "./bits";
-import { FONTS } from "./preferences";
+import { rich, t } from "./lang";
+import { FONTS, inWords } from "./preferences";
 import { COLOURS, isHex, familyOf, isInstalled, nameOfFont, type OwnTheme, problemsOf } from "./themes";
 
 /** Changes the theme that's shown, so everything around it is the preview. */
@@ -19,7 +20,7 @@ export function ThemeEditor(props: {
   return (
     <>
       <div className="field wide">
-        <label htmlFor="theme-name">Name of the theme</label>
+        <label htmlFor="theme-name">{t("Name of the theme")}</label>
         <input
           id="theme-name"
           autoFocus
@@ -31,14 +32,21 @@ export function ThemeEditor(props: {
       <FontField font={theme.font} onChange={(font) => onChange({ ...theme, font })} />
       {isInstalled(theme.font) && (
         <p>
-          In this window, only this is in it: <span className="sample" style={{ fontFamily: familyOf(theme.font) }}>Level 3, 14 of 20 hit points</span>
+          {rich("In this window, only this is in it: {sample}", {
+            sample: (
+              <span className="sample" style={{ fontFamily: familyOf(theme.font) }}>
+                {t("Level 3, 14 of 20 hit points")}
+              </span>
+            ),
+          })}
         </p>
       )}
       <div className="colours">
         {COLOURS.map(({ value, label }) => (
           <ColourField
             key={value}
-            label={label}
+            id={value}
+            label={t(label)}
             value={theme.colours[value]}
             onChange={(colour) => onChange({ ...theme, colours: { ...theme.colours, [value]: colour } })}
           />
@@ -46,28 +54,28 @@ export function ThemeEditor(props: {
       </div>
       <label className="tick">
         <input type="checkbox" checked={theme.picture} onChange={(e) => onChange({ ...theme, picture: e.target.checked })} />
-        With the picture behind it
+        {t("With the picture behind it")}
       </label>
       {theme.picture && (
-        <p className="quiet">The picture is dark. So with light panels, what's directly on the picture stays light.</p>
+        <p className="quiet">{t("The picture is dark. So with light panels, what's directly on the picture stays light.")}</p>
       )}
-      <div role="status" aria-label="What's hard to read">
+      <div role="status" aria-label={t("What's hard to read")}>
         {problems.length > 0 && (
           <>
-            <p className="warning">This may be hard to read:</p>
+            <p className="warning">{t("This may be hard to read:")}</p>
             <ul className="plain">
               {problems.map((problem) => (
                 <li key={problem}>{problem}</li>
               ))}
             </ul>
-            {props.rescued && <p>So that you can change it back, this window has the colors of the dark theme.</p>}
+            {props.rescued && <p>{t("So that you can change it back, this window has the colors of the dark theme.")}</p>}
           </>
         )}
       </div>
       <div className="row">
-        <button onClick={props.onBack}>Back to the preferences</button>
+        <button onClick={props.onBack}>{t("Back to the preferences")}</button>
         <button disabled={!changed} onClick={() => onChange(before)}>
-          Undo changes
+          {t("Undo changes")}
         </button>
       </div>
     </>
@@ -83,15 +91,15 @@ function FontField({ font, onChange }: { font: OwnTheme["font"]; onChange: (font
   const options = (names ?? []).map((name) => ({ value: `family:${name}`, label: name }));
   // It may have been uninstalled since. Until the list is there, nobody knows.
   if (isInstalled(font) && !options.some(({ value }) => value === font)) {
-    options.unshift({ value: font, label: names === null ? nameOfFont(font) : `${nameOfFont(font)} (not installed)` });
+    options.unshift({ value: font, label: names === null ? nameOfFont(font) : t("{name} (not installed)", { name: nameOfFont(font) }) });
   }
   return (
     <>
       <Choice
-        label="Font"
+        label={t("Font")}
         value={font}
-        empty="The one in the preferences"
-        options={[...FONTS, { group: "On this computer", options }]}
+        empty={t("The one in the preferences")}
+        options={[...inWords(FONTS), { group: t("On this computer"), options }]}
         onChange={(font) => onChange(font as OwnTheme["font"])}
       />
       {trouble !== null && <Trouble error={trouble} />}
@@ -100,15 +108,15 @@ function FontField({ font, onChange }: { font: OwnTheme["font"]; onChange: (font
 }
 
 /** With a picker, and its code to type or paste. */
-function ColourField({ label, value, onChange }: { label: string; value: string; onChange: (colour: string) => void }) {
+function ColourField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (colour: string) => void }) {
   const [code, setCode] = useState(value);
   useEffect(() => setCode(value), [value]);
   return (
     <div className="colour">
-      <input id={`colour-${label}`} type="color" value={value} onChange={(e) => onChange(e.target.value)} />
-      <label htmlFor={`colour-${label}`}>{label}</label>
+      <input id={`colour-${id}`} type="color" value={value} onChange={(e) => onChange(e.target.value)} />
+      <label htmlFor={`colour-${id}`}>{label}</label>
       <input
-        aria-label={`Code of ${label}`}
+        aria-label={t("Code of {color}", { color: label })}
         aria-invalid={!isHex(code)}
         autoComplete="off"
         spellCheck={false}

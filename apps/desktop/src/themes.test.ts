@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { contrast } from "./colours.ts";
+import { use } from "./lang/words.ts";
 import { COLOURS, type Colours, copyOf, familyOf, isUsable, type OwnTheme, parseOwn, problemsOf, propertiesOf } from "./themes.ts";
 
 const night: Colours = {
@@ -124,4 +125,13 @@ test("with some colours, the preferences couldn't be used to change them back", 
   // Buttons have this one under the mouse.
   assert.ok(!isUsable({ ...night, accent: night.panel }));
   assert.ok(!isUsable({ ...night, "on-accent": night.bad }));
+});
+
+test("a copy is called one in every language", () => {
+  use("de", { "{name} (copy)": "Kopie von {name}", "{name} (copy {n})": "Kopie {n} von {name}" });
+  const first = copyOf("Dunkel", look, []);
+  const second = copyOf(first.name, look, [first]);
+  const third = copyOf(second.name, look, [first, second]);
+  use("en", {});
+  assert.deepEqual([first.name, second.name, third.name], ["Kopie von Dunkel", "Kopie 2 von Dunkel", "Kopie 3 von Dunkel"]);
 });

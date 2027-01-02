@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { language, t } from "./lang/words";
 import type { Action } from "./types/Action";
 import type { Checked } from "./types/Checked";
 import type { Claim } from "./types/Claim";
@@ -19,7 +20,7 @@ import type { SheetKind } from "./types/SheetKind";
 import type { Start } from "./types/Start";
 import type { Step } from "./types/Step";
 
-const filters = [{ name: "Dataslab campaign", extensions: ["slab"] }];
+const filters = () => [{ name: t("Dataslab campaign"), extensions: ["slab"] }];
 
 export const content = () => invoke<Content>("content");
 export const currentCampaign = () => invoke<OpenCampaign | null>("current_campaign");
@@ -44,9 +45,9 @@ export const deleteCharacter = (id: number, revision: number) =>
 
 /** Opens it in the computer's own program for PDFs. Answers with the letters that it can't show. */
 export const printSheet = (id: number, paper: Paper, texts: boolean) =>
-  invoke<string>("print_sheet", { id, paper, texts });
+  invoke<string>("print_sheet", { id, paper, texts, language: language() });
 export const saveSheet = (id: number, path: string, kind: SheetKind, texts: boolean) =>
-  invoke<SavedSheet>("save_sheet", { id, path, kind, texts });
+  invoke<SavedSheet>("save_sheet", { id, path, kind, texts, language: language() });
 
 /** Neither keeps anything of what it reads. */
 export const readSheet = (path: string) => invoke<Import>("read_sheet", { path });
@@ -64,20 +65,20 @@ const suggested = (name: string) => invoke<string>("suggested", { name });
 
 /** `null` if the dialog was cancelled. */
 export const askWhereToSave = async (name: string) =>
-  save({ title: "New campaign", defaultPath: await suggested(name), filters });
+  save({ title: t("New campaign"), defaultPath: await suggested(name), filters: filters() });
 export const askWhereToSaveSheet = async (name: string, kind: "pdf" | "md") =>
   save({
-    title: kind === "pdf" ? "Save the sheet as PDF" : "Save the sheet as a note",
+    title: t(kind === "pdf" ? "Save the sheet as PDF" : "Save the sheet as a note"),
     defaultPath: await suggested(`${name}.${kind}`),
     filters: [kind === "pdf" ? { name: "PDF", extensions: ["pdf"] } : { name: "Markdown", extensions: ["md"] }],
   });
-export const askWhatToOpen = () => open({ title: "Open a campaign", multiple: false, directory: false, filters });
+export const askWhatToOpen = () => open({ title: t("Open a campaign"), multiple: false, directory: false, filters: filters() });
 export const askForSheet = () =>
   open({
-    title: "Import a character sheet",
+    title: t("Import a character sheet"),
     multiple: false,
     directory: false,
-    filters: [{ name: "Character sheet", extensions: ["pdf", "PDF"] }],
+    filters: [{ name: t("Character sheet"), extensions: ["pdf", "PDF"] }],
   });
 
 /** Asks before the window closes. Returns how to stop asking. */

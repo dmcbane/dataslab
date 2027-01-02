@@ -32,7 +32,7 @@ fn status(review: &Review, step: Step) -> Status {
 
 fn notes(review: &Review, step: Step) -> Vec<&str> {
     let report = review.steps.iter().find(|s| s.step == step).unwrap();
-    report.notes.iter().map(|note| note.text.as_str()).collect()
+    report.notes.iter().map(|note| &*note.text).collect()
 }
 
 fn skills(review: &Review) -> Vec<(&str, u8)> {
@@ -607,7 +607,7 @@ fn the_same_result_twice_has_two_labels() {
     let review = check(&made);
     let labels: Vec<&str> = (review.slots.iter())
         .filter(|slot| slot.step == Step::Background)
-        .map(|slot| slot.label.as_str())
+        .map(|slot| &*slot.label)
         .collect();
     assert_eq!(
         labels,

@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::content::{Ammunition, Content, Encumbrance, Gear, Weapon};
 use crate::creation::review::Owned;
-use crate::{EncumbranceLevel, Load, Score, carrying};
+use crate::said::{Said, book};
+use crate::{EncumbranceLevel, Load, Score, carrying, say, say_n};
 
 /// What's tracked once gear has changed during play.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -202,21 +203,21 @@ pub(crate) fn load(things: &[Thing], content: &Content) -> Load {
 pub(super) struct Hands<'a> {
     pub own: Belongings,
     pub content: &'a Content,
-    pub against: Vec<String>,
+    pub against: Vec<Said>,
 }
 
 impl Hands<'_> {
-    fn at(&self, id: u32) -> Result<usize, String> {
+    fn at(&self, id: u32) -> Result<usize, Said> {
         let found = self.own.things.iter().position(|thing| thing.id == id);
-        found.ok_or_else(|| "That isn't there anymore".into())
+        found.ok_or_else(|| say!("That isn't there anymore"))
     }
 
-    pub fn shown(&self, id: u32) -> Result<String, String> {
+    pub fn shown(&self, id: u32) -> Result<String, Said> {
         Ok(self.own.things[self.at(id)?].shown().to_owned())
     }
 
     /// Puts something down, on top of the same if that's there.
-    fn put(&mut self, mut thing: Thing) -> Result<(), String> {
+    fn put(&mut self, mut thing: Thing) -> Result<(), Said> {
         let content = self.content;
         let box_of = thing.gear(content).and_then(|gear| gear.rounds);
         let same = (self.own.things.iter_mut())
@@ -230,14 +231,14 @@ impl Hands<'_> {
             }
             (Some(same), None) => {
                 let count = same.count.checked_add(thing.count);
-                same.count = count.ok_or("That's too many")?;
+                same.count = count.ok_or_else(|| say!("That's too many"))?;
             }
             (None, _) => {
                 let taken = self.own.things.iter().any(|other| other.id == thing.id);
                 if thing.id == 0 || taken {
                     let last = self.own.things.iter().map(|other| other.id).max();
                     let next = last.unwrap_or(0).checked_add(1);
-                    thing.id = next.ok_or("There's no room for more things")?;
+                    thing.id = next.ok_or_else(|| say!("There's no room for more things"))?;
                 }
                 self.own.things.push(thing);
             }
@@ -246,14 +247,18 @@ impl Hands<'_> {
     }
 
     /// Takes some away. Of ammunition, the open box goes last.
-    pub fn take(&mut self, id: u32, count: u32) -> Result<Thing, String> {
+    pub fn take(&mut self, id: u32, count: u32) -> Result<Thing, Said> {
         let at = self.at(id)?;
         let thing = &mut self.own.things[at];
         if count == 0 {
-            return Err("0 of something is nothing".into());
+            return Err(say!("0 of something is nothing"));
         }
         let Some(rest) = thing.count.checked_sub(count) else {
-            return Err(format!("There are only {} {}", thing.count, thing.shown()));
+            return Err(say!(
+                "There are only {count} {thing}",
+                count = thing.count,
+                thing = book(thing.shown())
+            ));
         };
         if rest == 0 {
             return Ok(self.own.things.remove(at));
@@ -267,18 +272,18 @@ impl Hands<'_> {
         })
     }
 
-    pub fn add(&mut self, thing: Thing) -> Result<(), String> {
+    pub fn add(&mut self, thing: Thing) -> Result<(), Said> {
         if thing.count == 0 {
-            return Err("0 of something is nothing".into());
+            return Err(say!("0 of something is nothing"));
         }
         if thing.name.trim().is_empty() {
-            return Err("What is it?".into());
+            return Err(say!("What is it?"));
         }
         self.carried(&thing)?;
         self.put(thing)
     }
 
-    pub fn move_to(&mut self, id: u32, count: u32, place: Place) -> Result<(), String> {
+    pub fn move_to(&mut self, id: u32, count: u32, place: Place) -> Result<(), Said> {
         let thing = Thing {
             place,
             ..self.take(id, count)?
@@ -287,9 +292,9 @@ impl Hands<'_> {
         self.put(thing)
     }
 
-    fn carried(&self, thing: &Thing) -> Result<(), String> {
+    fn carried(&self, thing: &Thing) -> Result<(), Said> {
         if thing.place != Place::Elsewhere && thing.items(self.content).is_none() {
-            return Err(format!("Nobody can carry {}", thing.shown()));
+            return Err(say!("Nobody can carry {name}", name = book(thing.shown())));
         }
         Ok(())
     }
@@ -300,27 +305,30 @@ impl Hands<'_> {
         let too_much = carrying(strength, now).level == EncumbranceLevel::TooMuch;
         if too_much && (now.readied > before.readied || now.stowed > before.stowed) {
             self.against
-                .push("That's more than they can carry at all".into());
+                .push(say!("That's more than they can carry at all"));
         }
     }
 
-    pub fn pay(&mut self, change: i64) -> Result<(), String> {
+    pub fn pay(&mut self, change: i64) -> Result<(), Said> {
         let after = self.own.credits.checked_add(change);
-        self.own.credits = after.ok_or("Nobody has that many credits")?;
+        self.own.credits = after.ok_or_else(|| say!("Nobody has that many credits"))?;
         if self.own.credits < 0 && change < 0 {
-            self.against
-                .push(format!("There are {} credits missing", -self.own.credits));
+            self.against.push(say_n!(
+                -self.own.credits,
+                "There is {n} credit missing",
+                "There are {n} credits missing"
+            ));
         }
         Ok(())
     }
 
     /// The place of one weapon with a magazine, off its stack, and the size of that.
-    fn gun(&mut self, id: u32) -> Result<(usize, u32), String> {
+    fn gun(&mut self, id: u32) -> Result<(usize, u32), Said> {
         let at = self.at(id)?;
         let thing = &self.own.things[at];
         let magazine = thing.weapon(self.content).and_then(|w| w.magazine);
         let Some(magazine) = magazine else {
-            return Err(format!("{} has no magazine", thing.shown()));
+            return Err(say!("{name} has no magazine", name = book(thing.shown())));
         };
         if thing.count == 1 {
             return Ok((at, magazine));
@@ -329,7 +337,7 @@ impl Hands<'_> {
         let last = self.own.things.iter().map(|other| other.id).max();
         let next = last.unwrap_or(0).checked_add(1);
         let rest = Thing {
-            id: next.ok_or("There's no room for more things")?,
+            id: next.ok_or_else(|| say!("There's no room for more things"))?,
             count: thing.count - 1,
             ..thing.clone()
         };
@@ -339,37 +347,46 @@ impl Hands<'_> {
     }
 
     /// Returns how many are left.
-    pub fn fire(&mut self, id: u32, shots: u32) -> Result<u32, String> {
+    pub fn fire(&mut self, id: u32, shots: u32) -> Result<u32, Said> {
         let (at, magazine) = self.gun(id)?;
         let thing = &mut self.own.things[at];
         let there = thing.left.unwrap_or(magazine).min(magazine);
         let Some(left) = there.checked_sub(shots) else {
             return Err(match there {
-                0 => format!("{} is empty", thing.shown()),
-                _ => format!("{} has only {there} left, not {shots}", thing.shown()),
+                0 => say!("{name} is empty", name = book(thing.shown())),
+                _ => say!(
+                    "{name} has only {there} left, not {shots}",
+                    name = book(thing.shown()),
+                    there,
+                    shots
+                ),
             });
         };
         thing.left = Some(left);
         let mounted = thing.items(self.content).is_none();
         if thing.place != Place::Readied && !mounted {
-            let text = format!("{} isn't Readied", thing.shown());
+            let text = say!("{name} isn't Readied", name = book(thing.shown()));
             self.against.push(text);
         }
         Ok(left)
     }
 
-    pub fn set_left(&mut self, id: u32, left: u32) -> Result<(), String> {
+    pub fn set_left(&mut self, id: u32, left: u32) -> Result<(), Said> {
         let (at, magazine) = self.gun(id)?;
         let thing = &mut self.own.things[at];
         if left > magazine {
-            return Err(format!("{} holds only {magazine}", thing.shown()));
+            return Err(say!(
+                "{name} holds only {magazine}",
+                name = book(thing.shown()),
+                magazine
+            ));
         }
         thing.left = (left < magazine).then_some(left);
         Ok(())
     }
 
     /// Returns what was done.
-    pub fn reload(&mut self, id: u32) -> Result<String, String> {
+    pub fn reload(&mut self, id: u32) -> Result<Said, Said> {
         let content = self.content;
         let (at, magazine) = self.gun(id)?;
         let gun = self.own.things[at].clone();
@@ -377,16 +394,24 @@ impl Hands<'_> {
         let left = gun.left.unwrap_or(magazine).min(magazine);
         let missing = magazine - left;
         if missing == 0 {
-            return Err(format!("{name} is full"));
+            return Err(say!("{name} is full", name = book(name)));
         }
         let weapon = gun.weapon(content).expect("only weapons have a magazine");
         match &weapon.ammunition {
-            None => Err(format!("The rules don't say what {name} fires")),
+            None => Err(say!(
+                "The rules don't say what {name} fires",
+                name = book(name)
+            )),
             Some(Ammunition::Credits(each)) => {
                 let cost = i64::from(*each) * i64::from(missing);
                 self.pay(-cost)?;
                 self.own.things[at].left = None;
-                Ok(format!("{name} reloaded for {cost} credits"))
+                Ok(say_n!(
+                    cost,
+                    "{name} reloaded for {n} credit",
+                    "{name} reloaded for {n} credits",
+                    name = book(name)
+                ))
             }
             Some(Ammunition::Item(item)) => {
                 let cell = (content.gear.iter()).any(|g| g.name == *item && g.rechargeable);
@@ -395,13 +420,21 @@ impl Hands<'_> {
                     false => self.load_rounds(item, missing)?,
                 };
                 if found == 0 {
-                    return Err(format!("There's no {item} at hand or stowed"));
+                    return Err(say!(
+                        "There's no {item} at hand or stowed",
+                        item = book(item)
+                    ));
                 }
                 let now = if cell { magazine } else { left + found };
                 // Swapping may have moved it.
                 let at = self.at(id)?;
                 self.own.things[at].left = (now < magazine).then_some(now);
-                Ok(format!("{name} reloaded: {now} of {magazine}"))
+                Ok(say!(
+                    "{name} reloaded: {now} of {magazine}",
+                    name = book(name),
+                    now,
+                    magazine
+                ))
             }
         }
     }
@@ -420,7 +453,7 @@ impl Hands<'_> {
     }
 
     /// One cell for another. The spent one is kept to be recharged.
-    fn swap(&mut self, item: &str) -> Result<u32, String> {
+    fn swap(&mut self, item: &str) -> Result<u32, Said> {
         let Some(id) = self.supply(item) else {
             return Ok(0);
         };
@@ -431,14 +464,14 @@ impl Hands<'_> {
     }
 
     /// Returns how many there were, up to what's missing.
-    fn load_rounds(&mut self, item: &str, missing: u32) -> Result<u32, String> {
+    fn load_rounds(&mut self, item: &str, missing: u32) -> Result<u32, Said> {
         let mut found = 0;
         while found < missing {
             let Some(id) = self.supply(item) else { break };
             let at = self.at(id)?;
             let of = (self.own.things[at].gear(self.content)).and_then(|gear| gear.rounds);
             let (Some(of), Some(there)) = (of, self.own.things[at].rounds(self.content)) else {
-                return Err(format!("{item} has no loose rounds"));
+                return Err(say!("{item} has no loose rounds", item = book(item)));
             };
             let taken = there.min(u64::from(missing - found));
             found += taken as u32;
@@ -453,14 +486,17 @@ impl Hands<'_> {
         Ok(found)
     }
 
-    pub fn recharge(&mut self, id: u32) -> Result<(), String> {
+    pub fn recharge(&mut self, id: u32) -> Result<(), Said> {
         let at = self.at(id)?;
         let thing = &self.own.things[at];
         if !thing.gear(self.content).is_some_and(|g| g.rechargeable) {
-            return Err(format!("{} can't be recharged", thing.shown()));
+            return Err(say!(
+                "{name} can't be recharged",
+                name = book(thing.shown())
+            ));
         }
         if thing.left.is_none() {
-            return Err(format!("{} is full", thing.shown()));
+            return Err(say!("{name} is full", name = book(thing.shown())));
         }
         let mut cell = self.own.things.remove(at);
         cell.left = None;
@@ -468,8 +504,8 @@ impl Hands<'_> {
     }
 }
 
-fn boxes(rounds: u64, of: u32) -> Result<u32, String> {
-    u32::try_from(rounds.div_ceil(of.into())).map_err(|_| "That's too many".into())
+fn boxes(rounds: u64, of: u32) -> Result<u32, Said> {
+    u32::try_from(rounds.div_ceil(of.into())).map_err(|_| say!("That's too many"))
 }
 
 /// What's in the open box, if there's one.

@@ -4,6 +4,7 @@
 //! file would run on our own statements. Only the choices and rolls of a character are stored, or what a
 //! sheet said, and what happened to it since. Everything else is worked out again each time.
 
+use std::fmt;
 use std::fs::OpenOptions;
 use std::io::ErrorKind;
 use std::mem::discriminant;
@@ -11,6 +12,8 @@ use std::path::{Path, PathBuf};
 
 use dataslab_core::advance::{Character, Event, Start};
 use dataslab_core::play::Played;
+use dataslab_core::said::Said;
+use dataslab_core::say;
 use rusqlite::config::DbConfig;
 use rusqlite::{
     Connection, ErrorCode, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
@@ -32,43 +35,94 @@ const CREATION_FORMAT: i64 = 1;
 const SNAPSHOT_FORMAT: i64 = 2;
 /// Of a stored [`Event`].
 const EVENT_FORMAT: i64 = 1;
-/// Of a stored [`Played`].
-const PLAY_FORMAT: i64 = 1;
+/// Of a stored [`Played`]. The first one had its texts in English only, and is read as well.
+const PLAY_FORMAT: i64 = 2;
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug)]
 pub enum Error {
-    #[error("There's no file {}", .0.display())]
     Missing(PathBuf),
-    #[error("{} exists already", .0.display())]
     Exists(PathBuf),
-    #[error("{} isn't a Dataslab campaign", .0.display())]
     NotACampaign(PathBuf),
-    #[error("The campaign was made with a newer version of Dataslab")]
     Newer,
-    #[error("The campaign file has been changed by another program, so it isn't safe to open")]
     OtherSchema,
-    #[error("This character isn't in the campaign anymore")]
     NoCharacter,
-    #[error("The character has been changed elsewhere in the meantime")]
     ChangedElsewhere,
-    #[error(
-        "While there are levels after the first, only name and goal can change. Undo them first"
-    )]
     Locked,
-    #[error(
-        "The gear has changed during play, so what the character began with can't change anymore"
-    )]
     GearLocked,
-    #[error("A character that was made here can't be replaced by one from a sheet, or the reverse")]
     OtherKind,
-    #[error("The character can't be read: {0}")]
-    Unreadable(String),
-    #[error("The character can't be stored: {0}")]
-    Unwritable(#[from] serde_json::Error),
-    #[error("{}: {}", .0.display(), .1)]
+    Unreadable(Said),
+    Unwritable(serde_json::Error),
     File(PathBuf, std::io::Error),
-    #[error("The campaign file doesn't work: {0}")]
-    Database(#[from] rusqlite::Error),
+    Database(rusqlite::Error),
+}
+
+impl Error {
+    pub fn said(&self) -> Said {
+        match self {
+            Self::Missing(path) => say!("There's no file {path}", path = shown(path)),
+            Self::Exists(path) => say!("{path} exists already", path = shown(path)),
+            Self::NotACampaign(path) => {
+                say!("{path} isn't a Dataslab campaign", path = shown(path))
+            }
+            Self::Newer => say!("The campaign was made with a newer version of Dataslab"),
+            Self::OtherSchema => say!(
+                "The campaign file has been changed by another program, so it isn't safe to open"
+            ),
+            Self::NoCharacter => say!("This character isn't in the campaign anymore"),
+            Self::ChangedElsewhere => {
+                say!("The character has been changed elsewhere in the meantime")
+            }
+            Self::Locked => say!(
+                "While there are levels after the first, only name and goal can change. Undo them first"
+            ),
+            Self::GearLocked => say!(
+                "The gear has changed during play, so what the character began with can't change anymore"
+            ),
+            Self::OtherKind => say!(
+                "A character that was made here can't be replaced by one from a sheet, or the reverse"
+            ),
+            Self::Unreadable(why) => say!("The character can't be read: {why}", why),
+            Self::Unwritable(why) => {
+                say!(
+                    "The character can't be stored: {why}",
+                    why = why.to_string()
+                )
+            }
+            Self::File(path, why) => {
+                say!("{path}: {why}", path = shown(path), why = why.to_string())
+            }
+            Self::Database(why) => {
+                say!(
+                    "The campaign file doesn't work: {why}",
+                    why = why.to_string()
+                )
+            }
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.said())
+    }
+}
+
+impl std::error::Error for Error {}
+
+impl From<serde_json::Error> for Error {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Unwritable(error)
+    }
+}
+
+impl From<rusqlite::Error> for Error {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+fn shown(path: &Path) -> String {
+    path.display().to_string()
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -85,7 +139,7 @@ pub struct Stored {
     /// Goes up with every change. Saving needs the one that was read.
     pub revision: i64,
     /// Or why it can't be read.
-    pub character: std::result::Result<Character, String>,
+    pub character: std::result::Result<Character, Said>,
 }
 
 impl Campaign {
@@ -316,8 +370,12 @@ fn read(connection: &Connection, id: i64) -> Result<Stored> {
         };
         Ok(Character {
             start,
-            events: complete(&events, EVENT_FORMAT, "event")?,
-            play: complete(&play, PLAY_FORMAT, "deed")?,
+            events: complete(&events, EVENT_FORMAT, |number| {
+                say!("event {number} of its history is missing", number)
+            })?,
+            play: complete(&play, PLAY_FORMAT, |number| {
+                say!("deed {number} of its history is missing", number)
+            })?,
         })
     };
     Ok(Stored {
@@ -334,25 +392,22 @@ type Row = (i64, i64, String);
 fn complete<T: serde::de::DeserializeOwned>(
     rows: &[Row],
     known: i64,
-    what: &str,
-) -> std::result::Result<Vec<T>, String> {
+    missing: fn(i64) -> Said,
+) -> std::result::Result<Vec<T>, Said> {
     (rows.iter().zip(1..))
         .map(|((number, format, text), expected)| {
             if *number != expected {
-                return Err(format!("{what} {expected} of its history is missing"));
+                return Err(missing(expected));
             }
-            parsed(*format == known, text)
+            parsed((1..=known).contains(format), text)
         })
         .collect()
 }
 
-fn parsed<T: serde::de::DeserializeOwned>(
-    known: bool,
-    text: &str,
-) -> std::result::Result<T, String> {
+fn parsed<T: serde::de::DeserializeOwned>(known: bool, text: &str) -> std::result::Result<T, Said> {
     match known {
-        true => serde_json::from_str(text).map_err(|e| e.to_string()),
-        false => Err("it was made with a newer version of Dataslab".into()),
+        true => serde_json::from_str(text).map_err(|e| Said::untranslated(e.to_string())),
+        false => Err(say!("it was made with a newer version of Dataslab")),
     }
 }
 

@@ -12,7 +12,8 @@ use crate::advance::{Character, replay, unfinished};
 use crate::content::{Content, WeaponKind};
 use crate::creation::Sheet;
 use crate::creation::sheet::State;
-use crate::{Attribute, Carrying, Score};
+use crate::said::{Arg, Joint, Said, book, k, list, word};
+use crate::{Attribute, Carrying, Score, say, say_n};
 
 use belongings::Hands;
 pub use belongings::{Belongings, Changed, Place, Thing};
@@ -21,6 +22,7 @@ pub(crate) use belongings::{load, placed};
 /// An entry of [`Character::play`]. They're only ever added.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
+#[expect(clippy::large_enum_variant, reason = "nearly all of them are deeds")]
 pub enum Played {
     Deed(Deed),
     /// Cancels the last deed that still counts.
@@ -32,9 +34,9 @@ pub enum Played {
 #[serde(deny_unknown_fields)]
 pub struct Deed {
     /// For the log.
-    pub text: String,
+    pub text: Said,
     /// Broken rules the GM allowed.
-    pub broken: Vec<String>,
+    pub broken: Vec<Said>,
     /// Why they did.
     pub reason: Option<String>,
     pub body: Option<Body>,
@@ -213,7 +215,7 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
     pub deed: Deed,
-    pub against: Vec<String>,
+    pub against: Vec<Said>,
 }
 
 /// Everything that changes during play, as it is now.
@@ -286,8 +288,8 @@ pub struct Loaded {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Past {
-    pub text: String,
-    pub broken: Vec<String>,
+    pub text: Said,
+    pub broken: Vec<Said>,
     pub reason: Option<String>,
     pub undone: bool,
 }
@@ -350,10 +352,10 @@ struct Now {
 }
 
 impl Now {
-    fn new(character: &Character, content: &Content) -> Result<Self, String> {
+    fn new(character: &Character, content: &Content) -> Result<Self, Said> {
         let missing = unfinished(&character.start, content);
         if !missing.is_empty() {
-            return Err(missing.join(". "));
+            return Err(Said::of(list(missing, Joint::Sentences)));
         }
         let (past, _) = replay(character, content);
         let state: &State<'_> = &past.last().expect("the start is always there").state;
@@ -362,11 +364,13 @@ impl Now {
             let score = state.scores[attribute as usize].as_ref()?.value();
             Score::new(u8::try_from(score).ok()?).ok()
         };
-        let not_known = |what: &str| format!("The character's {what} isn't known");
-        let maximum = (sheet.hit_points.as_ref()).ok_or_else(|| not_known("hit points"))?;
-        let strength = score(Attribute::Strength).ok_or_else(|| not_known("Strength"))?;
-        let constitution =
-            score(Attribute::Constitution).ok_or_else(|| not_known("Constitution"))?;
+        let not_known = |what: Arg| say!("This isn't known of the character: {what}", what);
+        let maximum =
+            (sheet.hit_points.as_ref()).ok_or_else(|| not_known(word(k("hit points"))))?;
+        let strength = score(Attribute::Strength)
+            .ok_or_else(|| not_known(word(Attribute::Strength.name())))?;
+        let constitution = score(Attribute::Constitution)
+            .ok_or_else(|| not_known(word(Attribute::Constitution.name())))?;
         let deeds = character.deeds();
         Ok(Self {
             body: last(&deeds, |deed| deed.body.as_ref())
@@ -485,7 +489,7 @@ pub fn playing(character: &Character, content: &Content) -> Option<Playing> {
 }
 
 /// What an action would do. An error is something that can't be done at all.
-pub fn act(character: &Character, action: &Action, content: &Content) -> Result<Outcome, String> {
+pub fn act(character: &Character, action: &Action, content: &Content) -> Result<Outcome, Said> {
     let now = Now::new(character, content)?;
     let mut run = Run {
         body: now.body,
@@ -520,7 +524,7 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    fn act(&mut self, action: &Action) -> Result<String, String> {
+    fn act(&mut self, action: &Action) -> Result<Said, Said> {
         let before = load(&self.now.gear.things, self.hands.content);
         let strength = self.now.strength;
         match action {
@@ -535,25 +539,32 @@ impl Run<'_> {
                 self.living()?;
                 // The book doesn't say that such effects add up.
                 self.body.extra = self.body.extra.max(*points);
-                Ok(format!("{} on top for the scene", hit_points(*points)))
+                Ok(say_n!(
+                    *points,
+                    "{n} hit point on top for the scene",
+                    "{n} hit points on top for the scene"
+                ))
             }
             Action::Stabilize { item } => {
                 if self.body.health != Health::Dying {
-                    return Err("They aren't mortally wounded".into());
+                    return Err(say!("They aren't mortally wounded"));
                 }
-                let with = self.use_up(*item)?;
+                let used = self.use_up(*item)?;
                 self.body.health = Health::Frail;
                 self.body.lost = self.now.maximum;
-                Ok(format!("Stabilized{with}"))
+                Ok(match used {
+                    Some(item) => say!("Stabilized with {item}", item = book(item)),
+                    None => say!("Stabilized"),
+                })
             }
             Action::Recover => self.recover(),
             Action::Mend => {
                 if self.body.health != Health::Frail {
-                    return Err("Nobody has to be nursed back to health".into());
+                    return Err(say!("Nobody has to be nursed back to health"));
                 }
                 self.recover_to_1();
                 self.body.health = Health::Well;
-                Ok("Nursed back to health".into())
+                Ok(say!("Nursed back to health"))
             }
             Action::Strain {
                 points,
@@ -563,19 +574,19 @@ impl Run<'_> {
             Action::Commit { what, until } => self.commit(what, *until),
             Action::Release { at } => {
                 if *at >= self.reserve.committed.len() {
-                    return Err("That Effort is free already".into());
+                    return Err(say!("That Effort is free already"));
                 }
                 let freed = self.reserve.committed.remove(*at);
-                Ok(format!("Effort back{}", after(": ", &freed.what)))
+                Ok(with(say!("Effort back"), &freed.what))
             }
             Action::ExtraEffort => {
                 self.effort()?;
                 self.reserve.extra = self.reserve.extra.saturating_add(1);
-                Ok("1 more Effort for the scene".into())
+                Ok(say!("1 more Effort for the scene"))
             }
             Action::EndScene => {
                 self.end_scene();
-                Ok("End of the scene".into())
+                Ok(say!("End of the scene"))
             }
             Action::Rest { fed } => self.rest(*fed),
             Action::Correct {
@@ -587,15 +598,20 @@ impl Run<'_> {
             } => {
                 let most = self.now.maximum;
                 if *hit_points > most {
-                    return Err(format!("The maximum is {}", self::hit_points(most)));
+                    return Err(say_n!(
+                        most,
+                        "The maximum is {n} hit point",
+                        "The maximum is {n} hit points"
+                    ));
                 }
                 let can_be_0 = *health != Health::Well;
                 let can_be_more = matches!(health, Health::Well | Health::Frail);
                 if (*hit_points == 0 && !can_be_0) || (*hit_points > 0 && !can_be_more) {
-                    return Err(format!(
-                        "With {}, nobody is {}",
-                        self::hit_points(*hit_points),
-                        named(*health)
+                    return Err(say_n!(
+                        *hit_points,
+                        "With {n} hit point, nobody is {health}",
+                        "With {n} hit points, nobody is {health}",
+                        health = named(*health)
                     ));
                 }
                 self.body = Body {
@@ -605,12 +621,13 @@ impl Run<'_> {
                     strain: *strain,
                     permanent: *permanent,
                 };
-                Ok(format!(
-                    "Corrected: {} of {}, System Strain {}, {}",
-                    hit_points,
-                    self::hit_points(most),
-                    strain.saturating_add(*permanent),
-                    named(*health)
+                Ok(say_n!(
+                    most,
+                    "Corrected: {now} of {n} hit point, System Strain {strain}, {health}",
+                    "Corrected: {now} of {n} hit points, System Strain {strain}, {health}",
+                    now = hit_points,
+                    strain = strain.saturating_add(*permanent),
+                    health = named(*health)
                 ))
             }
             Action::Add {
@@ -637,25 +654,35 @@ impl Run<'_> {
                 self.hands.add(thing)?;
                 self.hands.compare_load(before, strength);
                 match price {
-                    0 => Ok(format!("Got {what}")),
+                    0 => Ok(say!("Got {what}", what)),
                     _ => {
                         self.hands.pay(-i64::from(*price))?;
-                        Ok(format!("Bought {what} for {price} credits"))
+                        Ok(say_n!(
+                            *price,
+                            "Bought {what} for {n} credit",
+                            "Bought {what} for {n} credits",
+                            what
+                        ))
                     }
                 }
             }
             Action::Use { id } => {
                 let used = self.hands.take(*id, 1)?;
-                Ok(format!("Used up {}", counted(1, used.shown())))
+                Ok(say!("Used up {what}", what = book(used.shown())))
             }
             Action::Remove { id, count, price } => {
                 let gone = self.hands.take(*id, *count)?;
                 let what = counted(*count, gone.shown());
                 match price {
-                    0 => Ok(format!("Gave up {what}")),
+                    0 => Ok(say!("Gave up {what}", what)),
                     _ => {
                         self.hands.pay(i64::from(*price))?;
-                        Ok(format!("Sold {what} for {price} credits"))
+                        Ok(say_n!(
+                            *price,
+                            "Sold {what} for {n} credit",
+                            "Sold {what} for {n} credits",
+                            what
+                        ))
                     }
                 }
             }
@@ -664,9 +691,9 @@ impl Run<'_> {
                 self.hands.move_to(*id, *count, *place)?;
                 self.hands.compare_load(before, strength);
                 Ok(match place {
-                    Place::Readied => format!("Readied {what}"),
-                    Place::Stowed => format!("Stowed {what}"),
-                    Place::Elsewhere => format!("Left {what} elsewhere"),
+                    Place::Readied => say!("Readied {what}", what),
+                    Place::Stowed => say!("Stowed {what}", what),
+                    Place::Elsewhere => say!("Left {what} elsewhere", what),
                 })
             }
             Action::Fire { id, mode } => self.fire(*id, *mode),
@@ -674,40 +701,48 @@ impl Run<'_> {
             Action::Recharge { id } => {
                 let what = self.hands.shown(*id)?;
                 self.hands.recharge(*id)?;
-                Ok(format!("{what} recharged"))
+                Ok(say!("{what} recharged", what = book(what)))
             }
             Action::Credits { change, what } => {
                 if *change == 0 {
-                    return Err("0 credits change nothing".into());
+                    return Err(say!("0 credits change nothing"));
                 }
                 self.hands.pay(*change)?;
-                Ok(format!("{change:+} credits{}", after(": ", what)))
+                Ok(with(
+                    say!("{change} credits", change = format!("{change:+}")),
+                    what,
+                ))
             }
             Action::Left { id, left } => {
                 let what = self.hands.shown(*id)?;
                 self.hands.set_left(*id, *left)?;
-                Ok(format!("Corrected: {left} in {what}"))
+                Ok(say!("Corrected: {left} in {what}", left, what = book(what)))
             }
         }
     }
 
-    fn living(&self) -> Result<(), String> {
+    fn living(&self) -> Result<(), Said> {
         match self.body.health {
-            Health::Dead => Err("The character is dead".into()),
+            Health::Dead => Err(say!("The character is dead")),
             _ => Ok(()),
         }
     }
 
-    fn hurt(&mut self, points: u32, lethal: bool) -> Result<String, String> {
+    fn hurt(&mut self, points: u32, lethal: bool) -> Result<Said, Said> {
         some(points)?;
         self.living()?;
         let absorbed = points.min(self.body.extra);
         self.body.extra -= absorbed;
         let points_left = points - absorbed;
-        let kind = if lethal { "" } else { "non-lethal " };
-        let done = format!("{points} {kind}damage");
+        let done = match lethal {
+            true => say!("{points} damage", points),
+            false => say!("{points} non-lethal damage", points),
+        };
         if points_left == 0 {
-            return Ok(format!("{done}, taken by the extra hit points"));
+            return Ok(say!(
+                "{damage}, taken by the extra hit points",
+                damage = done
+            ));
         }
         let now = self.now.hit_points();
         let health = match self.body.health {
@@ -721,40 +756,57 @@ impl Run<'_> {
         self.body.health = health;
         if health == Health::Well {
             self.body.lost = self.now.maximum.saturating_sub(left);
-            return Ok(format!("{done}, {} left", hit_points(left)));
+            return Ok(say_n!(
+                left,
+                "{damage}, {n} hit point left",
+                "{damage}, {n} hit points left",
+                damage = done
+            ));
         }
         self.body.lost = self.now.maximum;
-        Ok(format!("{done}: {}", named(health)))
+        Ok(say!(
+            "{damage}: {health}",
+            damage = done,
+            health = named(health)
+        ))
     }
 
-    fn heal(&mut self, points: u32, strain: u32, item: Option<u32>) -> Result<String, String> {
+    fn heal(&mut self, points: u32, strain: u32, item: Option<u32>) -> Result<Said, Said> {
         some(points)?;
         self.living()?;
         if self.body.health == Health::Dying {
-            return Err("They have to be stabilized first".into());
+            return Err(say!("They have to be stabilized first"));
         }
-        let with = self.use_up(item)?;
+        let used = self.use_up(item)?;
         self.add_strain(strain, false);
         let most = self.now.maximum;
         let now = self.now.hit_points().saturating_add(points).min(most);
         self.body.lost = most - now;
         // Regaining hit points ends the fragility too.
         self.body.health = Health::Well;
-        let strained = match strain {
-            0 => String::new(),
-            _ => format!(" for {strain} System Strain"),
+        let healed = match (used.map(book), strain) {
+            (None, 0) => say!("Healed {points}", points),
+            (Some(item), 0) => say!("Healed {points} with {item}", points, item),
+            (None, strain) => say!("Healed {points} for {strain} System Strain", points, strain),
+            (Some(item), strain) => say!(
+                "Healed {points} with {item} for {strain} System Strain",
+                points,
+                item,
+                strain
+            ),
         };
-        Ok(format!(
-            "Healed {points}{with}{strained}, {now} of {} left",
-            hit_points(most)
+        Ok(say_n!(
+            most,
+            "{healed}, {now} of {n} hit point left",
+            "{healed}, {now} of {n} hit points left",
+            healed,
+            now
         ))
     }
 
-    fn use_up(&mut self, item: Option<u32>) -> Result<String, String> {
-        match item {
-            Some(id) => Ok(format!(" with {}", self.hands.take(id, 1)?.shown())),
-            None => Ok(String::new()),
-        }
+    fn use_up(&mut self, item: Option<u32>) -> Result<Option<String>, Said> {
+        let Some(id) = item else { return Ok(None) };
+        Ok(Some(self.hands.take(id, 1)?.shown().to_owned()))
     }
 
     fn recover_to_1(&mut self) {
@@ -763,14 +815,14 @@ impl Run<'_> {
         }
     }
 
-    fn recover(&mut self) -> Result<String, String> {
+    fn recover(&mut self) -> Result<Said, Said> {
         match self.body.health {
             Health::Unconscious => self.body.health = Health::Well,
             Health::Frail if self.now.hit_points() == 0 => {}
-            _ => return Err("Nobody has to come round".into()),
+            _ => return Err(say!("Nobody has to come round")),
         }
         self.recover_to_1();
-        Ok("Came round after ten minutes with 1 hit point".into())
+        Ok(say!("Came round after ten minutes with 1 hit point"))
     }
 
     fn add_strain(&mut self, points: u32, permanent: bool) {
@@ -782,55 +834,59 @@ impl Run<'_> {
         let all = self.body.strain.saturating_add(self.body.permanent);
         let most = self.now.constitution;
         if points > 0 && all > most {
-            self.hands.against.push(format!(
-                "System Strain can't go above Constitution {most}, so it has no effect"
+            self.hands.against.push(say!(
+                "System Strain can't go above Constitution {most}, so it has no effect",
+                most
             ));
         }
     }
 
-    fn strain(&mut self, points: i32, permanent: bool, what: &str) -> Result<String, String> {
-        let kind = if permanent { "permanent " } else { "" };
+    fn strain(&mut self, points: i32, permanent: bool, what: &str) -> Result<Said, Said> {
         let by = points.unsigned_abs();
         match points {
-            0 => return Err("0 System Strain changes nothing".into()),
+            0 => return Err(say!("0 System Strain changes nothing")),
             1.. => self.add_strain(by, permanent),
             _ => {
                 let from = match permanent {
                     true => &mut self.body.permanent,
                     false => &mut self.body.strain,
                 };
-                *from = (from.checked_sub(by))
-                    .ok_or_else(|| format!("There isn't that much {kind}System Strain"))?;
+                *from = (from.checked_sub(by)).ok_or_else(|| match permanent {
+                    true => say!("There isn't that much permanent System Strain"),
+                    false => say!("There isn't that much System Strain"),
+                })?;
             }
         }
-        Ok(format!(
-            "{points:+} {kind}System Strain{}",
-            after(": ", what)
-        ))
+        let points = format!("{points:+}");
+        let done = match permanent {
+            true => say!("{points} permanent System Strain", points),
+            false => say!("{points} System Strain", points),
+        };
+        Ok(with(done, what))
     }
 
-    fn effort(&self) -> Result<(), String> {
+    fn effort(&self) -> Result<(), Said> {
         match self.now.effort {
             Some(_) => Ok(()),
-            None => Err("The character has no Effort".into()),
+            None => Err(say!("The character has no Effort")),
         }
     }
 
-    fn commit(&mut self, what: &str, until: Until) -> Result<String, String> {
+    fn commit(&mut self, what: &str, until: Until) -> Result<Said, Said> {
         self.effort()?;
         if self.now.free_effort() == 0 {
-            self.hands.against.push("There's no Effort left".into());
+            self.hands.against.push(say!("There's no Effort left"));
         }
         self.reserve.committed.push(Commitment {
             what: what.trim().into(),
             until,
         });
-        let long = match until {
-            Until::InUse => "while it's in use",
-            Until::Scene => "for the scene",
-            Until::Day => "for the day",
+        let done = match until {
+            Until::InUse => say!("Committed Effort while it's in use"),
+            Until::Scene => say!("Committed Effort for the scene"),
+            Until::Day => say!("Committed Effort for the day"),
         };
-        Ok(format!("Committed Effort {long}{}", after(": ", what)))
+        Ok(with(done, what))
     }
 
     fn end_scene(&mut self) {
@@ -839,10 +895,10 @@ impl Run<'_> {
         (self.reserve.committed).retain(|one| one.until != Until::Scene);
     }
 
-    fn rest(&mut self, fed: bool) -> Result<String, String> {
+    fn rest(&mut self, fed: bool) -> Result<Said, Said> {
         self.living()?;
         match self.body.health {
-            Health::Dying => return Err("They have to be stabilized first".into()),
+            Health::Dying => return Err(say!("They have to be stabilized first")),
             Health::Frail => self.recover_to_1(),
             Health::Unconscious | Health::Well => {
                 let now = self.now.hit_points().max(1).saturating_add(self.now.level);
@@ -857,67 +913,69 @@ impl Run<'_> {
             self.body.strain = self.body.strain.saturating_sub(1);
         }
         Ok(match fed {
-            true => "A night's rest".into(),
-            false => "A night's rest, hungry or sick".into(),
+            true => say!("A night's rest"),
+            false => say!("A night's rest, hungry or sick"),
         })
     }
 
-    fn fire(&mut self, id: u32, mode: Mode) -> Result<String, String> {
+    fn fire(&mut self, id: u32, mode: Mode) -> Result<Said, Said> {
         let name = self.hands.shown(id)?;
         let content = self.hands.content;
         let weapon = (self.hands.own.things.iter())
             .find(|thing| thing.id == id)
             .and_then(|thing| thing.weapon(content));
         // A burst is three rounds, and suppressing takes double the usual ammunition.
-        let (shots, can, how) = match mode {
-            Mode::Single => (1, true, ""),
-            Mode::Burst => (3, weapon.is_some_and(|w| w.burst), " in a burst"),
-            Mode::Suppress => (2, weapon.is_some_and(|w| w.suppresses), " to suppress"),
+        let (shots, can) = match mode {
+            Mode::Single => (1, true),
+            Mode::Burst => (3, weapon.is_some_and(|w| w.burst)),
+            Mode::Suppress => (2, weapon.is_some_and(|w| w.suppresses)),
         };
         let left = self.hands.fire(id, shots)?;
+        let name = book(name);
         if !can {
-            self.hands.against.push(format!("{name} can't fire{how}"));
+            self.hands.against.push(match mode {
+                Mode::Suppress => say!("{name} can't fire to suppress", name),
+                Mode::Single | Mode::Burst => say!("{name} can't fire in a burst", name),
+            });
         }
-        Ok(format!("Fired {name}{how}, {left} left"))
+        Ok(match mode {
+            Mode::Single => say!("Fired {name}, {left} left", name, left),
+            Mode::Burst => say!("Fired {name} in a burst, {left} left", name, left),
+            Mode::Suppress => say!("Fired {name} to suppress, {left} left", name, left),
+        })
     }
 }
 
-fn some(points: u32) -> Result<(), String> {
+fn some(points: u32) -> Result<(), Said> {
     match points {
-        0 => Err("0 points change nothing".into()),
+        0 => Err(say!("0 points change nothing")),
         _ => Ok(()),
     }
 }
 
-fn hit_points(points: u32) -> String {
-    match points {
-        1 => "1 hit point".into(),
-        _ => format!("{points} hit points"),
-    }
+fn named(health: Health) -> Arg {
+    word(match health {
+        Health::Well => k("up and about"),
+        Health::Unconscious => k("unconscious"),
+        Health::Dying => k("mortally wounded"),
+        Health::Frail => k("stabilized but frail"),
+        Health::Dead => k("dead"),
+    })
 }
 
-fn named(health: Health) -> &'static str {
-    match health {
-        Health::Well => "up and about",
-        Health::Unconscious => "unconscious",
-        Health::Dying => "mortally wounded",
-        Health::Frail => "stabilized but frail",
-        Health::Dead => "dead",
-    }
-}
-
-fn counted(count: u32, name: &str) -> String {
+/// Something with its number, if that isn't 1.
+pub(crate) fn counted(count: u32, name: &str) -> Said {
     match count {
-        1 => name.to_owned(),
-        _ => format!("{count} × {name}"),
+        1 => Said::of(book(name)),
+        _ => say!("{count} × {name}", count, name = book(name)),
     }
 }
 
-/// Text that may be empty, with what goes before it otherwise.
-fn after(before: &str, text: &str) -> String {
-    match text.trim() {
-        "" => String::new(),
-        text => format!("{before}{text}"),
+/// What was done, with the player's own words about it, if there are any.
+fn with(done: Said, what: &str) -> Said {
+    match what.trim() {
+        "" => done,
+        what => say!("{done}: {what}", done, what),
     }
 }
 

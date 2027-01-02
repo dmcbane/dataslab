@@ -9,6 +9,7 @@ use dataslab_core::advance::{Character, Event, Points, Start};
 use dataslab_core::content::Content;
 use dataslab_core::creation::{ClassChoice, Creation};
 use dataslab_core::document::{Document, document};
+use dataslab_core::language::Language;
 use dataslab_core::play::{Action, Place, Played, act};
 use dataslab_core::snapshot::{Belonging, KnownFocus, Snapshot};
 use made::{of_class, scholar};
@@ -30,7 +31,7 @@ fn hurt(points: u32) -> Action {
 }
 
 fn plain(character: &Character) -> Document {
-    document(character, &CONTENT, false)
+    document(character, &CONTENT, false, &Language::default())
 }
 
 fn named(name: &str) -> Character {
@@ -104,7 +105,7 @@ fn an_unfinished_character_has_blanks() {
     assert_eq!(made.name, "Unnamed character");
     assert!(made.numbers.iter().all(|number| number.value.is_none()));
     assert!(made.trackers.iter().all(|tracker| tracker.now.is_none()));
-    let note = made.to_markdown();
+    let note = made.to_markdown(&Language::default());
     let all = properties(&note);
     assert_eq!(all["ac"], Yaml::Null);
     assert_eq!(all["class"], Yaml::Null);
@@ -151,7 +152,7 @@ fn armor_and_class_abilities() {
     assert!(made.armor[1].protection.starts_with("Primitive"));
     // An Adventurer has neither class's own ability, only what the partial classes gain.
     assert!(made.abilities.is_empty());
-    let note = made.to_markdown();
+    let note = made.to_markdown(&Language::default());
     assert!(
         note.contains("| Woven Body Armor | 15 | Modern | Readied |"),
         "{note}"
@@ -161,7 +162,7 @@ fn armor_and_class_abilities() {
     assert_eq!(warrior.abilities.len(), 1);
     assert!(
         warrior
-            .to_markdown()
+            .to_markdown(&Language::default())
             .contains(&format!("- {}\n", warrior.abilities[0]))
     );
 }
@@ -196,7 +197,7 @@ fn the_rules_text_goes_as_far_as_the_character() {
         hit_points: Some(9),
         ..Snapshot::default()
     });
-    let whole = document(&made, &CONTENT, true);
+    let whole = document(&made, &CONTENT, true, &Language::default());
     assert!(whole.notice.as_ref().unwrap().contains("Kevin Crawford"));
     let read = |entry: &dataslab_core::document::Entry| {
         let pieces = entry.text.iter().flatten();
@@ -215,7 +216,7 @@ fn the_rules_text_goes_as_far_as_the_character() {
             .text
             .starts_with(&whole.foci[0].text[0][0].text)
     );
-    let note = whole.to_markdown();
+    let note = whole.to_markdown(&Language::default());
     assert!(note.contains("\n> [!abstract]- Alert 1\n> "), "{note}");
     assert!(note.contains("Kevin Crawford"));
 }
@@ -239,7 +240,7 @@ fn what_is_left_to_spend_and_the_notes() {
     };
     let made = plain(&Character::new(Start::Snapshot(snapshot)));
     assert_eq!(made.points, ["2 for anything"]);
-    let note = made.to_markdown();
+    let note = made.to_markdown(&Language::default());
     assert!(
         note.contains("\n\\- Born on a ship  \n\\# 3 cats \\| 1 \\[\\[dog\\]\\]\n"),
         "{note}"
@@ -254,7 +255,7 @@ fn what_is_left_to_spend_and_the_notes() {
 fn a_note_begins_with_what_is_looked_up_most() {
     let mut vela = named("Vela");
     play(&mut vela, hurt(4));
-    let note = plain(&vela).to_markdown();
+    let note = plain(&vela).to_markdown(&Language::default());
     assert!(
         note.contains("\n**AC: 16 | HP: 2/6 | Attack: +3 (Combat Rifle)**\n"),
         "{note}"
@@ -293,7 +294,7 @@ fn any_name_is_a_property() {
         "nel\u{85}ls\u{2028}x\u{1}",
         "ünïcode 名",
     ] {
-        let note = plain(&named(name)).to_markdown();
+        let note = plain(&named(name)).to_markdown(&Language::default());
         assert_eq!(properties(&note)["name"].as_str(), Some(name), "{note}");
     }
 }
@@ -302,7 +303,7 @@ fn any_name_is_a_property() {
 #[test]
 fn a_note_is_brought_up_to_date() {
     let mut vela = named("Vela");
-    let first = plain(&vela).to_markdown();
+    let first = plain(&vela).to_markdown(&Language::default());
     let edited = format!(
         "{}\n## Session 3\n\nMet hp: 3 pirates.\n",
         first
@@ -311,7 +312,7 @@ fn a_note_is_brought_up_to_date() {
     );
     play(&mut vela, hurt(4));
     let now = plain(&vela);
-    let updated = now.update(&edited).unwrap();
+    let updated = now.update(&edited, &Language::default()).unwrap();
     let all = properties(&updated);
     assert_eq!(all["hp"].as_i64(), Some(2));
     assert_eq!(all["tags"][0].as_str(), Some("pc"));
@@ -321,27 +322,34 @@ fn a_note_is_brought_up_to_date() {
     assert!(updated.ends_with("\n## Session 3\n\nMet hp: 3 pirates.\n"));
     assert!(updated.contains("HP: 2/6") && !updated.contains("HP: 6/6"));
     // Doing it again changes nothing.
-    assert_eq!(now.update(&updated).unwrap(), updated);
-    assert_eq!(now.update(&now.to_markdown()).unwrap(), now.to_markdown());
+    assert_eq!(now.update(&updated, &Language::default()).unwrap(), updated);
+    assert_eq!(
+        now.update(&now.to_markdown(&Language::default()), &Language::default())
+            .unwrap(),
+        now.to_markdown(&Language::default())
+    );
 }
 
 #[test]
 fn a_note_keeps_its_line_ends() {
     let vela = plain(&named("Vela"));
-    let windows = vela.to_markdown().replace('\n', "\r\n") + "Mine.\r\n";
-    assert_eq!(vela.update(&windows).unwrap(), windows);
+    let windows = vela.to_markdown(&Language::default()).replace('\n', "\r\n") + "Mine.\r\n";
+    assert_eq!(
+        vela.update(&windows, &Language::default()).unwrap(),
+        windows
+    );
 }
 
 /// Obsidian writes long or several values over several lines.
 #[test]
 fn a_property_of_several_lines_is_replaced_whole() {
     let vela = plain(&named("Vela"));
-    let note = (vela.to_markdown()).replacen(
+    let note = (vela.to_markdown(&Language::default())).replacen(
         "name: \"Vela\"\n",
         "name: >-\n  Old\n\n  name\ncolor: red\n",
         1,
     );
-    let updated = vela.update(&note).unwrap();
+    let updated = vela.update(&note, &Language::default()).unwrap();
     assert!(
         updated.starts_with("---\nname: \"Vela\"\ncolor: red\n"),
         "{updated}"
@@ -351,18 +359,18 @@ fn a_property_of_several_lines_is_replaced_whole() {
 #[test]
 fn a_note_without_properties_gets_none() {
     let vela = plain(&named("Vela"));
-    let note = vela.to_markdown();
+    let note = vela.to_markdown(&Language::default());
     let (_, body) = note[4..].split_once("\n---\n").unwrap();
-    assert_eq!(vela.update(body).unwrap(), body);
+    assert_eq!(vela.update(body, &Language::default()).unwrap(), body);
 }
 
 #[test]
 fn other_files_are_left_alone() {
     let vela = plain(&named("Vela"));
-    let note = vela.to_markdown();
+    let note = vela.to_markdown(&Language::default());
     let broken = note.replace("<!-- dataslab:end -->", "");
     for other in ["", "# My notes\n", &broken, &format!("{note}{note}")] {
-        assert!(vela.update(other).is_err(), "{other}");
+        assert!(vela.update(other, &Language::default()).is_err(), "{other}");
     }
 }
 
@@ -370,8 +378,8 @@ fn other_files_are_left_alone() {
 #[test]
 fn marks_in_a_name_are_only_text() {
     let odd = plain(&named("<!-- dataslab:end -->"));
-    let note = odd.to_markdown();
-    assert_eq!(odd.update(&note).unwrap(), note);
+    let note = odd.to_markdown(&Language::default());
+    assert_eq!(odd.update(&note, &Language::default()).unwrap(), note);
 }
 
 #[test]

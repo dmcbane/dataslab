@@ -6,6 +6,8 @@ use super::Creation;
 use super::review::{Notes, Step};
 use crate::Discipline;
 use crate::content::{Content, SkillKind, SkillPick};
+use crate::said::{Said, book};
+use crate::say;
 
 /// Something to choose. Those with a single option are already chosen and aren't listed as open.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -16,7 +18,7 @@ pub struct Slot {
     pub step: Step,
     pub kind: SlotKind,
     /// What it's from, such as a focus.
-    pub label: String,
+    pub label: Said,
     pub options: Vec<String>,
     /// How many to choose. The same one may be chosen again.
     pub count: usize,
@@ -35,12 +37,13 @@ pub enum SlotKind {
 }
 
 impl SlotKind {
-    fn one(self) -> &'static str {
+    /// That one is still to be chosen.
+    pub(crate) fn wanted(self, label: &Said) -> Said {
         match self {
-            Self::Attribute => "an attribute",
-            Self::Skill => "a skill",
-            Self::Discipline => "a discipline",
-            Self::Technique => "a technique",
+            Self::Attribute => say!("{label}: choose an attribute", label),
+            Self::Skill => say!("{label}: choose a skill", label),
+            Self::Discipline => say!("{label}: choose a discipline", label),
+            Self::Technique => say!("{label}: choose a technique", label),
         }
     }
 }
@@ -71,7 +74,7 @@ impl<'a> Picks<'a> {
         step: Step,
         kind: SlotKind,
         key: String,
-        label: &str,
+        label: Said,
         options: Vec<String>,
         count: usize,
         notes: &mut Notes,
@@ -86,10 +89,20 @@ impl<'a> Picks<'a> {
                 if self.skills.get(pick) == Some(&1) {
                     notes.missing(
                         step,
-                        format!("{pick} is already at level 1: choose another skill"),
+                        say!(
+                            "{pick} is already at level 1: choose another skill",
+                            pick = book(pick)
+                        ),
                     );
                 } else {
-                    notes.missing(step, format!("{label}: {pick} can't be chosen here"));
+                    notes.missing(
+                        step,
+                        say!(
+                            "{label}: {pick} can't be chosen here",
+                            label,
+                            pick = book(pick)
+                        ),
+                    );
                 }
             }
             let open = count - allowed.len() - other.len();
@@ -97,8 +110,8 @@ impl<'a> Picks<'a> {
                 notes.missing(
                     step,
                     match open {
-                        1 => format!("{label}: choose {}", kind.one()),
-                        _ => format!("{label}: choose {open} more"),
+                        1 => kind.wanted(&label),
+                        _ => say!("{label}: choose {open} more", label, open),
                     },
                 );
             }
@@ -109,7 +122,7 @@ impl<'a> Picks<'a> {
                 key,
                 step,
                 kind,
-                label: label.to_owned(),
+                label,
                 options,
                 count,
                 chosen: chosen.clone(),
@@ -134,7 +147,7 @@ impl<'a> Picks<'a> {
         &mut self,
         step: Step,
         key: String,
-        label: &str,
+        label: Said,
         options: Vec<String>,
         notes: &mut Notes,
     ) -> Option<String> {
@@ -143,7 +156,7 @@ impl<'a> Picks<'a> {
             false => SlotKind::Skill,
         };
         let gained = self
-            .choose(step, kind, key.clone(), label, options, 1, notes)
+            .choose(step, kind, key.clone(), label.clone(), options, 1, notes)
             .pop()?;
         match self.skills.get(&gained) {
             None => {
@@ -159,20 +172,31 @@ impl<'a> Picks<'a> {
                 if made.is_none_or(Vec::is_empty) {
                     notes.missing(
                         step,
-                        format!("{gained} is already at level 1: choose another skill instead"),
+                        say!(
+                            "{gained} is already at level 1: choose another skill instead",
+                            gained = book(&gained)
+                        ),
                     );
                     self.slots.push(Slot {
                         key,
                         step,
                         kind: SlotKind::Skill,
-                        label: format!("{label}, instead of {gained}"),
+                        label: say!(
+                            "{label}, instead of {gained}",
+                            label,
+                            gained = book(&gained)
+                        ),
                         options,
                         count: 1,
                         chosen: Vec::new(),
                     });
                 } else {
-                    let label = format!("{label}, instead of {gained}");
-                    let other = self.choose(step, SlotKind::Skill, key, &label, options, 1, notes);
+                    let label = say!(
+                        "{label}, instead of {gained}",
+                        label,
+                        gained = book(&gained)
+                    );
+                    let other = self.choose(step, SlotKind::Skill, key, label, options, 1, notes);
                     for name in other {
                         let level = self.skills.get(&name).map_or(0, |level| level + 1);
                         self.skills.insert(name, level);

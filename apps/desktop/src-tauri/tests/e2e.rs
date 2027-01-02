@@ -105,6 +105,16 @@ fn answer(mut stream: TcpStream, window: &Window, dist: &Path, policy: &str) {
 #[test]
 #[ignore = "needs Chrome, Node and the built screens: run `make test-app`"]
 fn characters_are_made_in_the_app() {
+    drive("e2e/run.mjs", "en");
+}
+
+#[test]
+#[ignore = "needs Chrome, Node and the built screens: run `make test-app`"]
+fn everything_can_be_translated() {
+    drive("e2e/run.mjs", "x-marked");
+}
+
+fn drive(script: &str, language: &str) {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     let dist = here.join("../dist");
     let config: Value =
@@ -137,11 +147,12 @@ fn characters_are_made_in_the_app() {
     let letter = sheets::form(&[("Address", "Somewhere")]);
     std::fs::write(temp.path().join("letter.pdf"), letter).unwrap();
     let result = Command::new("node")
-        .arg("e2e/run.mjs")
+        .arg(script)
         .arg(url)
         .arg(temp.path())
+        .env("E2E_LANGUAGE", language)
         .current_dir(here.join(".."))
         .status()
         .unwrap();
-    assert!(result.success(), "see the messages of run.mjs above");
+    assert!(result.success(), "see the messages of {script} above");
 }

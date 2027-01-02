@@ -3,6 +3,7 @@ import * as api from "./api";
 import { Choice, type Group, NumberField, Prose, Trouble } from "./bits";
 import { roll } from "./dice";
 import { asEvent, type Draft, earlier, isFocus, isStarted, pointsLeft, withChoice, withFocus } from "./gains";
+import { listed, said, t, tn } from "./lang";
 import { ADVANCE_STEPS } from "./names";
 import { Section } from "./Section";
 import { isFailure } from "./saver";
@@ -98,15 +99,15 @@ export function Advancement(props: {
       {trouble !== null && (
         <Trouble error={trouble}>
           {isFailure(trouble) && trouble.kind === "changed_elsewhere" && (
-            <button onClick={props.onReload}>Show the changed character</button>
+            <button onClick={props.onReload}>{t("Show the changed character")}</button>
           )}
-          <button onClick={() => setTrouble(null)}>Dismiss</button>
+          <button onClick={() => setTrouble(null)}>{t("Dismiss")}</button>
         </Trouble>
       )}
       {props.leaving && (
         <div className="trouble" role="alert">
-          <span>This isn't recorded yet.</span>
-          <button onClick={props.onStay}>Keep working on it</button>
+          <span>{t("This isn't recorded yet.")}</span>
+          <button onClick={props.onStay}>{t("Keep working on it")}</button>
           <button
             className="danger"
             onClick={() => {
@@ -116,7 +117,7 @@ export function Advancement(props: {
               go?.();
             }}
           >
-            Throw it away
+            {t("Throw it away")}
           </button>
         </div>
       )}
@@ -132,36 +133,41 @@ export function Advancement(props: {
         />
       ) : (
         <section className="panel">
-          <h2>Level {career.level}</h2>
+          <h2>{t("Level {level}", { level: career.level })}</h2>
           <p>
-            Level {next} takes {career.next_level_at} experience points in all.
+            {t("Level {next} takes {points} experience points in all.", { next, points: career.next_level_at })}
           </p>
           <PointsLeft left={left} />
-          {!finished && <p className="warning">{props.imported ? "Complete the sheet first" : "Finish level 1 first"}. Still open: {props.open.join(", ")}.</p>}
+          {!finished && <p className="warning">{t(
+            props.imported
+              ? "Complete the sheet first. Still open: {parts}."
+              : "Finish level 1 first. Still open: {parts}.",
+            { parts: listed(props.open) },
+          )}</p>}
           <div className="row">
             <button
               className="main"
               disabled={!finished || busy}
               onClick={() => void put({ dice: Array.from({ length: next }, () => null), gains: [], accepted: {} })}
             >
-              Level up to {next}
+              {t("Level up to {next}", { next })}
             </button>
             <button disabled={!finished || busy} onClick={() => void put({ dice: null, gains: [], accepted: {} })}>
-              Spend skill points
+              {t("Spend skill points")}
             </button>
             {last && !undoing && (
               <button disabled={busy} onClick={() => setUndoing(true)}>
-                Undo {last.title}
+                {t("Undo {what}", { what: said(last.title) })}
               </button>
             )}
           </div>
           {last && undoing && (
             <div className="row">
-              <span>Go back to before {last.title}? It stays in the history, but can't be brought back.</span>
+              <span>{t("Go back to before {what}? It stays in the history, but can't be brought back.", { what: said(last.title) })}</span>
               <button className="danger" disabled={busy} onClick={() => void record("undo")}>
-                Undo it
+                {t("Undo it")}
               </button>
-              <button onClick={() => setUndoing(false)}>Keep it</button>
+              <button onClick={() => setUndoing(false)}>{t("Keep it")}</button>
             </div>
           )}
         </section>
@@ -172,10 +178,10 @@ export function Advancement(props: {
 }
 
 function PointsLeft({ left }: { left: string[] }) {
-  if (left.length === 0) return <p className="quiet">No skill points to spend.</p>;
+  if (left.length === 0) return <p className="quiet">{t("No skill points to spend.")}</p>;
   return (
     <div>
-      <p>Skill points to spend:</p>
+      <p>{t("Skill points to spend:")}</p>
       <ul className="plain">
         {left.map((text) => (
           <li key={text}>{text}</li>
@@ -191,7 +197,7 @@ type Body = { plan: Plan; career: Career; content: Content; change: Change };
 function Planner(props: Body & { busy: boolean; onCancel: () => void; onRecord: () => void }) {
   const { plan, change } = props;
   const { draft, preview } = plan;
-  const title = draft.dice === null ? "Training" : `Level ${preview.level}`;
+  const title = draft.dice === null ? t("Training") : t("Level {level}", { level: preview.level });
   const [closed, setClosed] = useState<AdvanceStep[]>([]);
   return (
     <section aria-label={title} className="planner">
@@ -201,7 +207,7 @@ function Planner(props: Body & { busy: boolean; onCancel: () => void; onRecord: 
           <Section
             key={report.step}
             step={report.step}
-            title={ADVANCE_STEPS[report.step]}
+            title={t(ADVANCE_STEPS[report.step])}
             report={report}
             open={!closed.includes(report.step)}
             onToggle={() =>
@@ -221,12 +227,12 @@ function Planner(props: Body & { busy: boolean; onCancel: () => void; onRecord: 
         ))}
         <div className="row finish">
           <button className="main" disabled={!preview.ready || props.busy} onClick={props.onRecord}>
-            Record {title.toLowerCase()}
+            {draft.dice === null ? t("Record training") : t("Record level {level}", { level: preview.level })}
           </button>
           <button disabled={props.busy} onClick={props.onCancel}>
-            Cancel
+            {t("Cancel")}
           </button>
-          <small>{preview.ready ? "It can be undone later." : "Something above is still open."}</small>
+          <small>{t(preview.ready ? "It can be undone later." : "Something above is still open.")}</small>
         </div>
       </div>
     </section>
@@ -238,17 +244,19 @@ function HitPoints({ plan, change }: Body) {
   return (
     <>
       <p>
-        All {dice.length} hit dice are rolled again. The new total counts if it's higher than the one before. Otherwise that one
-        rises by 1.
+        {t(
+          "All {n} hit dice are rolled again. The new total counts if it's higher than the one before. Otherwise that one rises by 1.",
+          { n: dice.length },
+        )}
       </p>
       <button className="start" onClick={() => change(({ dice }) => ({ dice: dice && roll(dice.length, 6) }))}>
-        Roll all {dice.length}
+        {t("Roll all {n}", { n: dice.length })}
       </button>
       <div className="dice">
         {dice.map((die, at) => (
           <NumberField
             key={at}
-            label={`Die ${at + 1}`}
+            label={t("Die {n}", { n: at + 1 })}
             value={die}
             onChange={(die) => change(({ dice }) => ({ dice: dice && dice.with(at, die) }))}
           />
@@ -258,11 +266,12 @@ function HitPoints({ plan, change }: Body) {
   );
 }
 
+/** An offer is told by its English label. */
 const offered = (offers: Offer[]) =>
-  offers.map(({ label, cost, problem }) => ({
-    value: label,
-    label: [cost > 0 ? `${label}, ${cost} ${cost === 1 ? "point" : "points"}` : label, problem].filter(Boolean).join(" – "),
-  }));
+  offers.map(({ label, cost, problem }) => {
+    const what = cost > 0 ? listed([said(label), tn(cost, "{n} point", "{n} points")]) : said(label);
+    return { value: label.english, label: problem ? `${what} – ${said(problem)}` : what };
+  });
 
 function Focus({ plan, career, content, change }: Body) {
   const { gains } = plan.draft;
@@ -278,11 +287,11 @@ function Focus({ plan, career, content, change }: Body) {
   return (
     <>
       <Choice
-        label="Focus"
-        value={offer?.label ?? chosen?.name ?? null}
+        label={t("Focus")}
+        value={offer?.label.english ?? chosen?.name ?? null}
         options={offered(plan.preview.foci)}
         onChange={(label) => {
-          const to = plan.preview.foci.find((offer) => offer.label === label)?.what;
+          const to = plan.preview.foci.find((offer) => offer.label.english === label)?.what;
           change(({ gains }) => ({ gains: withFocus(gains, to && "focus" in to ? to.focus : null) }));
         }}
       />
@@ -304,7 +313,7 @@ function Slots({ slots, at, content, change }: { slots: Pick[]; at: number; cont
     return (
       <div className="slot" key={slot.key}>
         <Choice
-          label={slot.label}
+          label={said(slot.label)}
           value={slot.chosen}
           options={slot.options}
           onChange={(choice) => change(({ gains }) => ({ gains: withChoice(gains, at, slot.key, choice) }))}
@@ -321,11 +330,11 @@ function Spending({ plan, content, change }: Body) {
   const isDiscipline = (name: string) => content.techniques.some((t) => t.discipline === name);
   const of = (test: (what: Offer["what"]) => boolean) => offered(preview.offers.filter(({ what }) => test(what)));
   const groups: Group[] = [
-    { group: "Skills", options: of((what) => "skill" in what && !isDiscipline(what.skill)) },
-    { group: "Psychic skills", options: of((what) => "skill" in what && isDiscipline(what.skill)) },
-    { group: "Techniques", options: of((what) => "technique" in what) },
-    { group: "Attributes", options: of((what) => "attribute" in what) },
-    { group: "A focus from the GM", options: offered(preview.foci) },
+    { group: t("Skills"), options: of((what) => "skill" in what && !isDiscipline(what.skill)) },
+    { group: t("Psychic skills"), options: of((what) => "skill" in what && isDiscipline(what.skill)) },
+    { group: t("Techniques"), options: of((what) => "technique" in what) },
+    { group: t("Attributes"), options: of((what) => "attribute" in what) },
+    { group: t("A focus from the GM"), options: offered(preview.foci) },
   ].filter(({ options }) => options.length > 0);
   const first = draft.gains.findIndex(isFocus);
   const hasFocusStep = preview.steps.some((step) => step.step === "focus");
@@ -339,22 +348,22 @@ function Spending({ plan, content, change }: Body) {
             return (
               <li key={at}>
                 <div className="row">
-                  <span>{text}</span>
+                  <span>{said(text)}</span>
                   {at > 0 && (
                     <button
                       className="small"
-                      aria-label={`Move ${text} up`}
+                      aria-label={t("Move {what} up", { what: said(text) })}
                       onClick={() => change(({ gains }) => ({ gains: earlier(gains, at) }))}
                     >
-                      Move up
+                      {t("Move up")}
                     </button>
                   )}
                   <button
                     className="small"
-                    aria-label={`Remove ${text}`}
+                    aria-label={t("Remove {name}", { name: said(text) })}
                     onClick={() => change(({ gains }) => ({ gains: gains.toSpliced(at, 1) }))}
                   >
-                    Remove
+                    {t("Remove")}
                   </button>
                 </div>
                 {/* The first focus has its choices in its own step. */}
@@ -365,19 +374,19 @@ function Spending({ plan, content, change }: Body) {
         </ol>
       )}
       {draft.gains.length > 1 && (
-        <p className="quiet">They count in this order. A focus can lift a skill you buy before it further than your level allows.</p>
+        <p className="quiet">{t("They count in this order. A focus can lift a skill you buy before it further than your level allows.")}</p>
       )}
       <div className="row">
-        <Choice label="Learn" value={wanted} options={groups} onChange={setWanted} />
+        <Choice label={t("Learn")} value={wanted} options={groups} onChange={setWanted} />
         <button
           disabled={wanted === null}
           onClick={() => {
-            const offer = [...preview.offers, ...preview.foci].find((offer) => offer.label === wanted);
+            const offer = [...preview.offers, ...preview.foci].find((offer) => offer.label.english === wanted);
             if (offer) change(({ gains }) => ({ gains: [...gains, { what: offer.what, picks: {} }] }));
             setWanted(null);
           }}
         >
-          Add
+          {t("Add")}
         </button>
       </div>
     </>
@@ -388,20 +397,21 @@ function History({ entries }: { entries: Entry[] }) {
   if (entries.length === 0) return null;
   return (
     <section className="panel history">
-      <h2>History</h2>
+      <h2>{t("History")}</h2>
       <ol>
         {entries.toReversed().map((entry) => (
           <li key={entry.at} className={entry.undone ? "undone" : undefined}>
-            <strong>{entry.title}</strong>
-            {entry.undone && <span className="quiet"> Undone</span>}
+            <strong>{said(entry.title)}</strong>
+            {entry.undone && <span className="quiet"> {t("Undone")}</span>}
             <ul>
               {entry.lines.map((line, at) => (
-                <li key={at}>{line}</li>
+                <li key={at}>{said(line)}</li>
               ))}
               {entry.notes.map((note, at) => (
                 <li key={`note ${at}`} className={note.accepted === null ? "warning" : "allowed"}>
-                  {note.text}
-                  {note.accepted !== null && `. Allowed by the GM: ${note.accepted}`}
+                  {note.accepted === null
+                    ? said(note.text)
+                    : t("{rule}. Allowed by the GM: {reason}", { rule: said(note.text), reason: note.accepted })}
                 </li>
               ))}
             </ul>

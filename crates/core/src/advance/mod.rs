@@ -9,11 +9,12 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Attribute;
 use crate::content::Content;
 use crate::creation::{Creation, FocusChoice, Note, Sheet, Status, StepReport, review};
 use crate::play::{Played, belongings};
+use crate::said::Said;
 use crate::snapshot::{Snapshot, inspect};
+use crate::{Attribute, say};
 
 use run::Outcome;
 pub(crate) use run::Progress;
@@ -167,7 +168,7 @@ pub struct Points {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Pick {
     pub key: String,
-    pub label: String,
+    pub label: Said,
     pub options: Vec<String>,
     pub chosen: Option<String>,
 }
@@ -176,7 +177,7 @@ pub struct Pick {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct GainReport {
     /// What came of it and what it cost.
-    pub text: String,
+    pub text: Said,
     pub slots: Vec<Pick>,
 }
 
@@ -186,10 +187,10 @@ pub struct GainReport {
 pub struct Offer {
     pub what: What,
     /// Such as "Shoot-2".
-    pub label: String,
+    pub label: Said,
     pub cost: u32,
     /// Which rule it would break.
-    pub problem: Option<String>,
+    pub problem: Option<Said>,
 }
 
 /// An event that isn't recorded yet, and what would come of it.
@@ -216,8 +217,8 @@ pub struct Preview {
 pub struct Entry {
     /// Its place in [`Character::events`].
     pub at: usize,
-    pub title: String,
-    pub lines: Vec<String>,
+    pub title: Said,
+    pub lines: Vec<Said>,
     /// Broken rules, and what these rules can't make sense of.
     pub notes: Vec<Note>,
     pub undone: bool,
@@ -294,11 +295,11 @@ pub fn preview(character: &Character, event: &Event, content: &Content) -> Previ
 }
 
 /// Why an event can't be recorded. Nothing can be added to it later, so it has to be complete.
-pub fn obstacles(character: &Character, event: &Event, content: &Content) -> Vec<String> {
+pub fn obstacles(character: &Character, event: &Event, content: &Content) -> Vec<Said> {
     if matches!(event, Event::Undo) {
         return match character.has_advanced() {
             true => Vec::new(),
-            false => vec!["There's nothing to undo".into()],
+            false => vec![say!("There's nothing to undo")],
         };
     }
     let mut found = unfinished(&character.start, content);
@@ -307,28 +308,22 @@ pub fn obstacles(character: &Character, event: &Event, content: &Content) -> Vec
 }
 
 /// What the start still needs before anything can happen.
-pub(crate) fn unfinished(start: &Start, content: &Content) -> Vec<String> {
-    let (mut found, unfinished) = match start {
-        Start::Creation(creation) => (
-            against(&review(creation, content).steps),
-            "Level 1 isn't finished. ",
-        ),
-        Start::Snapshot(snapshot) => (
-            against(&inspect(snapshot, content)),
-            "The sheet isn't complete. ",
-        ),
-    };
-    for text in &mut found {
-        text.insert_str(0, unfinished);
+pub(crate) fn unfinished(start: &Start, content: &Content) -> Vec<Said> {
+    match start {
+        Start::Creation(creation) => (against(&review(creation, content).steps).into_iter())
+            .map(|problem| say!("Level 1 isn't finished. {problem}", problem))
+            .collect(),
+        Start::Snapshot(snapshot) => (against(&inspect(snapshot, content)).into_iter())
+            .map(|problem| say!("The sheet isn't complete. {problem}", problem))
+            .collect(),
     }
-    found
 }
 
 fn is_settled(status: Status) -> bool {
     matches!(status, Status::Done | Status::Optional | Status::Allowed)
 }
 
-fn against<S>(steps: &[StepReport<S>]) -> Vec<String> {
+fn against<S>(steps: &[StepReport<S>]) -> Vec<Said> {
     (steps.iter())
         .filter(|step| !is_settled(step.status))
         .flat_map(|step| &step.notes)
@@ -371,14 +366,18 @@ pub(crate) fn replay<'a>(
         history.push(Entry {
             at,
             title: match event {
-                Event::LevelUp { .. } => format!("Level {}", now.state.level),
+                Event::LevelUp { .. } => say!("Level {level}", level = now.state.level),
                 Event::Harm {
                     attribute, points, ..
                 } => match points.is_negative() {
-                    true => format!("Regained {} {attribute}", points.unsigned_abs()),
-                    false => format!("Lost {points} {attribute}"),
+                    true => say!(
+                        "Regained {points} {attribute}",
+                        points = points.unsigned_abs(),
+                        attribute
+                    ),
+                    false => say!("Lost {points} {attribute}", points, attribute),
                 },
-                _ => "Training".into(),
+                _ => say!("Training"),
             },
             lines,
             notes: steps.into_iter().flat_map(|step| step.notes).collect(),

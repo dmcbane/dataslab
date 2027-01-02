@@ -7,9 +7,9 @@ test("numbers with their sign", () => {
 });
 
 test("totals say what they are made of", () => {
-  const parts = [{ source: "base", value: 16 }, { source: "level", value: -1 }, { source: "Dexterity", value: 1 }];
+  const parts = [{ source: { english: "base" }, value: 16 }, { source: { english: "level" }, value: -1 }, { source: { english: "Dexterity" }, value: 1 }];
   assert.equal(explain({ value: 16, parts }), "16 base − 1 level + 1 Dexterity");
-  assert.equal(explain({ value: -2, parts: [{ source: "untrained", value: -2 }] }), "−2 untrained");
+  assert.equal(explain({ value: -2, parts: [{ source: { english: "untrained" }, value: -2 }] }), "−2 untrained");
   assert.equal(explain({ value: 0, parts: [] }), "");
 });
 

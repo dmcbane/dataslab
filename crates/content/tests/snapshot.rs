@@ -121,7 +121,7 @@ fn area(steps: &[StepReport<Area>], area: Area) -> &StepReport<Area> {
 fn texts(snapshot: &Snapshot, of: Area) -> Vec<String> {
     let steps = inspect(snapshot, &CONTENT);
     let notes = area(&steps, of).notes.iter();
-    notes.map(|note| note.text.clone()).collect()
+    notes.map(|note| note.text.to_string()).collect()
 }
 
 #[test]

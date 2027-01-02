@@ -7,9 +7,10 @@ use super::picks::discipline;
 use super::review::{Scores, Taken, strength};
 use crate::content::{Armor, Content, Dice, Effect, Encumbrance, Price, Weapon};
 use crate::play::{Place, Thing, load};
+use crate::said::{Said, k};
 use crate::{
     Attribute, Attributes, Bonus, Carrying, Discipline, HitPointRoll, Level, Save, SkillLevel,
-    Source, Total, attack_bonus, carrying, maximum_effort, maximum_hit_points_since, save,
+    Source, Total, attack_bonus, carrying, maximum_effort, maximum_hit_points_since, save, say,
 };
 
 /// A character as far as it's made. Numbers that can't be known yet are missing.
@@ -72,7 +73,7 @@ pub struct Attack {
     pub hit: Option<Total>,
     pub damage: String,
     /// Such as "2 to AC 15 or less".
-    pub shock: Option<String>,
+    pub shock: Option<Said>,
     /// Normal and maximum, in meters.
     pub range: Option<[u32; 2]>,
     /// How many rounds it holds.
@@ -362,7 +363,7 @@ fn strike(
                 Some((skill, level)) => {
                     (attack.clone()).with(Source::Named(skill.clone()), level.into())
                 }
-                None => attack.clone().with(Source::Named("untrained".into()), -2),
+                None => attack.clone().with(Source::Own(k("untrained")), -2),
             };
             total
                 .with(Source::Attribute(attribute), modifier)
@@ -384,7 +385,11 @@ fn strike(
         damage: with_bonus(weapon.damage, modifier + from_foci + from_skill),
         shock: weapon.shock.map(|shock| {
             let points = (shock.points + modifier + from_foci).max(0);
-            format!("{points} to AC {} or less", shock.armor_class)
+            say!(
+                "{points} to AC {most} or less",
+                points,
+                most = shock.armor_class
+            )
         }),
         range: weapon.range,
         magazine: weapon.magazine,

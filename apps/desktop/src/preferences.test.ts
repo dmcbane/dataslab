@@ -6,7 +6,7 @@ import { DEFAULTS, FONTS, parse, SIZES, THEMES, withoutTheme } from "./preferenc
 import { COLOURS, PAIRS } from "./themes.ts";
 
 test("what was kept is read again", () => {
-  const kept = { theme: "contrast", font: "dyslexic", size: "xl", paper: "letter", own: [] };
+  const kept = { language: "pt-BR", theme: "contrast", font: "dyslexic", size: "xl", paper: "letter", own: [] };
   assert.deepEqual(parse(JSON.stringify(kept)), kept);
   assert.deepEqual(parse(null), DEFAULTS);
 });

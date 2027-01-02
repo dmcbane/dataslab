@@ -1,3 +1,4 @@
+import { said, t } from "./lang/words.ts";
 import type { Paper } from "./types/Paper.ts";
 import type { Total } from "./types/Total.ts";
 
@@ -10,8 +11,8 @@ export const explain = (total: Total) =>
   total.parts
     .map(({ source, value }, at) => {
       const sign = value < 0 ? MINUS : "+";
-      if (at === 0) return `${value < 0 ? MINUS : ""}${Math.abs(value)} ${source}`;
-      return `${sign} ${Math.abs(value)} ${source}`;
+      if (at === 0) return `${value < 0 ? MINUS : ""}${Math.abs(value)} ${said(source)}`;
+      return `${sign} ${Math.abs(value)} ${said(source)}`;
     })
     .join(" ");
 
@@ -28,7 +29,7 @@ export function emphasis(text: string): { text: string; strong: boolean }[] {
 }
 
 /** A name for a file that Windows accepts too, and that Obsidian can link to. */
-export function fileName(name: string, otherwise = "campaign") {
+export function fileName(name: string, otherwise = t("campaign")) {
   const safe = name.trim().replace(/[\\/:*?"<>|#^[\]\u0000-\u001f]/g, "-").replace(/[. ]+$/, "");
   return safe === "" ? otherwise : safe;
 }

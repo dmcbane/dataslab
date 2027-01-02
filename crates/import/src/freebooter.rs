@@ -2,6 +2,7 @@
 
 use dataslab_core::content::Content;
 use dataslab_core::play::Place;
+use dataslab_core::say;
 use dataslab_core::snapshot::Belonging;
 use dataslab_core::{Attribute, creation::ClassChoice};
 
@@ -61,12 +62,12 @@ pub fn read(lines: &[String], content: &Content) -> Option<Import> {
     let class = labels.before("Level:")?;
     reading.snapshot.class = names::class(class);
     if reading.snapshot.class.is_none() {
-        reading.left_out.push(LeftOut::new("Class", class));
+        reading.left_out.push(LeftOut::new(say!("Class"), class));
     }
     let level = labels.word();
     reading.snapshot.level = level.parse().unwrap_or(0);
     if reading.snapshot.level == 0 {
-        reading.left_out.push(LeftOut::new("Level", level));
+        reading.left_out.push(LeftOut::new(say!("Level"), level));
     }
 
     about(&mut labels, &mut reading, content)?;
@@ -88,8 +89,8 @@ pub fn read(lines: &[String], content: &Content) -> Option<Import> {
     }
     if rest {
         reading.left_out.push(LeftOut::new(
-            "Descriptions",
-            "weapons, foci, powers, equipment and skills, as they repeat the rules",
+            say!("Descriptions"),
+            say!("weapons, foci, powers, equipment and skills, as they repeat the rules"),
         ));
     }
     Some(reading.done())
@@ -121,7 +122,9 @@ fn about(labels: &mut Labels<'_>, reading: &mut Reading, content: &Content) -> O
                 reading.snapshot.background = Some(names::background(content, text));
             }
             "Goal:" => reading.snapshot.goal = text.to_owned(),
-            "" => reading.left_out.push(LeftOut::new("After the level", text)),
+            "" => reading
+                .left_out
+                .push(LeftOut::new(say!("After the level"), text)),
             _ => reading.note(&format!("{name} {text}")),
         }
     }
@@ -137,7 +140,7 @@ fn numbers(labels: &mut Labels<'_>, reading: &mut Reading) -> Option<()> {
         reading.snapshot.scores[attribute as usize] = score.parse().ok();
         match names::number(modifier) {
             Some(modifier) => reading.claim(Stat::Modifier(attribute), modifier),
-            None => (reading.left_out).push(LeftOut::new(attribute.to_string(), text)),
+            None => (reading.left_out).push(LeftOut::new(attribute, text)),
         }
     }
     let hit_points = labels.before("AC")?;
@@ -145,7 +148,7 @@ fn numbers(labels: &mut Labels<'_>, reading: &mut Reading) -> Option<()> {
     reading.snapshot.hit_points = maximum.parse().ok();
     let more = more.trim_matches(['(', ')']);
     if !more.is_empty() {
-        reading.left_out.push(LeftOut::new("HP", more));
+        reading.left_out.push(LeftOut::new(say!("HP"), more));
     }
 
     let claimed = |reading: &mut Reading, name: &str, text: &str, stat: Stat| match names::number(
@@ -160,10 +163,10 @@ fn numbers(labels: &mut Labels<'_>, reading: &mut Reading) -> Option<()> {
     let armor_class = labels.before("vs TL4+")?;
     claimed(reading, "AC", armor_class, Stat::ArmorClass);
     if old != armor_class {
-        (reading.left_out).push(LeftOut::new("AC vs TL3 weapons", old));
+        (reading.left_out).push(LeftOut::new(say!("AC vs TL3 weapons"), old));
     }
     labels.before("Move")?;
-    (reading.left_out).push(LeftOut::new("Move", labels.before("Base Attack")?));
+    (reading.left_out).push(LeftOut::new(say!("Move"), labels.before("Base Attack")?));
     let attack = labels.before("System Strain max")?;
     claimed(reading, "Base Attack", attack, Stat::AttackBonus);
     let strain = labels.before("permanent")?;
@@ -268,7 +271,7 @@ fn powers(entry: &str, reading: &mut Reading, content: &Content) -> Option<()> {
     for technique in entries(inside) {
         match names::technique(content, names::leveled(technique).0) {
             Some(name) => reading.snapshot.techniques.push(name),
-            None => (reading.left_out).push(LeftOut::new("Technique", technique)),
+            None => (reading.left_out).push(LeftOut::new(say!("Technique"), technique)),
         }
     }
     Some(())
@@ -292,7 +295,9 @@ fn belongings(labels: &mut Labels<'_>, reading: &mut Reading, content: &Content)
     let credits = labels.word();
     reading.snapshot.credits = names::credits(credits);
     if reading.snapshot.credits.is_none() {
-        reading.left_out.push(LeftOut::new("Credits", credits));
+        reading
+            .left_out
+            .push(LeftOut::new(say!("Credits"), credits));
     }
     Some(())
 }

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Radio, Trouble } from "./bits";
+import { Choice, Radio, Trouble } from "./bits";
+import { LANGUAGES, spoken, t } from "./lang";
 import {
   DEFAULTS,
   FONTS,
+  inWords,
   looksOf,
   onPreferences,
   PAPERS,
@@ -17,6 +19,9 @@ import {
 } from "./preferences";
 import { ThemeEditor } from "./ThemeEditor";
 import { copyOf, type OwnTheme } from "./themes";
+
+/** The word that most people know it by, whatever language the app is in. */
+const FINDABLE = "Language";
 
 export const usePreferences = () => useSyncExternalStore(onPreferences, preferences);
 
@@ -33,7 +38,7 @@ export function PreferencesButton() {
   return (
     <div className="bar" style={rescue(now)}>
       <button ref={button} className="small" onClick={() => setOpen(true)}>
-        Preferences
+        {t("Preferences")}
       </button>
       {open && <PreferencesDialog onClose={close} />}
     </div>
@@ -47,7 +52,7 @@ function PreferencesDialog({ onClose }: { onClose: () => void }) {
   const [before, setBefore] = useState<OwnTheme | null>(null);
   const [deleting, setDeleting] = useState(false);
   const own = now.own.find(({ id }) => id === now.theme);
-  const nameOf = (theme: OwnTheme) => theme.name.trim() || "Unnamed theme";
+  const nameOf = (theme: OwnTheme) => theme.name.trim() || t("Unnamed theme");
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     // The browser keeps the keyboard inside, and closes it with Escape.
@@ -72,8 +77,8 @@ function PreferencesDialog({ onClose }: { onClose: () => void }) {
   const clone = () => {
     const builtIn = THEMES.find(({ value }) => value === now.theme);
     try {
-      if (!own && !builtIn) throw new Error("This theme isn't there anymore");
-      const copy = own ? copyOf(nameOf(own), own, now.own) : copyOf(builtIn!.label, looksOf(builtIn!.value), now.own);
+      if (!own && !builtIn) throw new Error(t("This theme isn't there anymore"));
+      const copy = own ? copyOf(nameOf(own), own, now.own) : copyOf(t(builtIn!.label), looksOf(builtIn!.value), now.own);
       choose({ own: [...now.own, copy], theme: copy.id });
       edit(copy);
     } catch (error) {
@@ -92,13 +97,13 @@ function PreferencesDialog({ onClose }: { onClose: () => void }) {
     >
       <div className="panel">
         <header className="top">
-          <h2 id="preferences-title">{before ? "Edit a theme" : "Preferences"}</h2>
-          <button onClick={() => dialog.current?.close()}>Done</button>
+          <h2 id="preferences-title">{t(before ? "Edit a theme" : "Preferences")}</h2>
+          <button onClick={() => dialog.current?.close()}>{t("Done")}</button>
         </header>
-        <p className="quiet">Changes count at once, for this computer only.</p>
+        <p className="quiet">{t("Changes count at once, for this computer only.")}</p>
         {trouble !== null && (
           <Trouble error={trouble}>
-            <span>It counts until the app is closed.</span>
+            <span>{t("It counts until the app is closed.")}</span>
           </Trouble>
         )}
         {before && own ? (
@@ -111,42 +116,53 @@ function PreferencesDialog({ onClose }: { onClose: () => void }) {
           />
         ) : (
           <>
+            <Choice
+              // Somebody who can't read the others finds it by the English word and by the languages' own names.
+              label={now.language === "en" ? t("Language") : `${t("Language")} · ${FINDABLE}`}
+              value={spoken(now.language)}
+              options={LANGUAGES.map(({ code, name }) => ({ value: code, label: name }))}
+              onChange={(language) => language !== null && choose({ language })}
+              needed
+            />
             <div className="groups">
               <div>
                 <Radio
-                  label="Theme"
+                  label={t("Theme")}
                   value={now.theme}
-                  options={[...THEMES, ...now.own.map((one) => ({ value: one.id, label: nameOf(one), hint: "Your own" }))]}
+                  options={[
+                    ...inWords(THEMES),
+                    ...now.own.map((one) => ({ value: one.id, label: nameOf(one), hint: t("Your own") })),
+                  ]}
                   onChange={(theme) => choose({ theme })}
                 />
                 {deleting && own ? (
                   <div className="theme-tools" role="alert">
-                    <p>Delete “{nameOf(own)}” for good?</p>
+                    <p>{t("Delete “{name}” for good?", { name: nameOf(own) })}</p>
                     <div className="row">
                       <button className="danger" onClick={() => choose(withoutTheme(now, own.id))}>
-                        Delete the theme
+                        {t("Delete the theme")}
                       </button>
                       <button autoFocus onClick={() => setDeleting(false)}>
-                        Keep it
+                        {t("Keep it")}
                       </button>
                     </div>
                   </div>
                 ) : (
                   <div className="row theme-tools">
-                    <button onClick={clone}>Clone this theme</button>
-                    {own && <button onClick={() => edit(own)}>Edit</button>}
-                    {own && <button onClick={() => setDeleting(true)}>Delete</button>}
+                    <button onClick={clone}>{t("Clone this theme")}</button>
+                    {own && <button onClick={() => edit(own)}>{t("Edit")}</button>}
+                    {own && <button onClick={() => setDeleting(true)}>{t("Delete")}</button>}
                   </div>
                 )}
               </div>
               <div className="groups stacked">
-                <Radio label="Font" value={now.font} options={FONTS} onChange={(font) => choose({ font })} />
-                {own && own.font !== null && <p className="quiet">The theme has its own font, so this one counts in the others.</p>}
-                <Radio label="Size of the text" value={now.size} options={SIZES} onChange={(size) => choose({ size })} />
-                <Radio label="Paper to print on" value={paperOf(now)} options={PAPERS} onChange={(paper) => choose({ paper })} />
+                <Radio label={t("Font")} value={now.font} options={inWords(FONTS)} onChange={(font) => choose({ font })} />
+                {own && own.font !== null && <p className="quiet">{t("The theme has its own font, so this one counts in the others.")}</p>}
+                <Radio label={t("Size of the text")} value={now.size} options={inWords(SIZES)} onChange={(size) => choose({ size })} />
+                <Radio label={t("Paper to print on")} value={paperOf(now)} options={inWords(PAPERS)} onChange={(paper) => choose({ paper })} />
               </div>
             </div>
-            <button onClick={() => choose({ ...DEFAULTS, own: now.own })}>Back to how it was at first</button>
+            <button onClick={() => choose({ ...DEFAULTS, language: now.language, own: now.own })}>{t("Back to how it was at first")}</button>
           </>
         )}
       </div>

@@ -1,14 +1,16 @@
 import { type ReactNode, useId, useState } from "react";
 import { roll } from "./dice";
+import { t } from "./lang";
 import { messageOf } from "./saver";
+import { named } from "./names";
 import { emphasis, explain } from "./text";
 import type { Status } from "./types/Status";
 import type { Total } from "./types/Total";
 
-/** Text of the book. */
+/** Text of the book, which is English in every language. */
 export function Prose({ text }: { text: string }) {
   return text.split(/\n\s*\n/).map((paragraph, at) => (
-    <p className="prose" key={at}>
+    <p className="prose" key={at} lang="en">
       {emphasis(paragraph).map((part, i) => (part.strong ? <em key={i}>{part.text}</em> : part.text))}
     </p>
   ));
@@ -45,6 +47,7 @@ export function Trouble({ error, children }: { error: unknown; children?: ReactN
   );
 }
 
+/** The names of things in the book can be given as they are. */
 export type Option = string | { value: string; label: string };
 export type Group = { group: string; options: Option[] };
 
@@ -57,6 +60,8 @@ export function Choice(props: {
   options: (Option | Group)[];
   onChange: (value: string | null) => void;
   empty?: string;
+  /** There's always something chosen. */
+  needed?: boolean;
   hideLabel?: boolean;
 }) {
   const id = useId();
@@ -64,7 +69,7 @@ export function Choice(props: {
   const known = props.options.flatMap((entry) => (isGroup(entry) ? entry.options : [entry])).map(valueOf);
   const show = (option: Option) => (
     <option key={valueOf(option)} value={valueOf(option)}>
-      {typeof option === "string" ? option : option.label}
+      {typeof option === "string" ? named(option) : option.label}
     </option>
   );
   return (
@@ -73,10 +78,10 @@ export function Choice(props: {
         {props.label}
       </label>
       <select id={id} value={value} onChange={(e) => props.onChange(e.target.value || null)}>
-        <option value="">{props.empty ?? "Choose…"}</option>
+        {!props.needed && <option value="">{props.empty ?? t("Choose…")}</option>}
         {value !== "" && !known.includes(value) && (
           <option value={value} disabled>
-            {value} (not possible)
+            {t("{name} (not possible)", { name: named(value) })}
           </option>
         )}
         {props.options.map((entry) =>
@@ -132,10 +137,10 @@ export function NumberField(props: {
         <button
           type="button"
           className="small"
-          aria-label={`Roll ${props.label}`}
+          aria-label={t("Roll {what}", { what: props.label })}
           onClick={() => props.onChange(roll(...dice).reduce((a, b) => a + b, 0))}
         >
-          Roll
+          {t("Roll")}
         </button>
       )}
     </div>

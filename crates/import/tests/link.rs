@@ -36,7 +36,12 @@ fn skills(creation: &Creation) -> Vec<String> {
 fn open(creation: &Creation) -> Vec<(Step, Vec<String>)> {
     (review(creation, &CONTENT).steps.into_iter())
         .filter(|step| !matches!(step.status, Status::Done | Status::Optional))
-        .map(|step| (step.step, step.notes.into_iter().map(|n| n.text).collect()))
+        .map(|step| {
+            (
+                step.step,
+                step.notes.into_iter().map(|n| n.text.to_string()).collect(),
+            )
+        })
         .collect()
 }
 

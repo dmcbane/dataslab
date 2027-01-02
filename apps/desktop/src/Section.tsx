@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { StatusIcon } from "./bits";
+import { said, t } from "./lang";
 import { STATUS } from "./names";
 import type { Note } from "./types/Note";
 import type { StepReport } from "./types/StepReport";
@@ -9,10 +10,11 @@ type Report = Omit<StepReport, "step">;
 
 /** The most important reason for the status, in words. */
 function reason({ status, notes }: Report) {
+  const open = notes.find((note) => note.key !== null && note.accepted === null);
   const first = notes.find((note) => note.key === null || note.accepted === null) ?? notes[0];
   if (status === "allowed") return notes.find((note) => note.accepted !== null)?.accepted ?? "";
-  if (status === "breaks_rule") return notes.find((note) => note.key !== null && note.accepted === null)?.text ?? "";
-  return first?.text ?? "";
+  const note = status === "breaks_rule" ? open : first;
+  return note ? said(note.text) : "";
 }
 
 /** A step with its status, which stays visible when it's closed. */
@@ -37,7 +39,7 @@ export function Section(props: {
         <button aria-expanded={open} aria-controls={body} onClick={props.onToggle}>
           <StatusIcon status={report.status} />
           <span className="title">{props.title}</span>
-          <span className={`status ${report.status}`}>{STATUS[report.status]}</span>
+          <span className={`status ${report.status}`}>{t(STATUS[report.status])}</span>
           <span className="reason">{reason(report)}</span>
         </button>
       </h2>
@@ -46,7 +48,7 @@ export function Section(props: {
         {open && report.notes.length > 0 && (
           <ul className="notes">
             {report.notes.map((note, at) => (
-              <NoteLine key={`${at}/${note.key ?? note.text}`} note={note} onAllow={props.onAllow} />
+              <NoteLine key={`${at}/${note.key ?? note.text.english}`} note={note} onAllow={props.onAllow} />
             ))}
           </ul>
         )}
@@ -58,20 +60,20 @@ export function Section(props: {
 function NoteLine({ note, onAllow }: { note: Note; onAllow?: Allow }) {
   const [why, setWhy] = useState("");
   const { key } = note;
-  if (key === null || !onAllow) return <li>{note.text}</li>;
+  if (key === null || !onAllow) return <li>{said(note.text)}</li>;
   if (note.accepted !== null) {
     return (
       <li>
-        {note.text}. Allowed by the GM: {note.accepted}{" "}
+        {t("{rule}. Allowed by the GM: {reason}", { rule: said(note.text), reason: note.accepted })}{" "}
         <button className="small" onClick={() => onAllow(key, null)}>
-          Withdraw
+          {t("Withdraw")}
         </button>
       </li>
     );
   }
   return (
     <li className="warning">
-      {note.text}
+      {said(note.text)}
       <form
         className="row"
         onSubmit={(e) => {
@@ -80,10 +82,10 @@ function NoteLine({ note, onAllow }: { note: Note; onAllow?: Allow }) {
         }}
       >
         <div className="field">
-          <label htmlFor={`why-${key}`}>The GM allows it because</label>
+          <label htmlFor={`why-${key}`}>{t("The GM allows it because")}</label>
           <input id={`why-${key}`} value={why} onChange={(e) => setWhy(e.target.value)} autoComplete="off" />
         </div>
-        <button disabled={why.trim() === ""}>Allow</button>
+        <button disabled={why.trim() === ""}>{t("Allow")}</button>
       </form>
     </li>
   );

@@ -15,8 +15,12 @@ mod link;
 mod names;
 mod pdf;
 
+use std::fmt;
+
 use dataslab_core::advance::Start;
 use dataslab_core::content::Content;
+use dataslab_core::said::{IntoArg, Said};
+use dataslab_core::say;
 use dataslab_core::snapshot::Snapshot;
 use serde::{Deserialize, Serialize};
 
@@ -24,24 +28,39 @@ pub use compare::{Claim, Difference, Stat, compare};
 pub use link::from_link;
 pub use pdf::MOST_BYTES;
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug)]
 pub enum Error {
-    #[error("The file is too big for a character sheet")]
     TooBig,
-    #[error("This PDF is protected with a password")]
     Protected,
-    #[error("This isn't a PDF that can be read: {0}")]
-    NoPdf(String),
-    #[error("This form isn't filled in")]
+    NoPdf(Said),
     Empty,
-    #[error(
-        "This isn't a character sheet that Dataslab knows. It reads the PDFs of swncharactercreator.com and SWN \
-         Freebooter, and the official form. Scans and pictures can't be read"
-    )]
     NoSheet,
-    #[error("This isn't a share link of swncharactercreator.com")]
     NoLink,
 }
+
+impl Error {
+    pub fn said(&self) -> Said {
+        match self {
+            Self::TooBig => say!("The file is too big for a character sheet"),
+            Self::Protected => say!("This PDF is protected with a password"),
+            Self::NoPdf(why) => say!("This isn't a PDF that can be read: {why}", why),
+            Self::Empty => say!("This form isn't filled in"),
+            Self::NoSheet => say!(
+                "This isn't a character sheet that Dataslab knows. It reads the PDFs of swncharactercreator.com and \
+                 SWN Freebooter, and the official form. Scans and pictures can't be read"
+            ),
+            Self::NoLink => say!("This isn't a share link of swncharactercreator.com"),
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.said())
+    }
+}
+
+impl std::error::Error for Error {}
 
 /// A character as it was read. Nothing is kept of it yet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -56,16 +75,16 @@ pub struct Import {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct LeftOut {
-    /// Where it was.
-    pub label: String,
-    pub text: String,
+    /// Where it was: what the sheet calls it, or a word of our own.
+    pub label: Said,
+    pub text: Said,
 }
 
 impl LeftOut {
-    fn new(label: impl Into<String>, text: impl Into<String>) -> Self {
+    fn new(label: impl IntoArg, text: impl IntoArg) -> Self {
         Self {
-            label: label.into(),
-            text: text.into(),
+            label: Said::of(label),
+            text: Said::of(text),
         }
     }
 }

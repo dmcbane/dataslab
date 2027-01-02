@@ -4,8 +4,9 @@ import { Prose, Trouble } from "./bits";
 import { Editor, firstTab, type Tab } from "./Editor";
 import { ImportScreen } from "./ImportScreen";
 import slab from "./images/slab.webp";
-import { CLASSES } from "./names";
-import { PreferencesButton } from "./PreferencesDialog";
+import { listed, said, t, tn, useLanguage } from "./lang";
+import { CLASSES, named } from "./names";
+import { PreferencesButton, usePreferences } from "./PreferencesDialog";
 import { keepRecent, loadRecent, type Recent, withRecent, without } from "./recent";
 import { fileName } from "./text";
 import type { CharacterLine } from "./types/CharacterLine";
@@ -15,6 +16,7 @@ import type { OpenCampaign } from "./types/OpenCampaign";
 
 /** `unread`: why the preferences couldn't be read. */
 export function App(props: { unread: Error | null }) {
+  useLanguage(usePreferences().language);
   const [unread, setUnread] = useState(props.unread);
   const [content, setContent] = useState<Content | null>(null);
   const [campaign, setCampaign] = useState<OpenCampaign | null>(null);
@@ -74,12 +76,12 @@ export function App(props: { unread: Error | null }) {
       <PreferencesButton />
       {unread !== null && (
         <Trouble error={unread}>
-          <button onClick={() => setUnread(null)}>Dismiss</button>
+          <button onClick={() => setUnread(null)}>{t("Dismiss")}</button>
         </Trouble>
       )}
       {error !== null && (
         <Trouble error={error}>
-          <button onClick={() => setError(null)}>Dismiss</button>
+          <button onClick={() => setError(null)}>{t("Dismiss")}</button>
         </Trouble>
       )}
       {content && !campaign && (
@@ -165,8 +167,8 @@ export function App(props: { unread: Error | null }) {
       {content && (
         <footer>
           <details>
-            <summary>About the game content</summary>
-            <p>{content.title}</p>
+            <summary>{t("About the game content")}</summary>
+            <p lang="en">{content.title}</p>
             <Prose text={content.notice} />
           </details>
         </footer>
@@ -193,15 +195,15 @@ function Start(props: {
     <main className="start">
       <div className="choices">
         <h1>Dataslab</h1>
-        <p>Characters for Stars Without Number: Revised Edition. Each campaign is one file on your computer.</p>
+        <p>{t("Characters for Stars Without Number: Revised Edition. Each campaign is one file on your computer.")}</p>
         <div className="panel">
-          <h2>Open a campaign</h2>
+          <h2>{t("Open a campaign")}</h2>
           <button disabled={busy} onClick={onOpen}>
-            Open a file…
+            {t("Open a file…")}
           </button>
           {recent.length > 0 && (
             <>
-              <h3>Recent campaigns</h3>
+              <h3>{t("Recent campaigns")}</h3>
               <ul className="recent">
                 {recent.map(({ name, path }) => (
                   <li key={path}>
@@ -211,8 +213,8 @@ function Start(props: {
                     </button>
                     <button
                       disabled={busy}
-                      title="Take it off this list. The campaign stays."
-                      aria-label={`Take ${name} off the list`}
+                      title={t("Take it off this list. The campaign stays.")}
+                      aria-label={t("Take {name} off the list", { name })}
                       onClick={() => props.onForget(path)}
                     >
                       ×
@@ -224,13 +226,13 @@ function Start(props: {
           )}
         </div>
         <form className="panel" onSubmit={submit}>
-          <h2>Start a campaign</h2>
+          <h2>{t("Start a campaign")}</h2>
           <div className="field">
-            <label htmlFor="campaign-name">Name of the campaign</label>
+            <label htmlFor="campaign-name">{t("Name of the campaign")}</label>
             <input id="campaign-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
           </div>
           <button className="main" disabled={busy || name.trim() === ""}>
-            Choose where to keep it…
+            {t("Choose where to keep it…")}
           </button>
         </form>
       </div>
@@ -269,46 +271,52 @@ function Characters(props: {
         <div className="row tools">
           {renaming === null && (
             <button disabled={busy} onClick={() => setRenaming(campaign.name)}>
-              Rename campaign
+              {t("Rename campaign")}
             </button>
           )}
           <button disabled={busy} onClick={props.onClose}>
-            Close campaign
+            {t("Close campaign")}
           </button>
         </div>
       </header>
       {renaming !== null && (
         <form className="panel" onSubmit={rename}>
           <div className="field">
-            <label htmlFor="new-name">New name of the campaign</label>
+            <label htmlFor="new-name">{t("New name of the campaign")}</label>
             <input id="new-name" autoFocus value={renaming} onChange={(e) => setRenaming(e.target.value)} autoComplete="off" />
           </div>
-          <p className="quiet">The file keeps its name and place.</p>
+          <p className="quiet">{t("The file keeps its name and place.")}</p>
           <div className="row">
             <button className="main" disabled={busy || renaming.trim() === ""}>
-              Rename it
+              {t("Rename it")}
             </button>
             <button type="button" onClick={() => setRenaming(null)}>
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </form>
       )}
-      {campaign.characters.length === 0 && <p>No characters yet.</p>}
+      {campaign.characters.length === 0 && <p>{t("No characters yet.")}</p>}
       <ul className="characters">
         {campaign.characters.map((line) => {
-          const name = line.name.trim() || "Unnamed character";
+          const name = line.name.trim() || t("Unnamed character");
           return (
             <li key={line.id} className="panel">
               <div>
                 <h2>{name}</h2>
                 {line.problem !== null ? (
-                  <p className="warning">This character can't be read: {line.problem}</p>
+                  <p className="warning">{t("This character can't be read: {why}", { why: said(line.problem) })}</p>
                 ) : (
                   <p className="quiet">
-                    {[`Level ${line.level}`, line.background, line.class && CLASSES[line.class].name].filter(Boolean).join(", ")}
+                    {listed(
+                      [
+                        t("Level {level}", { level: line.level }),
+                        line.background && named(line.background),
+                        line.class && t(CLASSES[line.class].name),
+                      ].filter((part) => part !== null),
+                    )}
                     {" · "}
-                    {line.open === 0 ? "Finished" : line.open === 1 ? "1 step open" : `${line.open} steps open`}
+                    {line.open === 0 ? t("Finished") : tn(line.open, "{n} step open", "{n} steps open")}
                   </p>
                 )}
               </div>
@@ -322,19 +330,19 @@ function Characters(props: {
                       props.onDelete(line);
                     }}
                   >
-                    Delete for good
+                    {t("Delete for good")}
                   </button>
-                  <button onClick={() => setDeleting(null)}>Keep</button>
+                  <button onClick={() => setDeleting(null)}>{t("Keep")}</button>
                 </div>
               ) : (
                 <div className="row">
                   {line.problem === null && (
-                    <button disabled={busy} aria-label={`Open ${name}`} onClick={() => props.onRead(line.id)}>
-                      Open
+                    <button disabled={busy} aria-label={t("Open {name}", { name })} onClick={() => props.onRead(line.id)}>
+                      {t("Open")}
                     </button>
                   )}
-                  <button disabled={busy} aria-label={`Delete ${name}`} onClick={() => setDeleting(line.id)}>
-                    Delete
+                  <button disabled={busy} aria-label={t("Delete {name}", { name })} onClick={() => setDeleting(line.id)}>
+                    {t("Delete")}
                   </button>
                 </div>
               )}
@@ -344,10 +352,10 @@ function Characters(props: {
       </ul>
       <div className="row">
         <button className="main" disabled={busy} onClick={props.onAdd}>
-          New character
+          {t("New character")}
         </button>
         <button disabled={busy} onClick={props.onImport}>
-          Import a character
+          {t("Import a character")}
         </button>
       </div>
     </main>

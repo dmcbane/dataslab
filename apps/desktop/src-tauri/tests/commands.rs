@@ -62,7 +62,9 @@ impl Desk {
     fn fails(&self, command: &str, args: Value) -> String {
         let failure = self.call(command, args).expect_err(command);
         assert!(
-            failure["message"].as_str().is_some_and(|m| !m.is_empty()),
+            failure["message"]["english"]
+                .as_str()
+                .is_some_and(|m| !m.is_empty()),
             "{failure}"
         );
         failure["kind"].as_str().unwrap().to_owned()
@@ -204,7 +206,13 @@ fn a_character_plays() {
     for reason in [None, Some("  ")] {
         let answer = desk.ok("play", play(&now["revision"], &pay, reason));
         let against = answer["against"].as_array().unwrap();
-        assert!(against[0].as_str().unwrap().contains("credits"), "{answer}");
+        assert!(
+            against[0]["english"]
+                .as_str()
+                .unwrap()
+                .contains("credit missing"),
+            "{answer}"
+        );
     }
     assert_eq!(desk.ok("read_character", json!({"id": id})), now);
     let owing = desk.ok("play", play(&now["revision"], &pay, Some(" A loan ")));
@@ -238,13 +246,13 @@ fn a_sheet_is_read_added_and_advanced() {
     let import = desk.ok("read_sheet", json!({"path": pdf}));
     let mut start = import["start"].clone();
     assert_eq!(start["snapshot"]["name"], "Test Spy");
-    assert_eq!(import["left_out"][0]["label"], "HP");
+    assert_eq!(import["left_out"][0]["label"]["english"], "HP");
     let check = |start: &Value| {
         let args = json!({"start": start, "claims": import["claims"]});
         desk.ok("check_import", args)
     };
     let checked = check(&start);
-    assert_eq!(checked["differences"][0]["what"], "Armor class");
+    assert_eq!(checked["differences"][0]["what"]["english"], "Armor class");
     assert_eq!(checked["career"]["level"], 3);
     let areas = &checked["report"]["inspection"]["areas"];
     assert_eq!(areas[1]["step"], "attributes");
@@ -253,7 +261,7 @@ fn a_sheet_is_read_added_and_advanced() {
     start["snapshot"]["items"] = json!([{"name": "Woven Body Armor", "called": null, "count": 1}]);
     start["snapshot"]["scores"][1] = 14.into();
     assert_eq!(
-        check(&start)["differences"][0]["what"],
+        check(&start)["differences"][0]["what"]["english"],
         "Dexterity modifier"
     );
     // Nothing is kept until it's wanted.
@@ -479,7 +487,7 @@ fn a_sheet_is_kept_as_pdf_and_as_note() {
     let start = json!({"creation": made::of_class(ClassChoice::Psychic)});
     let id = desk.ok("add_character", json!({"start": start}))["id"].clone();
     let save = |name: &str, kind: Value, texts: bool| {
-        let args = json!({"id": id, "path": folder.join(name), "kind": kind, "texts": texts});
+        let args = json!({"id": id, "path": folder.join(name), "kind": kind, "texts": texts, "language": "en"});
         desk.call("save_sheet", args)
     };
 
@@ -510,7 +518,7 @@ fn a_sheet_is_kept_as_pdf_and_as_note() {
         assert_eq!(std::fs::read(folder.join("Vela.md")).unwrap(), other);
     }
     assert!(save("no/such/folder/Vela.md", json!("markdown"), true).is_err());
-    let gone = json!({"id": 99, "path": folder.join("x.md"), "kind": "markdown", "texts": true});
+    let gone = json!({"id": 99, "path": folder.join("x.md"), "kind": "markdown", "texts": true, "language": "en"});
     assert_eq!(desk.fails("save_sheet", gone), "no_character");
     // Nothing else is left behind.
     let mut all: Vec<_> = (std::fs::read_dir(folder).unwrap())
@@ -532,7 +540,7 @@ fn a_note_behind_a_link_is_changed_there() {
     let start = json!({"creation": made::scholar()});
     let id = desk.ok("add_character", json!({"start": start}))["id"].clone();
     let save = |name: &str| {
-        let args = json!({"id": id, "path": folder.join(name), "kind": "markdown", "texts": false});
+        let args = json!({"id": id, "path": folder.join(name), "kind": "markdown", "texts": false, "language": "en"});
         desk.ok("save_sheet", args)
     };
     save("real.md");

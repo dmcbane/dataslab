@@ -4,6 +4,7 @@ import { Advancement, type Leaving } from "./Advancement";
 import { Trouble } from "./bits";
 import { CreationSteps } from "./CreationSteps";
 import { Export } from "./Export";
+import { t } from "./lang";
 import { AREAS, STEPS } from "./names";
 import { Play } from "./Play";
 import { isFailure, Saver, type SaveState } from "./saver";
@@ -33,8 +34,8 @@ const isOpen = ({ status }: { status: Status }) => !["done", "optional", "allowe
 /** The parts of the start that still need something, by name. */
 const openParts = (report: Report) =>
   "review" in report
-    ? report.review.steps.filter(isOpen).map(({ step }) => STEPS[step])
-    : report.inspection.areas.filter(isOpen).map(({ step }) => AREAS[step]);
+    ? report.review.steps.filter(isOpen).map(({ step }) => t(STEPS[step]))
+    : report.inspection.areas.filter(isOpen).map(({ step }) => t(AREAS[step]));
 
 export function Editor(props: {
   draft: Draft;
@@ -163,7 +164,7 @@ export function Editor(props: {
           <button className="link" onClick={leave}>
             ← {props.campaign}
           </button>
-          <h1>{name || (imported ? "Unnamed character" : "New character")}</h1>
+          <h1>{name || t(imported ? "Unnamed character" : "New character")}</h1>
         </div>
         {tab === "creation" && !locked && !gearLocked && !imported && (
           <div className="row tools">
@@ -174,37 +175,37 @@ export function Editor(props: {
                   put(before);
                 }}
               >
-                Undo random choice
+                {t("Undo random choice")}
               </button>
             )}
-            <button onClick={() => void chooseAtRandom(null)}>Choose everything at random</button>
+            <button onClick={() => void chooseAtRandom(null)}>{t("Choose everything at random")}</button>
           </div>
         )}
         <p className="quiet saving" role="status">
-          {{ saved: "Saved", saving: "Saving…", failed: "Not saved" }[state.kind]}
+          {{ saved: t("Saved"), saving: t("Saving…"), failed: t("Not saved") }[state.kind]}
         </p>
       </header>
       {state.kind === "failed" && (
         <Trouble error={state.error}>
-          {lost === null && <button onClick={() => void saver.flush()}>Try again</button>}
-          {lost === "changed_elsewhere" && <button onClick={props.onReload}>Show the changed character</button>}
-          <button onClick={props.onLeave}>Leave without saving</button>
+          {lost === null && <button onClick={() => void saver.flush()}>{t("Try again")}</button>}
+          {lost === "changed_elsewhere" && <button onClick={props.onReload}>{t("Show the changed character")}</button>}
+          <button onClick={props.onLeave}>{t("Leave without saving")}</button>
         </Trouble>
       )}
       {trouble !== null && (
         <Trouble error={trouble}>
-          <button onClick={() => setTrouble(null)}>Dismiss</button>
+          <button onClick={() => setTrouble(null)}>{t("Dismiss")}</button>
         </Trouble>
       )}
-      <nav className="tabs" aria-label="Parts of the character">
+      <nav className="tabs" aria-label={t("Parts of the character")}>
         {(["creation", "levels", "play", "export"] as const).map((to) => (
           <button key={to} aria-current={tab === to ? "page" : undefined} onClick={() => show(to)}>
             {
               {
-                creation: imported ? "Imported sheet" : "Level 1",
-                levels: "Levels and training",
-                play: "Play",
-                export: "Print or export",
+                creation: t(imported ? "Imported sheet" : "Level 1"),
+                levels: t("Levels and training"),
+                play: t("Play"),
+                export: t("Print or export"),
               }[to]
             }
           </button>
@@ -244,14 +245,16 @@ export function Editor(props: {
           <div className="steps">
             {locked && (
               <p className="notice">
-                {imported ? "The numbers of the sheet" : "The choices of level 1"} are locked, as what came later builds on
-                them. Undo that to change them. {imported ? "Name, goal and notes" : "Name and goal"} can change any time.
+                {t(
+                  imported
+                    ? "The numbers of the sheet are locked, as what came later builds on them. Undo that to change them. Name, goal and notes can change any time."
+                    : "The choices of level 1 are locked, as what came later builds on them. Undo that to change them. Name and goal can change any time.",
+                )}
               </p>
             )}
             {gearLocked && !locked && (
               <p className="notice">
-                Gear and credits are tracked under Play now, so what the character began with is locked. Undo what changed
-                them there to change it here.
+                {t("Gear and credits are tracked under Play now, so what the character began with is locked. Undo what changed them there to change it here.")}
               </p>
             )}
             {"creation" in start && "review" in report && (

@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { Choice, NumberField, Trouble } from "./bits";
-import { ATTRIBUTES, HEALTH, PLACES, UNTIL } from "./names";
+import { k, listed, said, sentences, t, tn } from "./lang";
+import { ATTRIBUTES, HEALTH, LASTING, named, PLACES, UNTIL } from "./names";
 import { Load } from "./SheetView";
 import { isFailure } from "./saver";
 import type { Action } from "./types/Action";
@@ -13,6 +14,7 @@ import type { Mode } from "./types/Mode";
 import type { Past } from "./types/Past";
 import type { Place } from "./types/Place";
 import type { Playing } from "./types/Playing";
+import type { Said } from "./types/Said";
 import type { ThingLine } from "./types/ThingLine";
 import type { Until } from "./types/Until";
 
@@ -20,8 +22,7 @@ import type { Until } from "./types/Until";
 type Do = (action: Action) => Promise<boolean>;
 
 const PLACE_ORDER: Place[] = ["readied", "stowed", "elsewhere"];
-const placeOptions = PLACE_ORDER.map((value) => ({ value, label: PLACES[value] }));
-const counted = ({ count, name }: { count: number; name: string }) => (count > 1 ? `${count} × ${name}` : name);
+const counted = ({ count, name }: { count: number; name: string }) => (count > 1 ? `${count} × ${named(name)}` : named(name));
 
 export function Play(props: {
   /** Nothing while the start isn't finished. */
@@ -31,7 +32,7 @@ export function Play(props: {
   imported: boolean;
   content: Content;
   /** Gives the rules it breaks. Then nothing was done. */
-  onPlay: (action: Action, reason: string | null) => Promise<string[] | null>;
+  onPlay: (action: Action, reason: string | null) => Promise<Said[] | null>;
   onUndo: () => Promise<null>;
   onRecord: (event: Event) => Promise<void>;
   onReload: () => void;
@@ -39,7 +40,7 @@ export function Play(props: {
   const { playing } = props;
   const [trouble, setTrouble] = useState<unknown>(null);
   /** What breaks a rule, until the GM has decided. */
-  const [asking, setAsking] = useState<{ action: Action; against: string[] } | null>(null);
+  const [asking, setAsking] = useState<{ action: Action; against: Said[] } | null>(null);
 
   const attempt = async (job: () => Promise<boolean>) => {
     setTrouble(null);
@@ -61,9 +62,14 @@ export function Play(props: {
   if (playing === null) {
     return (
       <section className="panel">
-        <h2>Play</h2>
+        <h2>{t("Play")}</h2>
         <p className="warning">
-          {props.imported ? "Complete the sheet first" : "Finish level 1 first"}. Still open: {props.open.join(", ")}.
+          {t(
+            props.imported
+              ? "Complete the sheet first. Still open: {parts}."
+              : "Finish level 1 first. Still open: {parts}.",
+            { parts: listed(props.open) },
+          )}
         </p>
       </section>
     );
@@ -74,9 +80,9 @@ export function Play(props: {
       {trouble !== null && (
         <Trouble error={trouble}>
           {isFailure(trouble) && trouble.kind === "changed_elsewhere" && (
-            <button onClick={props.onReload}>Show the changed character</button>
+            <button onClick={props.onReload}>{t("Show the changed character")}</button>
           )}
-          <button onClick={() => setTrouble(null)}>Dismiss</button>
+          <button onClick={() => setTrouble(null)}>{t("Dismiss")}</button>
         </Trouble>
       )}
       {asking && (
@@ -89,7 +95,7 @@ export function Play(props: {
       )}
       {last && (
         <div className="panel last">
-          <p role="log">{last.text}</p>
+          <p role="log">{said(last.text)}</p>
           <button
             onClick={() =>
               void attempt(async () => {
@@ -99,7 +105,7 @@ export function Play(props: {
               })
             }
           >
-            Undo
+            {t("Undo")}
           </button>
         </div>
       )}
@@ -126,7 +132,7 @@ export function Play(props: {
   );
 }
 
-function Exception(props: { against: string[]; onAllow: (reason: string) => void; onDrop: () => void }) {
+function Exception(props: { against: Said[]; onAllow: (reason: string) => void; onDrop: () => void }) {
   const id = useId();
   const [why, setWhy] = useState("");
   return (
@@ -138,14 +144,17 @@ function Exception(props: { against: string[]; onAllow: (reason: string) => void
         if (why.trim() !== "") props.onAllow(why.trim());
       }}
     >
-      <span>{props.against.join(". ")}.</span>
+      <span>
+        {sentences(props.against.map(said))}
+        {t(". ")}
+      </span>
       <div className="field">
-        <label htmlFor={id}>The GM allows it because</label>
+        <label htmlFor={id}>{t("The GM allows it because")}</label>
         <input id={id} value={why} onChange={(e) => setWhy(e.target.value)} autoComplete="off" />
       </div>
-      <button disabled={why.trim() === ""}>Do it anyway</button>
+      <button disabled={why.trim() === ""}>{t("Do it anyway")}</button>
       <button type="button" onClick={props.onDrop}>
-        Leave it
+        {t("Leave it")}
       </button>
     </form>
   );
@@ -179,7 +188,7 @@ function Meter({ label, value, of, low }: { label: string; value: number; of: nu
   return (
     <div className="meter">
       <strong>
-        {value} of {of}
+        {t("{n} of {most}", { n: value, most: of })}
       </strong>
       <progress aria-label={label} className={low ? "low" : undefined} value={Math.min(value, of)} max={Math.max(of, 1)} />
     </div>
@@ -207,18 +216,19 @@ function Condition({ playing, act }: Part) {
     setUsed(null);
   };
   return (
-    <section className="panel" aria-label="Hit points">
-      <h2>Hit points</h2>
-      <Meter label="Hit points" value={hit_points} of={maximum} low={hit_points * 3 <= maximum} />
-      {extra > 0 && <p>And {extra} on top, which go first.</p>}
+    <section className="panel" aria-label={t("Hit points")}>
+      <h2>{t("Hit points")}</h2>
+      <Meter label={t("Hit points")} value={hit_points} of={maximum} low={hit_points * 3 <= maximum} />
+      {extra > 0 && <p>{tn(extra, "And {n} on top, which goes first.", "And {n} on top, which go first.")}</p>}
       {health !== "well" && (
         <p className="warning">
-          <strong>{HEALTH[health]}.</strong>{" "}
+          <strong>{t(HEALTH[health])}</strong>
+          {t(". ")}
           {
             {
-              dying: "Dies at the end of the sixth round without help. Any more damage kills at once.",
-              frail: "Any damage kills, until they regain hit points.",
-              unconscious: "Comes round after ten minutes.",
+              dying: t("Dies at the end of the sixth round without help. Any more damage kills at once."),
+              frail: t("Any damage kills, until they regain hit points."),
+              unconscious: t("Comes round after ten minutes."),
               dead: "",
             }[health]
           }
@@ -226,21 +236,21 @@ function Condition({ playing, act }: Part) {
       )}
       {health !== "dead" && (
         <Row onSubmit={() => void hurt(true)}>
-          <NumberField label="Damage" value={damage} max={9999} onChange={setDamage} />
+          <NumberField label={t("Damage")} value={damage} max={9999} onChange={setDamage} />
           <button className="main" disabled={!damage}>
-            Take damage
+            {t("Take damage")}
           </button>
           <button type="button" disabled={!damage} onClick={() => void hurt(false)}>
-            Non-lethal
+            {t("Non-lethal")}
           </button>
         </Row>
       )}
       {(health === "dying" || hit_points < maximum || health === "frail") && health !== "dead" && (
         <>
           <Choice
-            label="Uses up"
+            label={t("Uses up")}
             value={item === null ? null : String(item)}
-            empty="Nothing"
+            empty={t("Nothing")}
             options={things.map((thing) => ({ value: String(thing.id), label: counted(thing) }))}
             onChange={setUsed}
           />
@@ -250,22 +260,22 @@ function Condition({ playing, act }: Part) {
                 if (await act({ stabilize: { item } })) setUsed(null);
               }}
             >
-              Stabilized
+              {t("Stabilized")}
             </button>
           ) : (
             <Row onSubmit={() => void heal()}>
-              <NumberField label="Healing" value={healing} max={9999} onChange={setHealing} />
-              <NumberField label="Its System Strain" value={strain} max={99} onChange={setStrain} />
-              <button disabled={!healing}>Heal</button>
+              <NumberField label={t("Healing")} value={healing} max={9999} onChange={setHealing} />
+              <NumberField label={t("Its System Strain")} value={strain} max={99} onChange={setStrain} />
+              <button disabled={!healing}>{t("Heal")}</button>
             </Row>
           )}
         </>
       )}
       <div className="row">
         {(health === "unconscious" || (health === "frail" && hit_points === 0)) && (
-          <button onClick={() => void act("recover")}>Ten minutes later</button>
+          <button onClick={() => void act("recover")}>{t("Ten minutes later")}</button>
         )}
-        {health === "frail" && <button onClick={() => void act("mend")}>Nursed for a week or more</button>}
+        {health === "frail" && <button onClick={() => void act("mend")}>{t("Nursed for a week or more")}</button>}
       </div>
     </section>
   );
@@ -283,21 +293,21 @@ function Strain({ playing, act }: Part) {
     setForGood(false);
   };
   return (
-    <section className="panel" aria-label="System Strain">
-      <h2>System Strain</h2>
-      <Meter label="System Strain" value={strain} of={most_strain} low={strain >= most_strain} />
-      {permanent > 0 && <p>{permanent} of it is permanent.</p>}
+    <section className="panel" aria-label={t("System Strain")}>
+      <h2>{t("System Strain")}</h2>
+      <Meter label={t("System Strain")} value={strain} of={most_strain} low={strain >= most_strain} />
+      {permanent > 0 && <p>{t("{n} of it is permanent.", { n: permanent })}</p>}
       <Row onSubmit={() => void change(1)}>
-        <NumberField label="Strain" value={points} max={99} onChange={setPoints} />
-        <TextInput label="Strain from" value={what} onChange={setWhat} />
-        <button disabled={!points}>Add strain</button>
+        <NumberField label={t("Strain")} value={points} max={99} onChange={setPoints} />
+        <TextInput label={t("Strain from")} value={what} onChange={setWhat} />
+        <button disabled={!points}>{t("Add strain")}</button>
         <button type="button" disabled={!points} onClick={() => void change(-1)}>
-          Take it off
+          {t("Take it off")}
         </button>
       </Row>
       <label className="tick">
         <input type="checkbox" checked={forGood} onChange={(e) => setForGood(e.target.checked)} />
-        Permanent, as from cyberware
+        {t("Permanent, as from cyberware")}
       </label>
     </section>
   );
@@ -309,36 +319,36 @@ function EffortPanel({ effort, act }: { effort: Effort; act: Do }) {
     if (await act({ commit: { what, until } })) setWhat("");
   };
   return (
-    <section className="panel" aria-label="Effort">
-      <h2>Effort</h2>
-      <Meter label="Effort" value={effort.free} of={effort.maximum + effort.extra} low={effort.free === 0} />
-      {effort.extra > 0 && <p>{effort.extra} of it only for this scene.</p>}
+    <section className="panel" aria-label={t("Effort")}>
+      <h2>{t("Effort")}</h2>
+      <Meter label={t("Effort")} value={effort.free} of={effort.maximum + effort.extra} low={effort.free === 0} />
+      {effort.extra > 0 && <p>{t("{n} of it only for this scene.", { n: effort.extra })}</p>}
       {effort.committed.length > 0 && (
         <ul className="lines">
           {effort.committed.map(({ what, until }, at) => (
             <li key={at}>
               <span>
-                {what || "Committed"} <span className="quiet">{UNTIL[until].toLowerCase()}</span>
+                {what || t("Committed")} <span className="quiet">{t(LASTING[until])}</span>
               </span>
               <button
                 className="small"
-                aria-label={`Effort back: ${what || "Committed"}`}
+                aria-label={t("Effort back: {what}", { what: what || t("Committed") })}
                 onClick={() => void act({ release: { at } })}
               >
-                Effort back
+                {t("Effort back")}
               </button>
             </li>
           ))}
         </ul>
       )}
-      <TextInput label="Commit Effort for" value={what} onChange={setWhat} />
+      <TextInput label={t("Commit Effort for")} value={what} onChange={setWhat} />
       <div className="row">
         {(["in_use", "scene", "day"] as const).map((until) => (
           <button key={until} onClick={() => void commit(until)}>
-            {UNTIL[until]}
+            {t(UNTIL[until])}
           </button>
         ))}
-        <button onClick={() => void act("extra_effort")}>1 more for this scene</button>
+        <button onClick={() => void act("extra_effort")}>{t("1 more for this scene")}</button>
       </div>
     </section>
   );
@@ -347,14 +357,14 @@ function EffortPanel({ effort, act }: { effort: Effort; act: Do }) {
 function Time({ act }: { act: Do }) {
   const [fed, setFed] = useState(true);
   return (
-    <section className="panel" aria-label="Time">
-      <h2>Time</h2>
+    <section className="panel" aria-label={t("Time")}>
+      <h2>{t("Time")}</h2>
       <div className="row">
-        <button onClick={() => void act("end_scene")}>End of the scene</button>
-        <button onClick={() => void act({ rest: { fed } })}>A night's rest</button>
+        <button onClick={() => void act("end_scene")}>{t("End of the scene")}</button>
+        <button onClick={() => void act({ rest: { fed } })}>{t("A night's rest")}</button>
         <label className="tick">
           <input type="checkbox" checked={fed} onChange={(e) => setFed(e.target.checked)} />
-          Well fed and not sick
+          {t("Well fed and not sick")}
         </label>
       </div>
     </section>
@@ -365,15 +375,15 @@ function Gear({ playing, content, act }: Part & { content: Content }) {
   /** One at a time, so the list stays short. */
   const [open, setOpen] = useState<number | null>(null);
   return (
-    <section className="panel wide" aria-label="Gear">
-      <h2>Gear</h2>
+    <section className="panel wide" aria-label={t("Gear")}>
+      <h2>{t("Gear")}</h2>
       {playing.carrying && <Load carrying={playing.carrying} />}
       {PLACE_ORDER.map((place) => {
         const things = playing.things.filter((thing) => thing.place === place);
         if (things.length === 0) return null;
         return (
           <div key={place} data-place={place}>
-            <h3>{PLACES[place]}</h3>
+            <h3>{t(PLACES[place])}</h3>
             <ul className="lines">
               {things.map((thing) => (
                 <Thing
@@ -393,11 +403,17 @@ function Gear({ playing, content, act }: Part & { content: Content }) {
   );
 }
 
-const MODES: Record<Mode, string> = { single: "Fire", burst: "Burst", suppress: "Suppress" };
+/** What's on the button, and what it's for somebody who only hears it. */
+const MODES: Record<Mode, [string, string]> = {
+  single: [k("Fire"), k("Fire {name}")],
+  burst: [k("Burst"), k("Burst {name}")],
+  suppress: [k("Suppress"), k("Suppress {name}")],
+};
 
 function Thing(props: { thing: ThingLine; open: boolean; onToggle: () => void; act: Do }) {
   const { thing, open, act } = props;
-  const { id, name, loaded, rounds, spent, items } = thing;
+  const { id, loaded, rounds, spent, items } = thing;
+  const name = named(thing.name);
   const body = useId();
   const canFire = thing.place === "readied" || items === null;
   const modes: Mode[] = loaded ? ["single", ...(loaded.burst ? ["burst" as const] : []), ...(loaded.suppresses ? ["suppress" as const] : [])] : [];
@@ -406,10 +422,12 @@ function Thing(props: { thing: ThingLine; open: boolean; onToggle: () => void; a
       <span>
         {counted(thing)}
         <span className="quiet">
-          {thing.of && ` (${thing.of})`}
-          {loaded && `, ${loaded.left} of ${loaded.of} loaded`}
-          {rounds !== null && `, ${rounds} ${rounds === 1 ? "round" : "rounds"}`}
-          {spent && ", spent"}
+          {thing.of && ` (${named(thing.of)})`}
+          {[
+            loaded && t("{left} of {most} loaded", { left: loaded.left, most: loaded.of }),
+            rounds !== null && tn(rounds, "{n} round", "{n} rounds"),
+            spent && t("spent"),
+          ].map((part) => part && t(", ") + part)}
         </span>
       </span>
       <div className="row">
@@ -418,35 +436,35 @@ function Thing(props: { thing: ThingLine; open: boolean; onToggle: () => void; a
             <button
               key={mode}
               className="small"
-              aria-label={`${MODES[mode]} ${name}`}
+              aria-label={t(MODES[mode][1], { name })}
               onClick={() => void act({ fire: { id, mode } })}
             >
-              {MODES[mode]}
+              {t(MODES[mode][0])}
             </button>
           ))}
         {loaded && loaded.left < loaded.of && (
-          <button className="small" aria-label={`Reload ${name}`} onClick={() => void act({ reload: { id } })}>
-            Reload
+          <button className="small" aria-label={t("Reload {name}", { name })} onClick={() => void act({ reload: { id } })}>
+            {t("Reload")}
           </button>
         )}
         {spent && (
-          <button className="small" aria-label={`Recharge ${name}`} onClick={() => void act({ recharge: { id } })}>
-            Recharge
+          <button className="small" aria-label={t("Recharge {name}", { name })} onClick={() => void act({ recharge: { id } })}>
+            {t("Recharge")}
           </button>
         )}
         {thing.usable && (
-          <button className="small" aria-label={`Use up ${name}`} onClick={() => void act({ use: { id } })}>
-            Use up 1
+          <button className="small" aria-label={t("Use up {name}", { name })} onClick={() => void act({ use: { id } })}>
+            {t("Use up 1")}
           </button>
         )}
         <button
           className="small"
-          aria-label={`More about ${name}`}
+          aria-label={t("More about {name}", { name })}
           aria-expanded={open}
           aria-controls={body}
           onClick={props.onToggle}
         >
-          More
+          {t("More")}
         </button>
       </div>
       <div id={body} className="more" hidden={!open}>
@@ -466,28 +484,26 @@ function More({ thing, act }: { thing: ThingLine; act: Do }) {
   const count = typed ?? thing.count;
   return (
     <>
-      <p className="quiet">{items === null ? "Too heavy to carry." : `Encumbrance ${items}.`}</p>
-      {thing.count > 1 && <NumberField label="How many of them" value={count} max={4_294_967_295} onChange={setCount} />}
+      <p className="quiet">{items === null ? t("Too heavy to carry.") : t("Encumbrance {n}.", { n: items })}</p>
+      {thing.count > 1 && <NumberField label={t("How many of them")} value={count} max={4_294_967_295} onChange={setCount} />}
       <div className="row">
-        {placeOptions
-          .filter(({ value }) => value !== thing.place && (items !== null || value === "elsewhere"))
-          .map(({ value }) => (
-            <button key={value} onClick={() => void act({ move: { id, count, place: value } })}>
-              {{ readied: "Ready", stowed: "Stow", elsewhere: "Leave elsewhere" }[value]}
-            </button>
-          ))}
+        {PLACE_ORDER.filter((to) => to !== thing.place && (items !== null || to === "elsewhere")).map((to) => (
+          <button key={to} onClick={() => void act({ move: { id, count, place: to } })}>
+            {{ readied: t("Ready"), stowed: t("Stow"), elsewhere: t("Leave elsewhere") }[to]}
+          </button>
+        ))}
       </div>
       <Row onSubmit={() => void (price && act({ remove: { id, count, price } }))}>
-        <NumberField label="Credits for it" value={price} max={4_294_967_295} onChange={setPrice} />
-        <button disabled={!price}>Sell</button>
+        <NumberField label={t("Credits for it")} value={price} max={4_294_967_295} onChange={setPrice} />
+        <button disabled={!price}>{t("Sell")}</button>
         <button type="button" onClick={() => void act({ remove: { id, count, price: 0 } })}>
-          Give up
+          {t("Give up")}
         </button>
       </Row>
       {loaded && (
         <Row onSubmit={() => void (left !== null && act({ left: { id, left } }))}>
-          <NumberField label="Rounds left in it" value={left} max={loaded.of} onChange={setLeft} />
-          <button disabled={left === null}>Correct</button>
+          <NumberField label={t("Rounds left in it")} value={left} max={loaded.of} onChange={setLeft} />
+          <button disabled={left === null}>{t("Correct")}</button>
         </Row>
       )}
     </>
@@ -528,40 +544,40 @@ function Adder({ content, act }: { content: Content; act: Do }) {
   const names = <Entry extends { name: string }>(entries: Entry[]) => entries.map((entry) => entry.name);
   return (
     <div className="adder">
-      <h3>Something new</h3>
+      <h3>{t("Something new")}</h3>
       <div className="row">
         <Choice
-          label="New gear"
+          label={t("New gear")}
           value={chosen}
           options={[
-            { value: OTHER, label: "Something that isn't in the book" },
-            { group: "Armor", options: names(content.armor) },
+            { value: OTHER, label: t("Something that isn't in the book") },
+            { group: t("Armor"), options: names(content.armor) },
             // Nobody has to pick up their fists.
-            { group: "Weapons", options: names(content.weapons.filter((w) => w.encumbrance === "mounted" || w.encumbrance.items > 0 || w.cost !== "not_listed")) },
-            { group: "Gear", options: names(content.gear) },
+            { group: t("Weapons"), options: names(content.weapons.filter((w) => w.encumbrance === "mounted" || w.encumbrance.items > 0 || w.cost !== "not_listed")) },
+            { group: t("Gear"), options: names(content.gear) },
           ]}
           onChange={choose}
         />
-        {isOther && <TextInput label="What it is" value={other} onChange={setOther} />}
-        {isOther && <NumberField label="Encumbrance of one" value={each} max={999} onChange={setEach} />}
-        {chosen !== null && <NumberField label="How many" value={count} min={1} max={99_999} onChange={setCount} />}
+        {isOther && <TextInput label={t("What it is")} value={other} onChange={setOther} />}
+        {isOther && <NumberField label={t("Encumbrance of one")} value={each} max={999} onChange={setEach} />}
+        {chosen !== null && <NumberField label={t("How many")} value={count} min={1} max={99_999} onChange={setCount} />}
       </div>
       {chosen !== null && (
         <div className="row">
           {!isMounted && (
             <Choice
-              label="Where it goes"
+              label={t("Where it goes")}
               value={place}
-              options={placeOptions}
+              options={PLACE_ORDER.map((value) => ({ value, label: t(PLACES[value]) }))}
               onChange={(to) => to !== null && setPlace(to as Place)}
             />
           )}
-          <NumberField label="Price of all" value={price} max={4_294_967_295} onChange={setTyped} />
+          <NumberField label={t("Price of all")} value={price} max={4_294_967_295} onChange={setTyped} />
           <button disabled={name === "" || !count || !price} onClick={() => void add(price ?? 0)}>
-            Buy
+            {t("Buy")}
           </button>
           <button disabled={name === "" || !count} onClick={() => void add(0)}>
-            Get it for free
+            {t("Get it for free")}
           </button>
         </div>
       )}
@@ -578,15 +594,15 @@ function Credits({ credits, act }: { credits: number; act: Do }) {
     setWhat("");
   };
   return (
-    <section className="panel" aria-label="Credits">
-      <h2>Credits</h2>
+    <section className="panel" aria-label={t("Credits")}>
+      <h2>{t("Credits")}</h2>
       <p className={credits < 0 ? "big warning" : "big"}>{credits}</p>
       <Row onSubmit={() => void change(-1)}>
-        <NumberField label="Amount" value={amount} max={999_999_999_999} onChange={setAmount} />
-        <TextInput label="Credits for" value={what} onChange={setWhat} />
-        <button disabled={!amount}>Pay</button>
+        <NumberField label={t("Amount")} value={amount} max={999_999_999_999} onChange={setAmount} />
+        <TextInput label={t("Credits for")} value={what} onChange={setWhat} />
+        <button disabled={!amount}>{t("Pay")}</button>
         <button type="button" disabled={!amount} onClick={() => void change(1)}>
-          Receive
+          {t("Receive")}
         </button>
       </Row>
     </section>
@@ -616,48 +632,48 @@ function Rare({ playing, act, onRecord }: Part & { onRecord: (event: Event) => v
     attribute && points && onRecord({ harm: { attribute, points: sign * points, what } });
   return (
     <details className="panel wide rare">
-      <summary>Rarely needed</summary>
-      <h3>Hit points on top, until the scene ends</h3>
+      <summary>{t("Rarely needed")}</summary>
+      <h3>{t("Hit points on top, until the scene ends")}</h3>
       <Row
         onSubmit={async () => {
           if (onTop && (await act({ extra: { points: onTop } }))) setOnTop(null);
         }}
       >
-        <NumberField label="On top" value={onTop} max={9999} onChange={setOnTop} />
-        <button disabled={!onTop}>Put on top</button>
+        <NumberField label={t("On top")} value={onTop} max={9999} onChange={setOnTop} />
+        <button disabled={!onTop}>{t("Put on top")}</button>
       </Row>
-      <h3>Attribute points lost, as to radiation</h3>
+      <h3>{t("Attribute points lost, as to radiation")}</h3>
       <p className="quiet">
-        This goes into the history under Levels and training, as later hit dice depend on it. It's undone there.
+        {t("This goes into the history under Levels and training, as later hit dice depend on it. It's undone there.")}
       </p>
       <div className="row">
-        <Choice label="Attribute" value={attribute} options={ATTRIBUTES} onChange={(to) => setAttribute(to as Attribute | null)} />
-        <NumberField label="Points" value={points} max={15} onChange={setPoints} />
-        <TextInput label="Lost to" value={what} onChange={setWhat} />
+        <Choice label={t("Attribute")} value={attribute} options={ATTRIBUTES} onChange={(to) => setAttribute(to as Attribute | null)} />
+        <NumberField label={t("Points")} value={points} max={15} onChange={setPoints} />
+        <TextInput label={t("Lost to")} value={what} onChange={setWhat} />
         <button disabled={!attribute || !points} onClick={() => harm(1)}>
-          Lose
+          {t("Lose")}
         </button>
         <button disabled={!attribute || !points} onClick={() => harm(-1)}>
-          Regain
+          {t("Regain")}
         </button>
       </div>
-      <h3>Correct by hand</h3>
+      <h3>{t("Correct by hand")}</h3>
       <Row
         onSubmit={async () => {
           if (await act({ correct: to })) setTyped({});
         }}
       >
-        {number("hit_points", "Hit points now")}
-        {number("extra", "On top of them")}
-        {number("strain", "Passing strain")}
-        {number("permanent", "Permanent strain")}
+        {number("hit_points", t("Hit points now"))}
+        {number("extra", t("On top of them"))}
+        {number("strain", t("Passing strain"))}
+        {number("permanent", t("Permanent strain"))}
         <Choice
-          label="Condition"
+          label={t("Condition")}
           value={to.health}
-          options={Object.entries(HEALTH).map(([value, label]) => ({ value, label }))}
+          options={Object.entries(HEALTH).map(([value, label]) => ({ value, label: t(label) }))}
           onChange={(health) => health !== null && setTyped({ ...typed, health: health as Health })}
         />
-        <button disabled={Object.keys(typed).length === 0}>Correct it</button>
+        <button disabled={Object.keys(typed).length === 0}>{t("Correct it")}</button>
       </Row>
     </details>
   );
@@ -670,22 +686,22 @@ function Log({ log }: { log: Past[] }) {
   if (log.length === 0) return null;
   const shown = all ? log : log.slice(-SHORT);
   return (
-    <section className="panel wide history" aria-label="Log">
-      <h2>Log</h2>
+    <section className="panel wide history" aria-label={t("Log")}>
+      <h2>{t("Log")}</h2>
       <ol reversed start={log.length}>
         {shown.toReversed().map((past, at) => (
           <li key={log.length - at} className={past.undone ? "undone" : undefined}>
-            <span>{past.text}</span>
-            {past.undone && <span className="quiet"> Undone</span>}
+            <span>{said(past.text)}</span>
+            {past.undone && <span className="quiet"> {t("Undone")}</span>}
             {past.broken.map((rule) => (
-              <small key={rule} className="allowed">
-                {rule}. Allowed by the GM: {past.reason}
+              <small key={rule.english} className="allowed">
+                {t("{rule}. Allowed by the GM: {reason}", { rule: said(rule), reason: past.reason ?? "" })}
               </small>
             ))}
           </li>
         ))}
       </ol>
-      {log.length > shown.length && <button onClick={() => setAll(true)}>Show all {log.length}</button>}
+      {log.length > shown.length && <button onClick={() => setAll(true)}>{t("Show all {n}", { n: log.length })}</button>}
     </section>
   );
 }

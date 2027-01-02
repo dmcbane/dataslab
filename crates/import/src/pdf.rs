@@ -1,5 +1,7 @@
 //! Gets fields or text out of a PDF. The file can be broken, or made to do harm.
 
+use dataslab_core::said::Said;
+use dataslab_core::say;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -29,11 +31,11 @@ pub fn read(bytes: &[u8]) -> Result<Found, Error> {
     }
     // A broken file can hit a mistake in the library. It only sees these bytes, so nothing is left half done.
     catch_unwind(AssertUnwindSafe(|| unpack(bytes)))
-        .unwrap_or_else(|_| Err(Error::NoPdf("it's broken".into())))
+        .unwrap_or_else(|_| Err(Error::NoPdf(say!("it's broken"))))
 }
 
 fn unpack(bytes: &[u8]) -> Result<Found, Error> {
-    let broken = |error: lopdf::Error| Error::NoPdf(error.to_string());
+    let broken = |error: lopdf::Error| Error::NoPdf(Said::untranslated(error.to_string()));
     let options = LoadOptions {
         max_decompressed_size: Some(MOST_UNPACKED),
         ..LoadOptions::default()
@@ -48,7 +50,7 @@ fn unpack(bytes: &[u8]) -> Result<Found, Error> {
     }
     let pages: Vec<u32> = document.get_pages().into_keys().collect();
     match pages.len() {
-        0 => return Err(Error::NoPdf("it has no pages".into())),
+        0 => return Err(Error::NoPdf(say!("it has no pages"))),
         1..=MOST_PAGES => {}
         _ => return Err(Error::TooBig),
     }

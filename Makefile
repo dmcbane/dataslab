@@ -22,7 +22,7 @@ installers: apps/desktop/node_modules ## Build the installers for this system: t
 	cd apps/desktop && npm run tauri build -- --config src-tauri/tauri.installers.conf.json $(ARGS)
 
 test: screens ## Run the tests
-	node --test "tools/*.test.mjs"
+	node --test "tools/**/*.test.mjs"
 	cd apps/desktop && npm test
 	cargo test --workspace --no-fail-fast
 
@@ -32,7 +32,8 @@ test-app: screens ## Make characters in the app's screens (needs Chrome)
 types: ## Write the TypeScript types for the app
 	TS_RS_EXPORT_DIR=$(CURDIR)/apps/desktop/src/types cargo test -q -p dataslab-core -p dataslab-import -p dataslab-desktop --features dataslab-core/ts,dataslab-import/ts,dataslab-desktop/ts --lib export_bindings
 
-lint: screens ## Clippy and formatting
+lint: screens ## Clippy, formatting and translations
+	node tools/i18n/check.mjs
 	cargo clippy --workspace --all-targets -- -D warnings
 	cargo fmt --all --check
 

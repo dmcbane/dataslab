@@ -4,10 +4,38 @@ import assert from "node:assert/strict";
 import { rmSync, appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch } from "./browser.mjs";
+import { watchMarks } from "./marks.mjs";
 
 const [url, temp] = process.argv.slice(2);
 const { page, close } = await launch(join(temp, "chrome"));
 const file = join(temp, "Long Haul.slab");
+/** In the made-up language, every text that can't be translated is found. The marks are taken off for the rest. */
+const isMarked = process.env.E2E_LANGUAGE === "x-marked";
+
+if (isMarked) {
+  const language = `localStorage.getItem("dataslab-preferences") ?? localStorage.setItem("dataslab-preferences", '{"language":"x-marked"}');`;
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `${language}\n${watchMarks}` });
+}
+
+/** What players and files have given their names to, and what's the same in every language. */
+const GIVEN = [
+  /^(Long Haul|One more|Second|Third|Fourth|Dataslab|English|· Language)$/,
+  /^(Adventurer: )?(Expert|Psychic|Warrior)( and (Expert|Psychic|Warrior))?$/,
+  /^(Ruled|<b>Half<\/b> made|Vela|Test Spy|Test Linked|Mars)$/,
+  /\.slab\b/,
+  // What was typed, or stood on the sheet.
+  /^(A last effort|-20 Docking|Lucky coin, Odd Thing|Fights with drones|[\d ]*A strong mentor)$/,
+  /^(13 rerolls|10m \(Unencumbered\)|Thermal Knife \( \)|Origin: .*)$/,
+  // Dice. What's between the parts of a list has no marks.
+  /^[\d, ]+ and \d+[\d ]*$/,
+];
+/** `given`: what has a name that the test doesn't know before. */
+const checkMarks = async (where, given = []) => {
+  if (!isMarked) return;
+  const left = await page.evaluate(() => window.unmarked());
+  const odd = left.filter((text) => !GIVEN.some((known) => known.test(text)) && !given.includes(text));
+  assert.deepEqual(odd, [], `can't be translated, at ${where}`);
+};
 
 // What Tauri puts into its windows. The test's server answers the commands, and the dialogs answer themselves.
 await page.send("Page.addScriptToEvaluateOnNewDocument", {
@@ -40,7 +68,7 @@ await page.send("Page.addScriptToEvaluateOnNewDocument", {
           window.printed = args;
           return "名";
         }
-        if (window.unplugged) throw { kind: "other", message: "The disk is gone" };
+        if (window.unplugged) throw { kind: "other", message: { english: "The disk is gone", template: "The disk is gone" } };
         const reply = await fetch("/invoke", { method: "POST", body: JSON.stringify({ cmd, args }) });
         const value = await reply.json();
         if (!reply.ok) throw value;
@@ -52,7 +80,8 @@ await page.send("Page.addScriptToEvaluateOnNewDocument", {
 /** What the next dialog for a sheet answers. */
 const chooseSheet = (name) => page.evaluate((path) => void (window.sheet = path), name && join(temp, name));
 
-const shot = async (name) => {
+const shot = async (name, given) => {
+  await checkMarks(name, given);
   if (!process.env.E2E_SHOTS) return;
   mkdirSync(process.env.E2E_SHOTS, { recursive: true });
   // What a changed window size uncovers has to be drawn first.
@@ -314,7 +343,7 @@ const scenarios = {
       await status(step, "done");
     }
     const first = await shown();
-    await shot("10-random");
+    await shot("10-random", [await page.evaluate(() => document.querySelector("h1").textContent)]);
     await page.until("another character", (f) => {
       const same = document.querySelector(".sheet").innerText === f;
       if (same) [...document.querySelectorAll("button")].find((b) => b.innerText === "Choose everything at random").click();
@@ -964,7 +993,8 @@ const scenarios = {
     await page.send("Page.navigate", { url });
     await page.text("New character");
     await page.text("Out of reach");
-    await shot("37-unreadable");
+    // The language can't be known either.
+    if (!isMarked) await shot("37-unreadable");
     await page.click("Dismiss");
     await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
     await page.send("Page.navigate", { url });
@@ -974,6 +1004,10 @@ const scenarios = {
     await page.click("Done");
     await page.until("the dialog to be gone", () => !document.querySelector("dialog"));
     assert.deepEqual(await looks(), first);
+    if (!isMarked) return;
+    await page.evaluate(() => localStorage.removeItem("dataslab-preferences"));
+    await page.send("Page.navigate", { url });
+    await page.text("New character");
   },
 
   async "a theme of one's own"() {
@@ -1033,7 +1067,7 @@ const scenarios = {
     for (const of of ["dialog select", ".bar > button"]) assert.ok(!(await style(of, "fontFamily")).includes(font), of);
     await page.tick("With the picture behind it");
     await page.until("no picture", () => getComputedStyle(document.body, "::before").content === "none");
-    await shot("42-theme-mars");
+    await shot("42-theme-mars", await call("fonts"));
     await page.click("Back to the preferences");
     assert.match(await themes(), /Mars\s+Your own/);
     await page.text("The theme has its own font");
@@ -1055,7 +1089,7 @@ const scenarios = {
     for (const width of [420, 1000]) {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
       assert.ok(await page.evaluate(() => document.querySelector("dialog .panel").scrollWidth <= document.querySelector("dialog .panel").clientWidth), `${width}`);
-      if (width === 420) await shot("43-theme-editor-narrow");
+      if (width === 420) await shot("43-theme-editor-narrow", await call("fonts"));
     }
     await page.send("Emulation.clearDeviceMetricsOverride");
     await page.click("Back to the preferences");
@@ -1224,7 +1258,7 @@ for (const [name, scenario] of Object.entries(scenarios)) {
     console.log(`ok   ${name}`);
   } catch (error) {
     console.error(`FAIL ${name}\n${error.stack}`);
-    await shot("failed");
+    if (!isMarked) await shot("failed");
     // Later ones build on it.
     failed = true;
     break;

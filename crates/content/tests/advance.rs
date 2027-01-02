@@ -127,7 +127,7 @@ fn hit_points(sheet: &Sheet) -> i32 {
 
 fn notes(preview: &Preview) -> Vec<&str> {
     let steps = preview.steps.iter().flat_map(|step| &step.notes);
-    steps.map(|note| note.text.as_str()).collect()
+    steps.map(|note| &*note.text).collect()
 }
 
 fn keys(preview: &Preview) -> Vec<&str> {

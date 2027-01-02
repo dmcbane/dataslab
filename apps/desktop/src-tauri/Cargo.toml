@@ -15,6 +15,7 @@ path = "src/main.rs"
 ts = ["dep:ts-rs", "dataslab-core/ts", "dataslab-import/ts"]
 
 [build-dependencies]
+serde_json = { workspace = true }
 tauri-build = { version = "2", features = [] }
 
 [dependencies]

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "./lang";
 import { STEPS } from "./names";
 import { Section } from "./Section";
 import { type Change, StepBody } from "./steps";
@@ -27,7 +28,7 @@ export function CreationSteps(props: {
     <Section
       key={report.step}
       step={report.step}
-      title={`${at + 1}. ${STEPS[report.step]}`}
+      title={`${at + 1}. ${t(STEPS[report.step])}`}
       report={report}
       open={open === report.step}
       locked={isLocked(report.step)}
@@ -42,10 +43,10 @@ export function CreationSteps(props: {
       {!locked && !isLocked(report.step) && (report.step !== "powers" || review.slots.some((slot) => slot.step === "powers")) && (
         <button
           className="random"
-          aria-label={`Choose at random: ${STEPS[report.step]}`}
+          aria-label={t("Choose at random: {what}", { what: t(STEPS[report.step]) })}
           onClick={() => props.onRandom(report.step)}
         >
-          Choose at random
+          {t("Choose at random")}
         </button>
       )}
       <StepBody step={report.step} creation={creation} review={review} content={content} change={change} />

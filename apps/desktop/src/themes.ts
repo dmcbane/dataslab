@@ -1,19 +1,20 @@
 import { contrast, lighten, luminance } from "./colours.ts";
+import { decimal, k, t, template } from "./lang/words.ts";
 
 /** The colours of a theme, by their names in style.css. */
 export const COLOURS = [
-  { value: "ink", label: "Text" },
-  { value: "quiet", label: "Less important text" },
-  { value: "panel", label: "Panels" },
-  { value: "ground", label: "Background" },
-  { value: "accent", label: "Buttons and links" },
-  { value: "on-accent", label: "Text on buttons" },
-  { value: "edge", label: "Edges of buttons and fields" },
-  { value: "line", label: "Lines" },
-  { value: "good", label: "Done" },
-  { value: "allowed", label: "Allowed by the GM" },
-  { value: "bad", label: "Warnings" },
-  { value: "bad-ground", label: "Behind warnings" },
+  { value: "ink", label: k("Text") },
+  { value: "quiet", label: k("Less important text") },
+  { value: "panel", label: k("Panels") },
+  { value: "ground", label: k("Background") },
+  { value: "accent", label: k("Buttons and links") },
+  { value: "on-accent", label: k("Text on buttons") },
+  { value: "edge", label: k("Edges of buttons and fields") },
+  { value: "line", label: k("Lines") },
+  { value: "good", label: k("Done") },
+  { value: "allowed", label: k("Allowed by the GM") },
+  { value: "bad", label: k("Warnings") },
+  { value: "bad-ground", label: k("Behind warnings") },
 ] as const;
 export type Colour = (typeof COLOURS)[number]["value"];
 export type Colours = Record<Colour, string>;
@@ -47,29 +48,39 @@ export type Look = Pick<OwnTheme, "colours" | "picture" | "font">;
 
 /** Which colour has to be readable on which, the contrast that WCAG asks for (of text, and of edges), and what it's for. */
 export const PAIRS: [Colour, Colour, number, string][] = [
-  ["ink", "panel", 4.5, "Text on panels"],
-  ["quiet", "panel", 4.5, "Less important text on panels"],
-  ["accent", "panel", 4.5, "Links on panels"],
-  ["bad", "panel", 4.5, "Warnings on panels"],
-  ["good", "panel", 4.5, "“Done” on panels"],
-  ["allowed", "panel", 4.5, "“Allowed by the GM” on panels"],
-  ["ink", "bad-ground", 4.5, "Text of warnings"],
-  ["on-accent", "accent", 4.5, "Text on buttons"],
-  ["on-accent", "bad", 4.5, "Text on buttons that delete"],
-  ["ink", "ground", 4.5, "Text on the background"],
-  ["quiet", "ground", 4.5, "Less important text on the background"],
-  ["edge", "panel", 3, "Edges of buttons and fields"],
-  ["accent", "ground", 3, "Filled part of bars"],
-  ["bad", "ground", 3, "Filled part of bars that warn"],
+  ["ink", "panel", 4.5, k("Text on panels")],
+  ["quiet", "panel", 4.5, k("Less important text on panels")],
+  ["accent", "panel", 4.5, k("Links on panels")],
+  ["bad", "panel", 4.5, k("Warnings on panels")],
+  ["good", "panel", 4.5, k("“Done” on panels")],
+  ["allowed", "panel", 4.5, k("“Allowed by the GM” on panels")],
+  ["ink", "bad-ground", 4.5, k("Text of warnings")],
+  ["on-accent", "accent", 4.5, k("Text on buttons")],
+  ["on-accent", "bad", 4.5, k("Text on buttons that delete")],
+  ["ink", "ground", 4.5, k("Text on the background")],
+  ["quiet", "ground", 4.5, k("Less important text on the background")],
+  ["edge", "panel", 3, k("Edges of buttons and fields")],
+  ["accent", "ground", 3, k("Filled part of bars")],
+  ["bad", "ground", 3, k("Filled part of bars that warn")],
 ];
 
 export const isHex = (text: unknown): text is string => typeof text === "string" && /^#[0-9a-f]{6}$/i.test(text);
 
+/** The name that a copy, or a copy of a copy, began with. */
+function withoutCopy(name: string) {
+  for (const copy of [template(k("{name} (copy)")), template(k("{name} (copy {n})"))]) {
+    const plain = copy.replace(/[\\^$.*+?()[\]|]/g, "\\$&").replace("{name}", "(?<name>.+)").replace("{n}", "\\d+");
+    const found = new RegExp(`^${plain}$`, "u").exec(name)?.groups?.name;
+    if (found) return found;
+  }
+  return name;
+}
+
 /** A copy to change, with a name that none of the others has. */
 export function copyOf(name: string, { colours, picture, font }: Look, others: OwnTheme[]): OwnTheme {
-  const base = name.replace(/ \(copy( \d+)?\)$/, "");
-  let free = `${base} (copy)`;
-  for (let number = 2; others.some((other) => other.name === free); number++) free = `${base} (copy ${number})`;
+  const base = withoutCopy(name);
+  let free = t("{name} (copy)", { name: base });
+  for (let n = 2; others.some((other) => other.name === free); n++) free = t("{name} (copy {n})", { name: base, n });
   const last = Math.max(0, ...others.map(({ id }) => Number(id.slice(4))));
   return { id: `own-${last + 1}`, name: free, colours: { ...colours }, picture, font };
 }
@@ -119,8 +130,8 @@ export function problemsOf({ colours, picture }: Pick<Look, "colours" | "picture
     const found = contrast(colours[ink], colours[ground]);
     if (found >= wanted) return [];
     // Rounded down, so it never says that it has what it needs.
-    const shown = (Math.floor(found * 10) / 10).toFixed(1);
-    return [`${what}: contrast ${shown}, better ${wanted} or more`];
+    const shown = decimal(Math.floor(found * 10) / 10);
+    return [t("{what}: contrast {shown}, better {wanted} or more", { what: t(what), shown, wanted })];
   });
 }
 

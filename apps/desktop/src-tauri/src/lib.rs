@@ -2,6 +2,7 @@
 
 #[cfg(target_os = "linux")]
 mod appimage;
+mod lang;
 mod pages;
 
 use std::collections::BTreeSet;
@@ -18,7 +19,10 @@ use dataslab_core::creation::{
     ClassChoice, Creation, Review, Status, Step, StepReport, at_random, review,
 };
 use dataslab_core::document::{Document, document};
+use dataslab_core::language::Language;
 use dataslab_core::play::{Action, Outcome, Played, Playing, act, playing};
+use dataslab_core::said::{Joint, Said, list};
+use dataslab_core::say;
 use dataslab_core::snapshot::{Area, Snapshot, inspect};
 use dataslab_data::{Campaign, Error, Stored};
 use dataslab_import::{Claim, Difference, Import, compare, from_link, from_pdf};
@@ -45,7 +49,7 @@ impl Desk {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Failure {
     kind: FailureKind,
-    message: String,
+    message: Said,
 }
 
 /// What the screens have to tell apart.
@@ -59,10 +63,10 @@ pub enum FailureKind {
 }
 
 impl Failure {
-    fn other(message: impl Into<String>) -> Self {
+    fn other(message: Said) -> Self {
         Self {
             kind: FailureKind::Other,
-            message: message.into(),
+            message,
         }
     }
 }
@@ -70,7 +74,7 @@ impl Failure {
 impl From<Error> for Failure {
     fn from(error: Error) -> Self {
         Self {
-            message: error.to_string(),
+            message: error.said(),
             kind: match error {
                 Error::ChangedElsewhere => FailureKind::ChangedElsewhere,
                 Error::NoCharacter => FailureKind::NoCharacter,
@@ -82,7 +86,7 @@ impl From<Error> for Failure {
 
 impl From<dataslab_import::Error> for Failure {
     fn from(error: dataslab_import::Error) -> Self {
-        Self::other(error.to_string())
+        Self::other(error.said())
     }
 }
 
@@ -110,7 +114,7 @@ pub struct CharacterLine {
     /// How many steps still need something.
     open: usize,
     /// Why it can't be read.
-    problem: Option<String>,
+    problem: Option<Said>,
 }
 
 #[derive(Debug, Serialize)]
@@ -134,7 +138,7 @@ pub struct Draft {
 pub enum PlayAnswer {
     Done(Box<Draft>),
     /// The rules it breaks. It needs a reason of the GM.
-    Against(Vec<String>),
+    Against(Vec<Said>),
 }
 
 #[derive(Debug, Serialize)]
@@ -200,12 +204,12 @@ impl Report {
 
 fn there<'a>(open: &'a Open<'_>) -> Answer<&'a (PathBuf, Campaign)> {
     open.as_ref()
-        .ok_or_else(|| Failure::other("No campaign is open"))
+        .ok_or_else(|| Failure::other(say!("No campaign is open")))
 }
 
 fn nothing_open(open: &Open<'_>) -> Answer<()> {
     match **open {
-        Some(_) => Err(Failure::other("Close the open campaign first")),
+        Some(_) => Err(Failure::other(say!("Close the open campaign first"))),
         None => Ok(()),
     }
 }
@@ -323,7 +327,7 @@ fn rename_campaign(desk: State<'_, Desk>, name: String) -> Answer<OpenCampaign> 
     let open = there(&open)?;
     let name = name.trim();
     if name.is_empty() {
-        return Err(Failure::other("A campaign needs a name"));
+        return Err(Failure::other(say!("A campaign needs a name")));
     }
     open.1.rename(name)?;
     listed(open, &desk.content)
@@ -373,7 +377,13 @@ fn save_character(desk: State<'_, Desk>, id: i64, revision: i64, start: Start) -
 /// Reads the PDF of a character sheet. Nothing is kept of it yet.
 #[tauri::command(async)]
 fn read_sheet(desk: State<'_, Desk>, path: PathBuf) -> Answer<Import> {
-    let unreadable = |e| Failure::other(format!("{} can't be read: {e}", path.display()));
+    let unreadable = |e: std::io::Error| {
+        Failure::other(say!(
+            "{path} can't be read: {why}",
+            path = shown(&path),
+            why = e.to_string()
+        ))
+    };
     let file = File::open(&path).map_err(unreadable)?;
     let mut bytes = Vec::new();
     // One more than is allowed, so a file that's too big is refused as such.
@@ -416,7 +426,7 @@ fn record_event(desk: State<'_, Desk>, id: i64, revision: i64, event: Event) -> 
     let character = current(campaign, id, revision)?;
     let against = obstacles(&character, &event, &desk.content);
     if !against.is_empty() {
-        return Err(Failure::other(against.join(". ")));
+        return Err(Failure::other(Said::of(list(against, Joint::Sentences))));
     }
     campaign.append(id, revision, &event)?;
     draft(campaign.character(id)?, &desk.content)
@@ -463,7 +473,7 @@ fn undo_play(desk: State<'_, Desk>, id: i64, revision: i64) -> Answer<Draft> {
     let open = desk.lock();
     let campaign = &there(&open)?.1;
     if !current(campaign, id, revision)?.has_played() {
-        return Err(Failure::other("There's nothing to undo"));
+        return Err(Failure::other(say!("There's nothing to undo")));
     }
     campaign.play(id, revision, &Played::Undo)?;
     draft(campaign.character(id)?, &desk.content)
@@ -485,15 +495,24 @@ pub struct SavedSheet {
     missing: String,
 }
 
-fn sheet_of(desk: &Desk, id: i64, texts: bool) -> Answer<Document> {
-    let stored = there(&desk.lock())?.1.character(id)?;
-    let character = stored.character.map_err(Error::Unreadable)?;
-    Ok(document(&character, &desk.content, texts))
+/// The language the screens are in, for a sheet.
+fn spoken(code: &str) -> Answer<Language> {
+    lang::language(code).map_err(|e| Failure::other(Said::untranslated(e)))
 }
 
-fn pages_of(sheet: &Document, paper: Paper) -> Answer<(Vec<u8>, String)> {
-    let missing = pages::missing(sheet).map_err(Failure::other)?;
-    let bytes = pages::pdf(sheet, paper).map_err(Failure::other)?;
+fn shown(path: &Path) -> String {
+    path.display().to_string()
+}
+
+fn sheet_of(desk: &Desk, id: i64, texts: bool, language: &Language) -> Answer<Document> {
+    let stored = there(&desk.lock())?.1.character(id)?;
+    let character = stored.character.map_err(Error::Unreadable)?;
+    Ok(document(&character, &desk.content, texts, language))
+}
+
+fn pages_of(sheet: &Document, paper: Paper, language: &Language) -> Answer<(Vec<u8>, String)> {
+    let missing = pages::missing(sheet, language).map_err(Failure::other)?;
+    let bytes = pages::pdf(sheet, paper, language).map_err(Failure::other)?;
     Ok((bytes, missing.into_iter().collect()))
 }
 
@@ -518,15 +537,23 @@ fn save_sheet(
     path: PathBuf,
     kind: SheetKind,
     texts: bool,
+    language: String,
 ) -> Answer<SavedSheet> {
-    let sheet = sheet_of(&desk, id, texts)?;
+    let language = &spoken(&language)?;
+    let sheet = sheet_of(&desk, id, texts, language)?;
     let ending = match kind {
         SheetKind::Pdf(_) => "pdf",
         SheetKind::Markdown => "md",
     };
     let asked = path;
     let path = with_extension(&asked, ending);
-    let about = |e: std::io::Error| Failure::other(format!("{}: {e}", path.display()));
+    let about = |e: std::io::Error| {
+        Failure::other(say!(
+            "{path}: {why}",
+            path = shown(&path),
+            why = e.to_string()
+        ))
+    };
     let old = match std::fs::read(&path) {
         Ok(old) => Some(old),
         Err(e) if e.kind() == ErrorKind::NotFound => None,
@@ -536,22 +563,21 @@ fn save_sheet(
         SheetKind::Pdf(paper) => {
             // The dialog has asked about the name without the ending.
             if old.is_some() && path != asked {
-                let message = format!(
-                    "{} is there already. Choose that one to replace it",
-                    path.display()
-                );
-                return Err(Failure::other(message));
+                return Err(Failure::other(say!(
+                    "{path} is there already. Choose that one to replace it",
+                    path = shown(&path)
+                )));
             }
-            pages_of(&sheet, paper)?
+            pages_of(&sheet, paper, language)?
         }
         SheetKind::Markdown => {
             let note = match &old {
-                None => sheet.to_markdown(),
+                None => sheet.to_markdown(language),
                 Some(old) => {
                     let old = std::str::from_utf8(old).map_err(|_| {
-                        Failure::other(format!("{} isn't a text file", path.display()))
+                        Failure::other(say!("{path} isn't a text file", path = shown(&path)))
                     })?;
-                    sheet.update(old).map_err(Failure::other)?
+                    sheet.update(old, language).map_err(Failure::other)?
                 }
             };
             (note.into_bytes(), String::new())
@@ -568,9 +594,21 @@ fn save_sheet(
 /// Opens the PDF in the computer's own program for them, which can print it. Answers with the letters that it
 /// can't show.
 #[tauri::command(async)]
-fn print_sheet(desk: State<'_, Desk>, id: i64, paper: Paper, texts: bool) -> Answer<String> {
-    let (bytes, missing) = pages_of(&sheet_of(&desk, id, texts)?, paper)?;
-    let about = |e: std::io::Error| Failure::other(format!("The sheet can't be opened: {e}"));
+fn print_sheet(
+    desk: State<'_, Desk>,
+    id: i64,
+    paper: Paper,
+    texts: bool,
+    language: String,
+) -> Answer<String> {
+    let language = &spoken(&language)?;
+    let (bytes, missing) = pages_of(&sheet_of(&desk, id, texts, language)?, paper, language)?;
+    let about = |e: std::io::Error| {
+        Failure::other(say!(
+            "The sheet can't be opened: {why}",
+            why = e.to_string()
+        ))
+    };
     let mut file = (tempfile::Builder::new().prefix("dataslab-").suffix(".pdf"))
         .tempfile()
         .map_err(about)?;

@@ -2,7 +2,10 @@
 
 use std::fmt::Write;
 
-use super::{Document, Entry, Property, best};
+use super::{Document, Entry, Property, Value, best};
+use crate::language::Language;
+use crate::said::{Said, k};
+use crate::say;
 
 const BEGIN: &str =
     "<!-- dataslab:begin. Saving the sheet again replaces everything up to the end mark. -->";
@@ -10,19 +13,19 @@ const END: &str = "<!-- dataslab:end -->";
 
 impl Document {
     /// A new note.
-    pub fn to_markdown(&self) -> String {
+    pub fn to_markdown(&self, language: &Language) -> String {
         let mut note = String::from("---\n");
         for (key, value) in &self.properties {
             note += &property(key, value);
         }
         note += "---\n";
-        note += &self.sheet();
+        note += &self.sheet(language);
         note
     }
 
     /// An older note of the same character with the sheet as it is now. What was written around the sheet stays, and
     /// so do properties that aren't Dataslab's.
-    pub fn update(&self, note: &str) -> Result<String, String> {
+    pub fn update(&self, note: &str, language: &Language) -> Result<String, Said> {
         let windows = note.contains("\r\n");
         let plain = note.replace("\r\n", "\n");
         let place = |mark: &str| {
@@ -32,12 +35,12 @@ impl Document {
         };
         let (begin, end) = (place(BEGIN).zip(place(END)))
             .filter(|(begin, end)| begin < end)
-            .ok_or(
-                "That file has no sheet of Dataslab in it, or not exactly one, so it's left as it is. \
-                 Choose another name",
-            )?;
+            .ok_or_else(|| say!(
+ "That file has no sheet of Dataslab in it, or not exactly one, so it's left as it is. \
+                 Choose another name"
+            ))?;
         let behind = &plain[end + END.len()..];
-        let sheet = self.sheet();
+        let sheet = self.sheet(language);
         let updated = format!(
             "{}{}{behind}",
             self.with_properties(&plain[..begin]),
@@ -89,14 +92,16 @@ impl Document {
     }
 
     /// From mark to mark.
-    fn sheet(&self) -> String {
+    fn sheet(&self, language: &Language) -> String {
         let mut out = format!("{BEGIN}\n\n# {}\n", escaped(&self.name));
+        let t = |english: &str| language.t(english);
+        let comma = language.joint(", ");
         let mut add = |text: &str| {
             out.push('\n');
             out += text;
             out.push('\n');
         };
-        add(&self.quick());
+        add(&self.quick(language));
         let facts = (self.facts.iter())
             .filter(|fact| !fact.value.is_empty())
             .map(|fact| format!("- **{}:** {}", fact.label, escaped(&fact.value)));
@@ -120,7 +125,7 @@ impl Document {
                 escaped(line.note.as_deref().unwrap_or("")),
             ]
         });
-        add(&table(["", "Now", "Of", ""].map(str::to_owned).into(), now));
+        add(&table(["", k("Now"), k("Of"), ""].map(t).into(), now));
 
         let numbers = (self.numbers.iter()).map(|line| {
             vec![
@@ -129,17 +134,14 @@ impl Document {
                 escaped(&line.parts),
             ]
         });
-        add(&table(
-            ["", "", "Made of"].map(str::to_owned).into(),
-            numbers,
-        ));
+        add(&table(["", "", k("Made of")].map(t).into(), numbers));
 
         if let Some(abilities) = lines(self.abilities.iter().map(|text| format!("- {text}"))) {
             add(&abilities);
         }
         if !self.armor.is_empty() {
-            add("## Armor");
-            let header = ["Armor", "AC", "Protection", ""];
+            add(&format!("## {}", t("Armor")));
+            let header = [k("Armor"), k("AC"), k("Protection"), ""];
             let armor = (self.armor.iter()).map(|row| {
                 vec![
                     escaped(&row.name),
@@ -148,18 +150,29 @@ impl Document {
                     row.place.clone(),
                 ]
             });
-            add(&table(header.map(str::to_owned).into(), armor));
+            add(&table(header.map(t).into(), armor));
         }
         if !self.attacks.is_empty() {
-            add("## Attacks");
-            let header = ["Attack", "To hit", "Damage", "Shock", "Range", "Magazine"];
+            add(&format!("## {}", t("Attacks")));
+            let header = [
+                k("Attack"),
+                k("To hit"),
+                k("Damage"),
+                k("Shock"),
+                k("Range"),
+                k("Magazine"),
+            ];
             let attacks = (self.attacks.iter()).map(|attack| {
-                let stowed = if attack.stowed { " (stowed)" } else { "" };
+                let stowed = if attack.stowed {
+                    format!(" ({})", t("stowed"))
+                } else {
+                    String::new()
+                };
                 let modes: String = (attack.modes.iter())
-                    .map(|mode| format!(", {mode}"))
+                    .map(|mode| format!("{comma}{mode}"))
                     .collect();
                 vec![
-                    escaped(&attack.name) + stowed,
+                    escaped(&attack.name) + &stowed,
                     known(attack.hit.clone()),
                     attack.damage.clone(),
                     attack.shock.clone().unwrap_or_default(),
@@ -167,25 +180,26 @@ impl Document {
                     (attack.magazine).map_or(String::new(), |rounds| format!("{rounds}{modes}")),
                 ]
             });
-            add(&table(header.map(str::to_owned).into(), attacks));
+            add(&table(header.map(t).into(), attacks));
         }
         if !self.skills.is_empty() || !self.points.is_empty() {
-            add("## Skills");
+            add(&format!("## {}", t("Skills")));
             if !self.skills.is_empty() {
-                add(&escaped(&self.skills.join(", ")));
+                add(&escaped(&self.skills.join(&comma)));
             }
             if !self.points.is_empty() {
-                add(&format!(
-                    "Skill points left: {}",
-                    escaped(&self.points.join(", "))
-                ));
+                let left = say!(
+                    "Skill points left: {points}",
+                    points = self.points.join(&comma)
+                );
+                add(&escaped(&language.said(&left)));
             }
         }
-        for (title, entries) in [("Foci", &self.foci), ("Techniques", &self.techniques)] {
+        for (title, entries) in [(k("Foci"), &self.foci), (k("Techniques"), &self.techniques)] {
             if entries.is_empty() {
                 continue;
             }
-            add(&format!("## {title}"));
+            add(&format!("## {}", t(title)));
             let mut short = Vec::new();
             for entry in entries {
                 match entry.text.is_empty() {
@@ -198,7 +212,7 @@ impl Document {
             }
         }
         if !self.gear.is_empty() {
-            add("## Gear");
+            add(&format!("## {}", t("Gear")));
             if let Some(load) = &self.load {
                 add(load);
             }
@@ -207,17 +221,21 @@ impl Document {
                 let things = (pile.things.iter()).map(|thing| {
                     let about = match thing.about.is_empty() {
                         true => String::new(),
-                        false => format!(" ({})", escaped(&thing.about.join(", "))),
+                        false => format!(" ({})", escaped(&thing.about.join(&comma))),
                     };
-                    let items = (thing.items)
-                        .map_or(String::new(), |items| format!(", encumbrance {items}"));
+                    let items = (thing.items).map_or(String::new(), |items| {
+                        format!(
+                            "{comma}{}",
+                            language.said(&say!("encumbrance {items}", items))
+                        )
+                    });
                     format!("- {}{about}{items}", escaped(&thing.name))
                 });
                 add(&lines(things).unwrap_or_default());
             }
         }
         if !self.notes.is_empty() {
-            add("## Notes");
+            add(&format!("## {}", t("Notes")));
             add(&block(&self.notes));
         }
         if let Some(notice) = &self.notice {
@@ -233,14 +251,13 @@ impl Document {
     }
 
     /// What's looked up most at the table.
-    fn quick(&self) -> String {
-        let number = |label: &str| {
-            let found = self.numbers.iter().find(|number| number.label == label);
+    fn quick(&self, language: &Language) -> String {
+        let number = |kind: Value| {
+            let found = self.numbers.iter().find(|number| number.kind == kind);
             found.and_then(|number| number.value.clone())
         };
         let unknown = || "–".to_owned();
-        let points = self.trackers.iter().find(|line| line.label == "Hit points");
-        let (now, of) = points.map_or((None, None), |line| (line.now, line.of));
+        let (now, of) = (self.trackers.first()).map_or((None, None), |line| (line.now, line.of));
         let hit_points = match (now, of) {
             (Some(now), Some(of)) => format!("{now}/{of}"),
             (None, Some(of)) => of.to_string(),
@@ -252,12 +269,15 @@ impl Document {
                 attack.hit.as_deref().unwrap_or_default(),
                 escaped(&attack.name)
             ),
-            None => number("Attack bonus").unwrap_or_else(unknown),
+            None => number(Value::AttackBonus).unwrap_or_else(unknown),
         };
-        format!(
-            "**AC: {} | HP: {hit_points} | Attack: {attack}**",
-            number("Armor class").unwrap_or_else(unknown)
-        )
+        let quick = say!(
+            "AC: {armor_class} | HP: {hit_points} | Attack: {attack}",
+            armor_class = number(Value::ArmorClass).unwrap_or_else(unknown),
+            hit_points,
+            attack
+        );
+        format!("**{}**", language.said(&quick))
     }
 }
 

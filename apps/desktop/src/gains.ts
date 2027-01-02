@@ -1,3 +1,5 @@
+import { t } from "./lang/words.ts";
+import { named } from "./names.ts";
 import type { Event } from "./types/Event.ts";
 import type { FocusChoice } from "./types/FocusChoice.ts";
 import type { Gain } from "./types/Gain.ts";
@@ -32,12 +34,16 @@ export function withChoice(gains: Gain[], at: number, key: string, choice: strin
 
 /** What saved points can be spent on, in words. */
 export function pointsLeft({ general, expert, psychic, training, credit }: Points): string[] {
-  const all: [number | undefined, string][] = [
-    [general, "anything"],
-    [expert, "skills that are neither combat nor psychic"],
-    [psychic, "psychic skills and techniques"],
-    ...Object.entries(training).map(([name, n]): [number | undefined, string] => [n, `${name} and its techniques`]),
-    ...Object.entries(credit).map(([name, n]): [number | undefined, string] => [n, `raising ${name}`]),
+  const all: [n: number | undefined, text: (n: number) => string][] = [
+    [general, (n) => t("{n} for anything", { n })],
+    [expert, (n) => t("{n} for skills that are neither combat nor psychic", { n })],
+    [psychic, (n) => t("{n} for psychic skills and techniques", { n })],
   ];
-  return all.filter(([n]) => n).map(([n, what]) => `${n} for ${what}`);
+  for (const [name, left] of Object.entries(training)) {
+    all.push([left, (n) => t("{n} for {skill} and its techniques", { n, skill: named(name) })]);
+  }
+  for (const [name, left] of Object.entries(credit)) {
+    all.push([left, (n) => t("{n} for raising {what}", { n, what: named(name) })]);
+  }
+  return all.flatMap(([n, text]) => (n ? [text(n)] : []));
 }

@@ -1,5 +1,6 @@
 import { Figure, Prose } from "./bits";
-import { LOADS, PLACES } from "./names";
+import { listed, said, t, tn } from "./lang";
+import { LOADS, named, PLACED } from "./names";
 import { explain, signed } from "./text";
 import type { Carrying } from "./types/Carrying";
 import type { Content } from "./types/Content";
@@ -7,12 +8,12 @@ import type { Sheet } from "./types/Sheet";
 
 export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }) {
   return (
-    <aside className="sheet" aria-label="Character sheet">
-      <h2>Level {sheet.level}</h2>
+    <aside className="sheet" aria-label={t("Character sheet")}>
+      <h2>{t("Level {level}", { level: sheet.level })}</h2>
       <dl className="attributes">
         {sheet.attributes.map(({ attribute, score, modifier }) => (
           <div key={attribute} title={score ? explain(score) : undefined}>
-            <dt>{attribute}</dt>
+            <dt>{t(attribute)}</dt>
             <dd>
               <strong>{score?.value ?? "–"}</strong>
               {modifier !== null && <span>{signed(modifier)}</span>}
@@ -21,21 +22,21 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
         ))}
       </dl>
       <dl>
-        <Figure label="Hit points" total={sheet.hit_points} />
-        <Figure label="Armor class" total={sheet.armor_class} />
-        <Figure label="Attack bonus" total={sheet.attack_bonus} show={signed} />
-        {sheet.effort && <Figure label="Effort" total={sheet.effort} />}
-        <Figure label="Physical save" total={sheet.physical} />
-        <Figure label="Evasion save" total={sheet.evasion} />
-        <Figure label="Mental save" total={sheet.mental} />
+        <Figure label={t("Hit points")} total={sheet.hit_points} />
+        <Figure label={t("Armor class")} total={sheet.armor_class} />
+        <Figure label={t("Attack bonus")} total={sheet.attack_bonus} show={signed} />
+        {sheet.effort && <Figure label={t("Effort")} total={sheet.effort} />}
+        <Figure label={t("Physical save")} total={sheet.physical} />
+        <Figure label={t("Evasion save")} total={sheet.evasion} />
+        <Figure label={t("Mental save")} total={sheet.mental} />
       </dl>
       {sheet.skills.length > 0 && (
         <>
-          <h3>Skills</h3>
+          <h3>{t("Skills")}</h3>
           <ul className="chips">
             {sheet.skills.map(({ name, level }) => (
               <li key={name}>
-                {name}-{level}
+                {named(name)}-{level}
               </li>
             ))}
           </ul>
@@ -43,14 +44,14 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
       )}
       {sheet.foci.length > 0 && (
         <>
-          <h3>Foci</h3>
+          <h3>{t("Foci")}</h3>
           {sheet.foci.map((line, at) => {
             const focus = content.foci.find((f) => f.name === line.name);
             return (
               <details key={`${at}/${line.name}`}>
                 <summary>
-                  {line.name} {line.level}
-                  {line.detail && ` (${line.detail})`}
+                  {named(line.name)} {line.level}
+                  {line.detail && ` (${named(line.detail)})`}
                 </summary>
                 {focus?.level.slice(0, line.level).map((level, n) => <Prose key={n} text={level.text} />)}
               </details>
@@ -60,7 +61,7 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
       )}
       {sheet.techniques.length > 0 && (
         <>
-          <h3>Techniques</h3>
+          <h3>{t("Techniques")}</h3>
           {sheet.techniques.map((name) => (
             <TechniqueText key={name} name={name} sheet={sheet} content={content} />
           ))}
@@ -68,15 +69,26 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
       )}
       {sheet.attacks.length > 0 && (
         <>
-          <h3>Attacks</h3>
+          <h3>{t("Attacks")}</h3>
           <ul className="attacks">
             {sheet.attacks.map((attack, at) => (
               <li key={`${at}/${attack.name}`}>
-                <strong>{attack.name}</strong> {attack.hit && `${signed(attack.hit.value)} to hit, `}
-                {attack.damage} damage{attack.shock && `, Shock ${attack.shock}`}
-                {attack.range && `, ${attack.range.join("/")} m`}
-                {attack.stowed && <span className="quiet">, stowed</span>}
-                {attack.hit && <small>To hit: {explain(attack.hit)}</small>}
+                <strong>{named(attack.name)}</strong>{" "}
+                {listed(
+                  [
+                    attack.hit && t("{bonus} to hit", { bonus: signed(attack.hit.value) }),
+                    t("{damage} damage", { damage: attack.damage }),
+                    attack.shock && t("Shock {shock}", { shock: said(attack.shock) }),
+                    attack.range && t("{range} m", { range: attack.range.join("/") }),
+                  ].filter((part) => part !== null),
+                )}
+                {attack.stowed && (
+                  <span className="quiet">
+                    {t(", ")}
+                    {t("stowed")}
+                  </span>
+                )}
+                {attack.hit && <small>{t("To hit: {sum}", { sum: explain(attack.hit) })}</small>}
               </li>
             ))}
           </ul>
@@ -84,18 +96,23 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
       )}
       {(sheet.items.length > 0 || sheet.credits !== null) && (
         <>
-          <h3>Gear</h3>
+          <h3>{t("Gear")}</h3>
           {sheet.carrying && <Load carrying={sheet.carrying} />}
           <ul className="items">
             {sheet.items.map((item, at) => (
               <li key={`${at}/${item.name}`}>
                 {item.count > 1 && `${item.count} × `}
-                {item.name}
-                {item.of && <span className="quiet"> ({item.of})</span>}
-                {item.place !== "stowed" && <span className="quiet">, {PLACES[item.place].toLowerCase()}</span>}
+                {named(item.name)}
+                {item.of && <span className="quiet"> ({named(item.of)})</span>}
+                {item.place !== "stowed" && (
+                  <span className="quiet">
+                    {t(", ")}
+                    {t(PLACED[item.place])}
+                  </span>
+                )}
               </li>
             ))}
-            {sheet.credits !== null && <li>{sheet.credits} credits</li>}
+            {sheet.credits !== null && <li>{tn(sheet.credits, "{n} credit", "{n} credits")}</li>}
           </ul>
         </>
       )}
@@ -106,11 +123,15 @@ export function SheetView({ sheet, content }: { sheet: Sheet; content: Content }
 /** What's carried, and how far somebody gets with it. */
 export function Load({ carrying }: { carrying: Carrying }) {
   const { load, readied, stowed, level } = carrying;
-  const metres = { unencumbered: 10, light: 7, heavy: 5, too_much: null }[level];
   return (
     <p className={level === "too_much" ? "warning" : undefined}>
-      Readied {load.readied} of {readied.unencumbered}, Stowed {load.stowed} of {stowed.unencumbered}. {LOADS[level]}
-      {metres !== null && `, ${metres} m with a Move action`}.
+      {t("Readied {readied} of {most}, Stowed {stowed} of {mostStowed}.", {
+        readied: load.readied,
+        most: readied.unencumbered,
+        stowed: load.stowed,
+        mostStowed: stowed.unencumbered,
+      })}{" "}
+      {t(LOADS[level])}
     </p>
   );
 }
@@ -120,7 +141,7 @@ function TechniqueText({ name, sheet, content }: { name: string; sheet: Sheet; c
   const known = sheet.skills.find((skill) => skill.name === technique?.discipline)?.level ?? 0;
   return (
     <details>
-      <summary>{name}</summary>
+      <summary>{named(name)}</summary>
       {technique && <Prose text={technique.text} />}
       {technique?.by_level.slice(0, known + 1).map((text, level) => (
         <Prose key={level} text={`Level-${level}: ${text}`} />

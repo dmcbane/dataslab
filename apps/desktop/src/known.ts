@@ -1,3 +1,5 @@
+import { t } from "./lang/words.ts";
+import { named } from "./names.ts";
 import type { KnownFocus } from "./types/KnownFocus.ts";
 import type { Points } from "./types/Points.ts";
 import type { Snapshot } from "./types/Snapshot.ts";
@@ -26,32 +28,32 @@ export function pointFields(snapshot: Snapshot, choices: string[][]): PointField
     return focus.name === "Psychic Training" && skill !== null ? [skill] : [];
   });
   const fields: PointField[] = [
-    { label: "For anything", value: known(points.general), with: (general) => ({ ...points, general }) },
+    { label: t("For anything"), value: known(points.general), with: (general) => ({ ...points, general }) },
   ];
   if (can("expert") || points.expert > 0) {
     fields.push({
-      label: "For skills that are neither combat nor psychic",
+      label: t("For skills that are neither combat nor psychic"),
       value: known(points.expert),
       with: (expert) => ({ ...points, expert }),
     });
   }
   if (can("psychic") || points.psychic > 0) {
     fields.push({
-      label: "For psychic skills and techniques",
+      label: t("For psychic skills and techniques"),
       value: known(points.psychic),
       with: (psychic) => ({ ...points, psychic }),
     });
   }
   for (const name of new Set([...Object.keys(training), ...trained])) {
     fields.push({
-      label: `For ${name} and its techniques`,
+      label: t("For {skill} and its techniques", { skill: named(name) }),
       value: known(training[name] ?? 0),
       with: (left) => ({ ...points, training: { ...training, [name]: left } }),
     });
   }
   for (const name of Object.keys(credit)) {
     fields.push({
-      label: `For raising ${name}`,
+      label: t("For raising {what}", { what: named(name) }),
       value: known(credit[name] ?? 0),
       with: (left) => ({ ...points, credit: { ...credit, [name]: left } }),
     });

@@ -1,6 +1,7 @@
 use std::fmt;
 
-use crate::{Attribute, Discipline};
+use crate::said::{Said, book, k, word};
+use crate::{Attribute, Discipline, say};
 
 /// Where a part of a number comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,27 +24,37 @@ pub enum Source {
     LowRoll(usize),
     /// Attribute points taken by radiation and the like.
     Lost,
+    /// A word of our own that was listed with [`k`].
+    Own(&'static str),
     /// A focus, an item or anything else with a name.
     Named(String),
 }
 
+impl Source {
+    pub fn said(&self) -> Said {
+        let own = |english| Said::of(word(english));
+        match self {
+            Self::Base => own(k("base")),
+            Self::Level => own(k("level")),
+            Self::Class => own(k("class")),
+            Self::Attribute(attribute) => Said::of(*attribute),
+            Self::Discipline(discipline) => Said::of(*discipline),
+            Self::CoreTechnique(discipline) => say!("{discipline} core technique", discipline),
+            Self::HitDice => own(k("rolled")),
+            Self::EarlierDice => own(k("dice and Constitution so far")),
+            Self::DieMinimum => own(k("minimum of 1 a die")),
+            Self::Minimum => own(k("minimum")),
+            Self::LowRoll(level) => say!("low roll at level {level}", level),
+            Self::Lost => own(k("lost")),
+            Self::Own(english) => own(english),
+            Self::Named(name) => Said::of(book(name)),
+        }
+    }
+}
+
 impl fmt::Display for Source {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Base => f.write_str("base"),
-            Self::Level => f.write_str("level"),
-            Self::Class => f.write_str("class"),
-            Self::Attribute(attribute) => attribute.fmt(f),
-            Self::Discipline(discipline) => discipline.fmt(f),
-            Self::CoreTechnique(discipline) => write!(f, "{discipline} core technique"),
-            Self::HitDice => f.write_str("rolled"),
-            Self::EarlierDice => f.write_str("dice and Constitution so far"),
-            Self::DieMinimum => f.write_str("minimum of 1 a die"),
-            Self::Minimum => f.write_str("minimum"),
-            Self::LowRoll(level) => write!(f, "low roll at level {level}"),
-            Self::Lost => f.write_str("lost"),
-            Self::Named(name) => f.write_str(name),
-        }
+        f.write_str(&self.said())
     }
 }
 
@@ -70,15 +81,9 @@ impl Bonus {
 }
 
 /// A number together with what it's made of. Parts that add nothing are left out.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "ts",
-    derive(ts_rs::TS),
-    ts(
-        export,
-        type = "{ value: number, parts: Array<{ source: string, value: number }> }"
-    )
-)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(into = "Shown")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, as = "Shown"))]
 pub struct Total {
     parts: Vec<Part>,
 }
@@ -118,24 +123,30 @@ impl Total {
 }
 
 /// For the screens: the value and its parts in words.
-impl serde::Serialize for Total {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeStruct;
-        #[derive(serde::Serialize)]
-        struct Line {
-            source: String,
-            value: i32,
+#[derive(serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+struct Shown {
+    value: i32,
+    parts: Vec<Line>,
+}
+
+#[derive(serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "TotalPart"))]
+struct Line {
+    source: Said,
+    value: i32,
+}
+
+impl From<Total> for Shown {
+    fn from(total: Total) -> Self {
+        let line = |part: &Part| Line {
+            source: part.source.said(),
+            value: part.value,
+        };
+        Self {
+            value: total.value(),
+            parts: total.parts.iter().map(line).collect(),
         }
-        let parts: Vec<Line> = (self.parts.iter())
-            .map(|part| Line {
-                source: part.source.to_string(),
-                value: part.value,
-            })
-            .collect();
-        let mut total = serializer.serialize_struct("Total", 2)?;
-        total.serialize_field("value", &self.value())?;
-        total.serialize_field("parts", &parts)?;
-        total.end()
     }
 }
 

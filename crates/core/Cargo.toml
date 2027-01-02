@@ -14,3 +14,6 @@ ts = ["dep:ts-rs"]
 ts-rs = { workspace = true, optional = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

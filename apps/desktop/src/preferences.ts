@@ -1,4 +1,5 @@
 import { fromComputed } from "./colours.ts";
+import { k, t } from "./lang/words.ts";
 import { paperFor } from "./text.ts";
 import {
   COLOURS,
@@ -21,6 +22,8 @@ export type Size = "s" | "m" | "l" | "xl";
 
 /** How one person likes the app, on this computer. Nothing of it is in a campaign. */
 export type Preferences = {
+  /** Such as "pt-BR". Whether there are texts for it is known where it's used. */
+  language: string;
   theme: Theme;
   font: Font;
   size: Size;
@@ -32,31 +35,36 @@ export type Preferences = {
 
 type Choices<Key> = { value: Key; label: string; hint?: string }[];
 
+/** In English, as what `inWords` begins with. */
 export const THEMES: Choices<BuiltIn> = [
-  { value: "system", label: "Like the system", hint: "Light or dark, whichever the computer is set to" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-  { value: "contrast", label: "High contrast", hint: "White on black, without the picture" },
-  { value: "red-green", label: "No red and green", hint: "For deuteranopia and protanopia" },
-  { value: "blue-yellow", label: "No blue and yellow", hint: "For tritanopia" },
+  { value: "system", label: k("Like the system"), hint: k("Light or dark, whichever the computer is set to") },
+  { value: "light", label: k("Light") },
+  { value: "dark", label: k("Dark") },
+  { value: "contrast", label: k("High contrast"), hint: k("White on black, without the picture") },
+  { value: "red-green", label: k("No red and green"), hint: k("For deuteranopia and protanopia") },
+  { value: "blue-yellow", label: k("No blue and yellow"), hint: k("For tritanopia") },
 ];
 export const FONTS: Choices<Font> = [
-  { value: "system", label: "The system font", hint: "The one that's set on this computer" },
-  { value: "mono", label: "Monospace" },
-  { value: "dyslexic", label: "OpenDyslexic", hint: "Made for people with dyslexia" },
+  { value: "system", label: k("The system font"), hint: k("The one that's set on this computer") },
+  { value: "mono", label: k("Monospace") },
+  { value: "dyslexic", label: "OpenDyslexic", hint: k("Made for people with dyslexia") },
 ];
 export const SIZES: Choices<Size> = [
-  { value: "s", label: "Small" },
-  { value: "m", label: "Medium" },
-  { value: "l", label: "Large" },
-  { value: "xl", label: "Very large" },
+  { value: "s", label: k("Small") },
+  { value: "m", label: k("Medium") },
+  { value: "l", label: k("Large") },
+  { value: "xl", label: k("Very large") },
 ];
 export const PAPERS: Choices<Paper> = [
   { value: "a4", label: "A4" },
-  { value: "letter", label: "Letter" },
+  { value: "letter", label: k("Letter") },
 ];
 
-export const DEFAULTS: Preferences = { theme: "system", font: "system", size: "m", paper: null, own: [] };
+/** Choices with their texts in the player's language. */
+export const inWords = <Key extends string>(choices: Choices<Key>): Choices<Key> =>
+  choices.map(({ value, label, hint }) => ({ value, label: t(label), ...(hint && { hint: t(hint) }) }));
+
+export const DEFAULTS: Preferences = { language: "en", theme: "system", font: "system", size: "m", paper: null, own: [] };
 
 const GREY = Object.fromEntries(COLOURS.map(({ value }) => [value, "#808080"])) as Colours;
 
@@ -69,6 +77,7 @@ export function parse(text: string | null, otherwise: Colours = GREY): Preferenc
     choices.find((choice) => choice.value === value)?.value ?? otherwise;
   const own = parseOwn(all.own, otherwise);
   return {
+    language: typeof all.language === "string" ? all.language : DEFAULTS.language,
     theme: own.find(({ id }) => id === all.theme)?.id ?? one(THEMES, all.theme, DEFAULTS.theme),
     font: one(FONTS, all.font, DEFAULTS.font),
     size: one(SIZES, all.size, DEFAULTS.size),
@@ -146,7 +155,7 @@ export function loadPreferences(): Error | null {
     night = looksOf("dark").colours;
     now = parse(localStorage.getItem(KEY), night);
   } catch (cause) {
-    trouble = new Error(`Your preferences can't be read, so choose them again. ${cause}`, { cause });
+    trouble = new Error(t("Your preferences can't be read, so choose them again. {why}", { why: String(cause) }), { cause });
   }
   show();
   return trouble;

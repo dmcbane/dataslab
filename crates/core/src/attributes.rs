@@ -1,6 +1,7 @@
 use std::fmt;
 
 use crate::Error;
+use crate::said::k;
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
@@ -24,11 +25,22 @@ impl Attribute {
         Self::Wisdom,
         Self::Charisma,
     ];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Strength => k("Strength"),
+            Self::Dexterity => k("Dexterity"),
+            Self::Constitution => k("Constitution"),
+            Self::Intelligence => k("Intelligence"),
+            Self::Wisdom => k("Wisdom"),
+            Self::Charisma => k("Charisma"),
+        }
+    }
 }
 
 impl fmt::Display for Attribute {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(self, f)
+        f.write_str(self.name())
     }
 }
 

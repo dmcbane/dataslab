@@ -1,7 +1,8 @@
 import { type ReactNode, useId, useState } from "react";
 import { Choice, type Group, NumberField, Prose } from "./bits";
 import { pointFields, skillOf, without } from "./known";
-import { AREAS, ATTRIBUTES, CLASSES } from "./names";
+import { t } from "./lang";
+import { AREAS, ATTRIBUTES, CLASSES, named } from "./names";
 import { Section } from "./Section";
 import type { Area } from "./types/Area";
 import type { ClassChoice } from "./types/ClassChoice";
@@ -26,7 +27,7 @@ export function SnapshotAreas(props: Props & { locked: boolean; gearLocked: bool
     <Section
       key={report.step}
       step={report.step}
-      title={AREAS[report.step]}
+      title={t(AREAS[report.step])}
       report={report}
       open={open === report.step}
       // Its name, goal and notes can change any time, so it locks the rest by itself.
@@ -53,7 +54,7 @@ function AreaBody({ area, ...props }: Props & { area: Area; locked: boolean }) {
     case "hit_points":
       return (
         <NumberField
-          label="Maximum hit points"
+          label={t("Maximum hit points")}
           value={props.snapshot.hit_points}
           max={9999}
           onChange={(hit_points) => props.change(() => ({ hit_points }))}
@@ -84,8 +85,8 @@ function Line({ name, onRemove, children }: { name: string; onRemove: () => void
   return (
     <div className="row">
       {children}
-      <button className="small" aria-label={`Remove ${name}`} onClick={onRemove}>
-        Remove
+      <button className="small" aria-label={t("Remove {name}", { name: named(name) })} onClick={onRemove}>
+        {t("Remove")}
       </button>
     </div>
   );
@@ -98,14 +99,14 @@ function Adder(props: { label: string; options: (string | Group)[]; onAdd: (name
       <Choice label={props.label} value={wanted} options={props.options} onChange={setWanted} />
       <button
         disabled={wanted === null}
-        aria-label={`Add to the sheet: ${props.label}`}
+        aria-label={t("Add to the sheet: {what}", { what: props.label })}
         onClick={() => {
           if (wanted === null) return;
           props.onAdd(wanted);
           setWanted(null);
         }}
       >
-        Add
+        {t("Add")}
       </button>
     </div>
   );
@@ -114,29 +115,29 @@ function Adder(props: { label: string; options: (string | Group)[]; onAdd: (name
 function Identity({ snapshot, content, change, locked }: Props & { locked: boolean }) {
   return (
     <>
-      <TextField label="Name" value={snapshot.name} onChange={(name) => change(() => ({ name }))} />
+      <TextField label={t("Name")} value={snapshot.name} onChange={(name) => change(() => ({ name }))} />
       <fieldset className="plain" disabled={locked}>
         <Choice
-          label="Class"
+          label={t("Class")}
           value={snapshot.class}
-          options={(Object.keys(CLASSES) as ClassChoice[]).map((value) => ({ value, label: CLASSES[value].name }))}
+          options={(Object.keys(CLASSES) as ClassChoice[]).map((value) => ({ value, label: t(CLASSES[value].name) }))}
           onChange={(to) => change(() => ({ class: to as ClassChoice | null }))}
         />
         <NumberField
-          label="Level"
+          label={t("Level")}
           value={snapshot.level || null}
           onChange={(level) => change(() => ({ level: level ?? 0 }))}
         />
         <Choice
-          label="Background"
+          label={t("Background")}
           value={snapshot.background}
           options={content.backgrounds.map((b) => b.name)}
-          empty="None"
+          empty={t("None")}
           onChange={(background) => change(() => ({ background }))}
         />
       </fieldset>
-      <TextField label="Goal" value={snapshot.goal} onChange={(goal) => change(() => ({ goal }))} />
-      <TextField label="Notes" value={snapshot.notes} lines={6} onChange={(notes) => change(() => ({ notes }))} />
+      <TextField label={t("Goal")} value={snapshot.goal} onChange={(goal) => change(() => ({ goal }))} />
+      <TextField label={t("Notes")} value={snapshot.notes} lines={6} onChange={(notes) => change(() => ({ notes }))} />
     </>
   );
 }
@@ -148,18 +149,17 @@ function Attributes({ snapshot, change }: Props) {
         {ATTRIBUTES.map((attribute, at) => (
           <NumberField
             key={attribute}
-            label={attribute}
+            label={t(attribute)}
             value={snapshot.scores[at]}
             onChange={(score) => change(({ scores }) => ({ scores: scores.with(at, score) as Snapshot["scores"] }))}
           />
         ))}
       </div>
       <p className="quiet">
-        These are the scores as they are now. Each time one is raised with skill points costs more than the time before, so the
-        next price depends on how often that was done. Scores raised by other means don't count.
+        {t("These are the scores as they are now. Each time one is raised with skill points costs more than the time before, so the next price depends on how often that was done. Scores raised by other means don't count.")}
       </p>
       <NumberField
-        label="Times a score was raised with skill points"
+        label={t("Times a score was raised with skill points")}
         value={snapshot.boosts}
         onChange={(boosts) => change(() => ({ boosts }))}
       />
@@ -172,7 +172,7 @@ function Levels({ names, snapshot, change }: { names: string[]; snapshot: Snapsh
   return names.map((name) => (
     <Line key={name} name={name} onRemove={() => change(({ skills }) => ({ skills: without(skills, name) }))}>
       <NumberField
-        label={name}
+        label={named(name)}
         value={snapshot.skills[name] ?? null}
         onChange={(level) => level !== null && change(({ skills }) => ({ skills: { ...skills, [name]: level } }))}
       />
@@ -195,11 +195,11 @@ function Skills({ snapshot, inspection, content, change }: Props) {
         />
       </div>
       <Adder
-        label="Another skill"
+        label={t("Another skill")}
         options={content.skills.map((s) => s.name).filter((name) => !(name in snapshot.skills) && !disciplines.includes(name))}
         onAdd={(name) => change(({ skills }) => ({ skills: { ...skills, [name]: 0 } }))}
       />
-      <h3>Skill points left to spend</h3>
+      <h3>{t("Skill points left to spend")}</h3>
       {left.map((field) => (
         <NumberField
           key={field.label}
@@ -211,7 +211,7 @@ function Skills({ snapshot, inspection, content, change }: Props) {
       ))}
       {snapshot.unspent === null && (
         <button className="start" onClick={() => change(() => ({ unspent: left[0].with(0) }))}>
-          None are left
+          {t("None are left")}
         </button>
       )}
     </>
@@ -230,13 +230,13 @@ function Foci({ snapshot, inspection, content, change }: Props) {
           <div className="known" key={`${at}/${known.name}`}>
             <Line name={known.name} onRemove={() => change(({ foci }) => ({ foci: foci.toSpliced(at, 1) }))}>
               <NumberField
-                label={`${known.name}, level`}
+                label={t("{focus}, level", { focus: named(known.name) })}
                 value={known.level}
                 onChange={(level) => level !== null && set(at, { level })}
               />
               {choices.length > 0 && (
                 <Choice
-                  label={`${known.name}: for which skill`}
+                  label={t("{focus}: for which skill", { focus: named(known.name) })}
                   value={skillOf(known, choices)}
                   options={choices}
                   onChange={(skill) => set(at, { skill })}
@@ -248,7 +248,7 @@ function Foci({ snapshot, inspection, content, change }: Props) {
         );
       })}
       <Adder
-        label="Another focus"
+        label={t("Another focus")}
         options={content.foci.map((f) => f.name)}
         onAdd={(name) => change(({ foci }) => ({ foci: [...foci, { name, level: 1, skill: null }] }))}
       />
@@ -264,28 +264,28 @@ function Powers({ snapshot, content, change }: Props) {
         <Levels names={Object.keys(snapshot.skills).filter((name) => disciplines.includes(name))} snapshot={snapshot} change={change} />
       </div>
       <Adder
-        label="Another psychic skill"
+        label={t("Another psychic skill")}
         options={disciplines.filter((name) => !(name in snapshot.skills))}
         onAdd={(name) => change(({ skills }) => ({ skills: { ...skills, [name]: 0 } }))}
       />
-      <h3>Techniques</h3>
-      <p className="quiet">The core technique comes with its skill, and needn't be listed.</p>
+      <h3>{t("Techniques")}</h3>
+      <p className="quiet">{t("The core technique comes with its skill, and needn't be listed.")}</p>
       {snapshot.techniques.map((name, at) => (
         <Line
           key={`${at}/${name}`}
           name={name}
           onRemove={() => change(({ techniques }) => ({ techniques: techniques.toSpliced(at, 1) }))}
         >
-          <span>{name}</span>
+          <span>{named(name)}</span>
         </Line>
       ))}
       <Adder
-        label="Another technique"
+        label={t("Another technique")}
         options={disciplines.map((group) => ({
-          group,
+          group: named(group),
           options: content.techniques
             .filter((t) => t.discipline === group && !snapshot.techniques.includes(t.name))
-            .map((t) => ({ value: t.name, label: `${t.name}, ${group}-${t.level}` })),
+            .map((t) => ({ value: t.name, label: `${named(t.name)}, ${named(group)}-${t.level}` })),
         }))}
         onAdd={(name) => change(({ techniques }) => ({ techniques: [...techniques, name] }))}
       />
@@ -304,7 +304,7 @@ function Equipment({ snapshot, content, change }: Props) {
   return (
     <>
       <NumberField
-        label="Credits"
+        label={t("Credits")}
         value={snapshot.credits}
         max={999_999_999}
         onChange={(credits) => change(() => ({ credits }))}
@@ -317,7 +317,7 @@ function Equipment({ snapshot, content, change }: Props) {
             onRemove={() => change(({ items }) => ({ items: items.toSpliced(at, 1) }))}
           >
             <NumberField
-              label={called === null ? name : `${called} (${name})`}
+              label={called === null ? named(name) : `${called} (${named(name)})`}
               value={count}
               min={1}
               max={99_999}
@@ -329,11 +329,11 @@ function Equipment({ snapshot, content, change }: Props) {
         ))}
       </div>
       <Adder
-        label="Something of the book"
+        label={t("Something of the book")}
         options={[
-          { group: "Armor", options: content.armor.map((a) => a.name) },
-          { group: "Weapons", options: content.weapons.map((w) => w.name) },
-          { group: "Gear", options: content.gear.map((g) => g.name) },
+          { group: t("Armor"), options: content.armor.map((a) => a.name) },
+          { group: t("Weapons"), options: content.weapons.map((w) => w.name) },
+          { group: t("Gear"), options: content.gear.map((g) => g.name) },
         ]}
         onAdd={add}
       />
@@ -346,8 +346,8 @@ function Equipment({ snapshot, content, change }: Props) {
           setOther("");
         }}
       >
-        <TextField label="Something else" value={other} onChange={setOther} />
-        <button disabled={other.trim() === ""}>Add it</button>
+        <TextField label={t("Something else")} value={other} onChange={setOther} />
+        <button disabled={other.trim() === ""}>{t("Add it")}</button>
       </form>
     </>
   );

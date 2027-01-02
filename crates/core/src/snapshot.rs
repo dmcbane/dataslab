@@ -14,7 +14,8 @@ use crate::creation::review::{Notes, Owned, Taken, strength};
 use crate::creation::sheet::State;
 use crate::creation::{ClassChoice, StepReport};
 use crate::play::{Place, placed};
-use crate::{Attribute, Discipline, Score, Source, Total};
+use crate::said::{Joint, book, k, list};
+use crate::{Attribute, Discipline, Score, Source, Total, say, say_n};
 
 /// Anything may be missing. Names that the rules don't know are kept.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -203,23 +204,29 @@ fn identity(snapshot: &Snapshot, content: &Content, notes: &mut Notes<Area>) {
         notes.start(AREA);
     }
     if snapshot.name.trim().is_empty() {
-        notes.missing(AREA, "Give the character a name");
+        notes.missing(AREA, say!("Give the character a name"));
     }
     if snapshot.class.is_none() {
-        notes.missing(AREA, "Which class is the character?");
+        notes.missing(AREA, say!("Which class is the character?"));
     }
     match snapshot.level {
-        0 => notes.missing(AREA, "Which level is the character?"),
+        0 => notes.missing(AREA, say!("Which level is the character?")),
         1..=LAST_LEVEL => {}
         _ => notes.remark(
             AREA,
-            format!("Levels beyond {LAST_LEVEL} are at the GM's discretion"),
+            say!(
+                "Levels beyond {last_level} are at the GM's discretion",
+                last_level = LAST_LEVEL
+            ),
         ),
     }
     if let Some(name) = &snapshot.background
         && !content.backgrounds.iter().any(|known| known.name == *name)
     {
-        notes.remark(AREA, format!("{name} isn't a background of the book"));
+        notes.remark(
+            AREA,
+            say!("{name} isn't a background of the book", name = book(name)),
+        );
     }
 }
 
@@ -229,33 +236,51 @@ fn attributes(snapshot: &Snapshot, notes: &mut Notes<Area>) -> [Option<Total>; 6
         notes.start(AREA);
     }
     let mut known: [Option<Total>; 6] = Default::default();
-    let mut missing: Vec<String> = Vec::new();
+    let mut missing: Vec<Attribute> = Vec::new();
     for ((to, score), attribute) in (known.iter_mut().zip(snapshot.scores)).zip(Attribute::ALL) {
         match score {
-            None => missing.push(attribute.to_string()),
+            None => missing.push(attribute),
             Some(score) if Score::new(score).is_err() => notes.missing(
                 AREA,
-                format!("{attribute} can't be {score}, scores go from 3 to 18"),
+                say!(
+                    "{attribute} can't be {score}, scores go from 3 to 18",
+                    attribute,
+                    score
+                ),
             ),
             Some(score) => *to = Some(from_sheet(score.into())),
         }
     }
     if !missing.is_empty() {
-        notes.missing(AREA, format!("Not known yet: {}", missing.join(", ")));
+        notes.missing(
+            AREA,
+            say!(
+                "Not known yet: {attributes}",
+                attributes = list(missing, Joint::Comma)
+            ),
+        );
     }
     match snapshot.boosts {
-        None if snapshot.level > 1 => {
-            notes.missing(AREA, "How often were attributes raised with skill points?")
-        }
+        None if snapshot.level > 1 => notes.missing(
+            AREA,
+            say!("How often were attributes raised with skill points?"),
+        ),
         None | Some(0) => {}
         Some(boosts) => match MINIMUM.get(usize::from(boosts) - 1) {
             None => notes.remark(
                 AREA,
-                format!("Attributes can be raised {MOST_BOOSTS} times at most"),
+                say!(
+                    "Attributes can be raised {most_boosts} times at most",
+                    most_boosts = MOST_BOOSTS
+                ),
             ),
             Some(minimum) if (1..*minimum).contains(&snapshot.level) => notes.remark(
                 AREA,
-                format!("Raising attributes for time {boosts} needs character level {minimum}"),
+                say!(
+                    "Raising attributes for time {boosts} needs character level {minimum}",
+                    boosts,
+                    minimum
+                ),
             ),
             Some(_) => {}
         },
@@ -264,7 +289,7 @@ fn attributes(snapshot: &Snapshot, notes: &mut Notes<Area>) -> [Option<Total>; 6
 }
 
 fn from_sheet(value: i32) -> Total {
-    Total::default().with(Source::Named("on the sheet".into()), value)
+    Total::default().with(Source::Own(k("on the sheet")), value)
 }
 
 fn skills(snapshot: &Snapshot, content: &Content, notes: &mut Notes<Area>) -> BTreeMap<String, u8> {
@@ -275,26 +300,39 @@ fn skills(snapshot: &Snapshot, content: &Content, notes: &mut Notes<Area>) -> BT
     let mut known = BTreeMap::new();
     for (name, level) in &snapshot.skills {
         if discipline(name).is_none() && !content.skills.iter().any(|skill| skill.name == *name) {
-            notes.missing(AREA, format!("There's no skill called {name}"));
+            notes.missing(
+                AREA,
+                say!("There's no skill called {name}", name = book(name)),
+            );
             continue;
         }
         let Some(minimum) = MINIMUM.get(usize::from(*level)) else {
             notes.missing(
                 AREA,
-                format!("{name} can't be at level {level}, skills go from 0 to {HIGHEST_SKILL}"),
+                say!(
+                    "{name} can't be at level {level}, skills go from 0 to {highest_skill}",
+                    name = book(name),
+                    level,
+                    highest_skill = HIGHEST_SKILL
+                ),
             );
             continue;
         };
         if (1..*minimum).contains(&snapshot.level) {
             notes.remark(
                 AREA,
-                format!("{name}-{level} needs character level {minimum}"),
+                say!(
+                    "{name}-{level} needs character level {minimum}",
+                    name = book(name),
+                    level,
+                    minimum
+                ),
             );
         }
         known.insert(name.clone(), *level);
     }
     if snapshot.unspent.is_none() && snapshot.level > 1 {
-        notes.missing(AREA, "How many skill points are left to spend?");
+        notes.missing(AREA, say!("How many skill points are left to spend?"));
     }
     known
 }
@@ -306,11 +344,17 @@ fn foci<'a>(snapshot: &Snapshot, content: &'a Content, notes: &mut Notes<Area>) 
         notes.start(AREA);
         let KnownFocus { name, level, .. } = known;
         let Some(focus) = content.foci.iter().find(|focus| focus.name == *name) else {
-            notes.missing(AREA, format!("There's no focus called {name}"));
+            notes.missing(
+                AREA,
+                say!("There's no focus called {name}", name = book(name)),
+            );
             continue;
         };
         if !(1..=focus.levels.len()).contains(&usize::from(*level)) {
-            notes.missing(AREA, format!("{name} can't be at level {level}"));
+            notes.missing(
+                AREA,
+                say!("{name} can't be at level {level}", name = book(name), level),
+            );
             continue;
         }
         let choices = snapshot.choices(focus, content);
@@ -318,12 +362,22 @@ fn foci<'a>(snapshot: &Snapshot, content: &'a Content, notes: &mut Notes<Area>) 
             ([], _) => None,
             ([only], None) => Some(only.clone()),
             (_, None) => {
-                notes.missing(AREA, format!("{name}: which skill is it for?"));
+                notes.missing(
+                    AREA,
+                    say!("{name}: which skill is it for?", name = book(name)),
+                );
                 None
             }
             (_, Some(skill)) if choices.contains(skill) => Some(skill.clone()),
             (_, Some(skill)) => {
-                notes.missing(AREA, format!("{name}: {skill} can't be chosen here"));
+                notes.missing(
+                    AREA,
+                    say!(
+                        "{name}: {skill} can't be chosen here",
+                        name = book(name),
+                        skill = book(skill)
+                    ),
+                );
                 None
             }
         };
@@ -350,13 +404,13 @@ fn powers(
     }
     let psychic = snapshot.is(ClassChoice::is_psychic);
     match own.len() {
-        0 if psychic => notes.missing(AREA, "Which disciplines does the psychic have?"),
+        0 if psychic => notes.missing(AREA, say!("Which disciplines does the psychic have?")),
         1.. if !psychic && snapshot.class.is_some() => {
-            notes.remark(AREA, "Only psychics learn psychic skills");
+            notes.remark(AREA, say!("Only psychics learn psychic skills"));
         }
         number @ 2.. if snapshot.is_partial_psychic() => notes.missing(
             AREA,
-            format!("A partial psychic has one discipline, not {number}"),
+            say!("A partial psychic has one discipline, not {number}", number),
         ),
         _ => {}
     }
@@ -374,7 +428,10 @@ fn powers(
     let mut talents = Vec::new();
     for name in &snapshot.techniques {
         let Some(technique) = content.techniques.iter().find(|t| t.name == *name) else {
-            notes.missing(AREA, format!("There's no technique called {name}"));
+            notes.missing(
+                AREA,
+                say!("There's no technique called {name}", name = book(name)),
+            );
             continue;
         };
         if known.contains(name) {
@@ -391,20 +448,29 @@ fn powers(
         }
         notes.remark(
             AREA,
-            format!("{name} needs {}-{}", technique.discipline, technique.level),
+            say!(
+                "{name} needs {discipline}-{level}",
+                name = book(name),
+                discipline = technique.discipline,
+                level = technique.level
+            ),
         );
     }
     if talents.len() < lone as usize {
         notes.start(AREA);
-        let plural = if lone == 1 { "" } else { "s" };
-        let there = match talents.len() {
-            0 => "there are none".to_owned(),
-            _ => "only 1 is listed".to_owned(),
+        let text = match talents.len() {
+            0 => say_n!(
+                lone,
+                "Wild Psychic Talent {n} gives {n} technique, and there are none",
+                "Wild Psychic Talent {n} gives {n} techniques, and there are none"
+            ),
+            _ => say_n!(
+                lone,
+                "Wild Psychic Talent {n} gives {n} technique, and only 1 is listed",
+                "Wild Psychic Talent {n} gives {n} techniques, and only 1 is listed"
+            ),
         };
-        notes.missing(
-            AREA,
-            format!("Wild Psychic Talent {lone} gives {lone} technique{plural}, and {there}"),
-        );
+        notes.missing(AREA, text);
     }
     known.sort();
     (known, talents.first().copied())
@@ -413,7 +479,7 @@ fn powers(
 fn hit_points(snapshot: &Snapshot, state: &mut State<'_>, notes: &mut Notes<Area>) {
     const AREA: Area = Area::HitPoints;
     let Some(maximum) = snapshot.hit_points else {
-        notes.missing(AREA, "What's the maximum of hit points?");
+        notes.missing(AREA, say!("What's the maximum of hit points?"));
         return;
     };
     notes.start(AREA);
@@ -432,7 +498,11 @@ fn hit_points(snapshot: &Snapshot, state: &mut State<'_>, notes: &mut Notes<Area
         if !(least..=most).contains(&maximum) {
             notes.remark(
                 AREA,
-                format!("By the book, they're from {least} to {most} at this level"),
+                say!(
+                    "By the book, they're from {least} to {most} at this level",
+                    least,
+                    most
+                ),
             );
         }
     }
@@ -448,7 +518,10 @@ fn equipment(snapshot: &Snapshot, content: &Content, notes: &mut Notes<Area>) ->
         .filter(|name| content.price(name).is_none())
         .collect();
     if !unknown.is_empty() {
-        let text = format!("The rules don't know {}", unknown.join(", "));
+        let text = say!(
+            "The rules don't know {names}",
+            names = list(unknown, Joint::Comma)
+        );
         notes.remark(AREA, text);
     }
     (snapshot.items.iter())

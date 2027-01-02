@@ -1,3 +1,5 @@
+import { t } from "./lang/words.ts";
+
 /** A campaign that was open before. Only its file knows more, and it may be gone by now. */
 export type Recent = { name: string; path: string };
 
@@ -24,7 +26,7 @@ export function loadRecent(): Recent[] {
   try {
     return parse(localStorage.getItem(KEY));
   } catch (cause) {
-    throw new Error(`The list of recent campaigns can't be read, so it starts anew. ${cause}`, { cause });
+    throw new Error(t("The list of recent campaigns can't be read, so it starts anew. {why}", { why: String(cause) }), { cause });
   }
 }
 

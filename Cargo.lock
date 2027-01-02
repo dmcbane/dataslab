@@ -834,6 +834,7 @@ name = "dataslab-core"
 version = "0.12.2"
 dependencies = [
  "serde",
+ "serde_json",
  "thiserror 2.0.30",
  "ts-rs",
 ]
@@ -848,7 +849,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -884,7 +884,6 @@ dependencies = [
  "dataslab-core",
  "lopdf",
  "serde",
- "thiserror 2.0.30",
  "ts-rs",
 ]
 

@@ -159,7 +159,7 @@ export async function launch(profile) {
       throw new Error(`Timed out waiting for ${what}. The page shows:\n${text}\nErrors:\n${errors.join("\n")}`);
     },
     text: (wanted) =>
-      page.until(`"${wanted}"`, (w) => document.body.innerText.replace(/\s+/g, " ").includes(w.replace(/\s+/g, " ")), wanted),
+      page.until(`"${wanted}"`, (w) => (document.body?.innerText ?? "").replace(/\s+/g, " ").includes(w.replace(/\s+/g, " ")), wanted),
     /** Click the button whose text or label is, or starts with, the given text. */
     click: (label, nth = 0) =>
       page.until(`button "${label}"`, (l, n) => {
@@ -215,8 +215,12 @@ export async function launch(profile) {
         await send("Input.dispatchKeyEvent", { type: "keyUp", key, windowsVirtualKeyCode: code });
       }
     },
+    /** Without the marks of the made-up language, which are only taken off where nobody types. */
     valueOf: (label) =>
-      page.evaluate((l) => [...document.querySelectorAll("input")].find((i) => i.labels?.[0]?.textContent === l)?.value, label),
+      page.evaluate((l) => {
+        const input = [...document.querySelectorAll("input")].find((i) => i.labels?.[0]?.textContent === l);
+        return input?.value.replace(/[⟦⟧]/g, "");
+      }, label),
     async screenshot(file) {
       const { data } = await send("Page.captureScreenshot");
       writeFileSync(file, Buffer.from(data, "base64"));

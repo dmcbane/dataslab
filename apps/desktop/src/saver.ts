@@ -1,3 +1,4 @@
+import { said } from "./lang/words.ts";
 import type { Failure } from "./types/Failure.ts";
 
 export type SaveState = { kind: "saved" } | { kind: "saving" } | { kind: "failed"; error: unknown };
@@ -96,4 +97,7 @@ export class Saver<Value, Answer extends { revision: number }> {
 export const isFailure = (error: unknown): error is Failure =>
   typeof error === "object" && error !== null && "kind" in error && "message" in error;
 
-export const messageOf = (error: unknown) => (isFailure(error) || error instanceof Error ? error.message : String(error));
+export function messageOf(error: unknown): string {
+  if (isFailure(error)) return said(error.message);
+  return error instanceof Error ? error.message : String(error);
+}

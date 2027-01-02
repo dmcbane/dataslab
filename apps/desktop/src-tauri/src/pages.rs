@@ -2,10 +2,15 @@
 //! that's given to it here. Printing goes through the PDF, as the windows of Linux, macOS and Windows each print in
 //! a way of their own.
 
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use dataslab_core::document::Document;
+use dataslab_core::language::Language;
+use dataslab_core::said::Said;
+use dataslab_core::say;
 use serde::Deserialize;
+use serde_json::json;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
 use typst::foundations::{Bytes, Datetime, Duration};
 use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
@@ -25,10 +30,14 @@ pub enum Paper {
 static LIBRARY: LazyLock<LazyHash<Library>> = LazyLock::new(|| LazyHash::new(Library::default()));
 
 static FONTS: LazyLock<(Vec<Font>, LazyHash<FontBook>)> = LazyLock::new(|| {
-    let files: [&'static [u8]; 3] = [
+    let files: [&'static [u8]; 7] = [
         include_bytes!("../fonts/NotoSans-Regular.ttf"),
         include_bytes!("../fonts/NotoSans-Bold.ttf"),
         include_bytes!("../fonts/NotoSans-Italic.ttf"),
+        include_bytes!("../fonts/NotoSansJP-Regular.otf"),
+        include_bytes!("../fonts/NotoSansJP-Bold.otf"),
+        include_bytes!("../fonts/NotoSansSC-Regular.otf"),
+        include_bytes!("../fonts/NotoSansSC-Bold.otf"),
     ];
     let fonts: Vec<Font> = (files.into_iter())
         .flat_map(|file| Font::iter(Bytes::new(file)))
@@ -36,6 +45,14 @@ static FONTS: LazyLock<(Vec<Font>, LazyHash<FontBook>)> = LazyLock::new(|| {
     let book = LazyHash::new(FontBook::from_fonts(&fonts));
     (fonts, book)
 });
+
+/// Fonts in the order they're tried. Chinese and Japanese share letters that each write in their own way.
+fn families(language: &str) -> [&'static str; 3] {
+    match language {
+        "zh" => ["Noto Sans", "Noto Sans SC", "Noto Sans JP"],
+        _ => ["Noto Sans", "Noto Sans JP", "Noto Sans SC"],
+    }
+}
 
 fn file(name: &str) -> FileId {
     let path = VirtualPath::new(name).expect("our own names are fine");
@@ -83,46 +100,71 @@ impl World for Desk {
     }
 }
 
-fn failed(errors: &[SourceDiagnostic]) -> String {
+fn failed(errors: &[SourceDiagnostic]) -> Said {
     let all: Vec<_> = errors.iter().map(|e| e.message.to_string()).collect();
-    format!("The sheet couldn't be laid out: {}", all.join("; "))
+    say!(
+        "The sheet couldn't be laid out: {problems}",
+        problems = all.join("; ")
+    )
 }
 
-/// The sheet as the template reads it. Our font has no minus sign, but a dash of the same width.
-fn data_of(sheet: &Document) -> Result<String, String> {
-    let text = serde_json::to_string(sheet).map_err(|e| e.to_string())?;
-    Ok(text.replace('−', "–"))
+const TEMPLATE: &str = include_str!("sheet.typ");
+
+/// The template's own texts, which are all in `word("…")`.
+fn labels() -> impl Iterator<Item = &'static str> {
+    (TEMPLATE.split("word(\"").skip(1)).filter_map(|rest| Some(rest.split_once('"')?.0))
 }
 
-fn lay_out(sheet: &Document, paper: Paper) -> Result<PagedDocument, String> {
-    let paper = match paper {
-        Paper::A4 => "a4",
-        Paper::Letter => "us-letter",
+/// What the template reads. Our font has no minus sign, but a dash of the same width.
+fn data_of(sheet: &Document, paper: Paper, language: &Language) -> Result<String, Said> {
+    let labels: BTreeMap<&str, String> = labels()
+        .map(|english| (english, language.t(english)))
+        .collect();
+    let (code, region) = match language.code().split_once('-') {
+        // The made-up language for tests is English.
+        Some(("x", _)) => ("en", None),
+        Some((code, region)) => (code, Some(region)),
+        None => (language.code(), None),
     };
-    let data = format!(r#"{{"paper":"{paper}","sheet":{}}}"#, data_of(sheet)?);
+    let data = json!({
+        "paper": match paper {
+            Paper::A4 => "a4",
+            Paper::Letter => "us-letter",
+        },
+        "lang": code,
+        "region": region,
+        "fonts": families(code),
+        "words": labels,
+        "comma": language.joint(", "),
+        "sheet": sheet,
+    });
+    Ok(data.to_string().replace('−', "–"))
+}
+
+fn lay_out(sheet: &Document, paper: Paper, language: &Language) -> Result<PagedDocument, Said> {
     let desk = Desk {
-        template: Source::new(file("sheet.typ"), include_str!("sheet.typ").to_owned()),
-        data: Bytes::from_string(data),
+        template: Source::new(file("sheet.typ"), TEMPLATE.to_owned()),
+        data: Bytes::from_string(data_of(sheet, paper, language)?),
     };
     typst::compile::<PagedDocument>(&desk)
         .output
         .map_err(|errors| failed(&errors))
 }
 
-pub fn pdf(sheet: &Document, paper: Paper) -> Result<Vec<u8>, String> {
-    let pages = lay_out(sheet, paper)?;
+pub fn pdf(sheet: &Document, paper: Paper, language: &Language) -> Result<Vec<u8>, Said> {
+    let pages = lay_out(sheet, paper, language)?;
     typst_pdf::pdf(&pages, &Default::default()).map_err(|errors| failed(&errors))
 }
 
-/// Letters that the sheet has and its font doesn't. They come out as boxes.
-pub fn missing(sheet: &Document) -> Result<Vec<char>, String> {
-    let text = data_of(sheet)?;
+/// Letters that the sheet has and none of our fonts. They come out as boxes.
+pub fn missing(sheet: &Document, language: &Language) -> Result<Vec<char>, Said> {
+    let text = data_of(sheet, Paper::A4, language)?;
     // JSON writes control characters as escapes, so what's left is what's shown.
     let mut odd: Vec<char> = (text.chars())
         .filter(|letter| !letter.is_control())
         .filter(|letter| {
             let has = |font: &Font| font.info().coverage.contains(u32::from(*letter));
-            !FONTS.0.first().is_some_and(has)
+            !FONTS.0.iter().any(has)
         })
         .collect();
     odd.sort_unstable();
@@ -163,8 +205,8 @@ mod tests {
     }
 
     /// How many pages there are, and their text without spaces, as lines can end anywhere.
-    fn read(sheet: &Document, paper: Paper) -> (usize, String) {
-        let pages = lay_out(sheet, paper).unwrap();
+    fn read_in(sheet: &Document, paper: Paper, language: &Language) -> (usize, String) {
+        let pages = lay_out(sheet, paper, language).unwrap();
         let count = pages.pages().len();
         let tight = |text: &str| text.split_whitespace().collect::<String>();
         let mut all = String::new();
@@ -179,6 +221,10 @@ mod tests {
         (count, all)
     }
 
+    fn read(sheet: &Document, paper: Paper) -> (usize, String) {
+        read_in(sheet, paper, &Language::default())
+    }
+
     #[track_caller]
     fn has(text: &str, wanted: &str) {
         let plain: String = wanted.replace('−', "–").split_whitespace().collect();
@@ -186,7 +232,7 @@ mod tests {
     }
 
     /// Why somebody can't play yet.
-    fn problems(character: &Character) -> Vec<String> {
+    fn problems(character: &Character) -> Vec<Said> {
         act(character, &Action::EndScene, &CONTENT)
             .err()
             .into_iter()
@@ -300,7 +346,7 @@ mod tests {
 
     #[test]
     fn everything_is_on_the_pages() {
-        let sheet = document(&in_trouble(), &CONTENT, true);
+        let sheet = document(&in_trouble(), &CONTENT, true, &Language::default());
         for paper in [Paper::A4, Paper::Letter] {
             let (pages, text) = read(&sheet, paper);
             assert!((4..=12).contains(&pages), "{pages} pages");
@@ -356,26 +402,80 @@ mod tests {
         }
     }
 
+    /// What's left of a text in the made-up language without what it has marks around.
+    fn unmarked(text: &str) -> String {
+        let mut left = String::new();
+        let mut deep = 0;
+        for letter in text.chars() {
+            match letter {
+                '⟦' => deep += 1,
+                '⟧' => deep -= 1,
+                _ if deep == 0 => left.push(letter),
+                _ => {}
+            }
+        }
+        assert_eq!(deep, 0);
+        left
+    }
+
+    /// Only what somebody typed, and dice.
+    #[test]
+    fn everything_in_a_sheet_can_be_translated() {
+        let language = Language::marked();
+        let typed = [
+            "Test Veteran",
+            "See the other side of the galaxy",
+            "Owes money.",
+            "#set page(width: 1pt)",
+            "Two lines.",
+        ];
+        let character = in_trouble();
+        let sheet = document(&character, &CONTENT, false, &language);
+        let (_, pages) = read_in(&sheet, Paper::A4, &language);
+        let note = sheet.to_markdown(&language);
+        let (_, note) = note.split_once("dataslab:begin").unwrap();
+        let (_, note) = note.split_once("-->").unwrap();
+        let (note, _) = note.split_once("<!-- dataslab:end").unwrap();
+        for text in [pages.as_str(), note] {
+            let mut left: String = unmarked(text).split_whitespace().collect();
+            for own in typed {
+                let own: String = own.split_whitespace().collect();
+                left = left
+                    .replace(&own, " ")
+                    .replace(&own.replace('#', "\\#"), " ");
+            }
+            let words: Vec<_> = (left.split(|c: char| !c.is_alphabetic()))
+                .filter(|word| word.len() > 2)
+                .collect();
+            assert_eq!(words, Vec::<&str>::new(), "{text}");
+        }
+    }
+
     /// Somebody new fits on 2 pages without the rules text, and nobody unfinished fails.
     #[test]
     fn a_small_sheet_is_short() {
-        let empty = document(&Character::default(), &CONTENT, true);
+        let empty = document(&Character::default(), &CONTENT, true, &Language::default());
         for paper in [Paper::A4, Paper::Letter] {
             let (pages, text) = read(&empty, paper);
             assert_eq!(pages, 1);
             has(&text, "Unnamed character");
         }
-        let (pages, text) = read(&document(&veteran(), &CONTENT, false), Paper::A4);
+        let (pages, text) = read(
+            &document(&veteran(), &CONTENT, false, &Language::default()),
+            Paper::A4,
+        );
         assert!(pages <= 4, "{pages} pages");
         assert!(!text.contains("KevinCrawford"));
     }
 
-    /// For looking at them: `SHEETS=folder cargo test -p dataslab-desktop --lib -- --ignored`.
+    /// For looking at them: `SHEETS=folder SHEETS_IN=de cargo test -p dataslab-desktop --lib -- --ignored`.
     #[test]
     #[ignore = "only writes files to look at"]
     fn sheets_to_look_at() {
         let folder =
             std::path::PathBuf::from(std::env::var_os("SHEETS").expect("SHEETS is a folder"));
+        let code = std::env::var("SHEETS_IN").unwrap_or_else(|_| "en".to_owned());
+        let language = crate::lang::language(&code).unwrap();
         let new = Character::new(made::scholar());
         let psychic = Character::new(made::of_class(ClassChoice::Psychic));
         for (name, character, texts) in [
@@ -384,19 +484,23 @@ mod tests {
             ("veteran", in_trouble(), true),
             ("empty", Character::default(), true),
         ] {
-            let sheet = document(&character, &CONTENT, texts);
+            let sheet = document(&character, &CONTENT, texts, &language);
             for (paper, size) in [(Paper::A4, "a4"), (Paper::Letter, "letter")] {
-                let bytes = pdf(&sheet, paper).unwrap();
+                let bytes = pdf(&sheet, paper, &language).unwrap();
                 std::fs::write(folder.join(format!("{name}-{size}.pdf")), bytes).unwrap();
             }
-            std::fs::write(folder.join(format!("{name}.md")), sheet.to_markdown()).unwrap();
+            std::fs::write(
+                folder.join(format!("{name}.md")),
+                sheet.to_markdown(&language),
+            )
+            .unwrap();
         }
     }
 
     #[test]
     fn it_is_a_pdf() {
-        let sheet = document(&veteran(), &CONTENT, false);
-        let bytes = pdf(&sheet, Paper::A4).unwrap();
+        let sheet = document(&veteran(), &CONTENT, false, &Language::default());
+        let bytes = pdf(&sheet, Paper::A4, &Language::default()).unwrap();
         assert!(bytes.starts_with(b"%PDF-"));
         let read = lopdf::Document::load_mem(&bytes).unwrap();
         assert!(!read.get_pages().is_empty());
@@ -409,12 +513,21 @@ mod tests {
                 name: name.into(),
                 ..Snapshot::default()
             });
-            missing(&document(&character, &CONTENT, false)).unwrap()
+            missing(
+                &document(&character, &CONTENT, false, &Language::default()),
+                &Language::default(),
+            )
+            .unwrap()
         };
         assert_eq!(named("Żofia Ωμέγα Юлия"), Vec::<char>::new());
-        assert_eq!(named("名 and 名前"), ['前', '名']);
+        // Names can be in the letters of any language the app has, whatever the sheet is in.
+        assert_eq!(named("名前 カタカナ 简体字"), Vec::<char>::new());
+        assert_eq!(named("한 and 한국"), ['국', '한']);
         // All of the book has them.
-        let whole = document(&veteran(), &CONTENT, true);
-        assert_eq!(missing(&whole).unwrap(), Vec::<char>::new());
+        let whole = document(&veteran(), &CONTENT, true, &Language::default());
+        assert_eq!(
+            missing(&whole, &Language::default()).unwrap(),
+            Vec::<char>::new()
+        );
     }
 }

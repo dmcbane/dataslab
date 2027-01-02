@@ -1,7 +1,8 @@
 import { useId, useRef, useState } from "react";
 import { Choice, type Group, NumberField, Prose, Radio } from "./bits";
 import { roll } from "./dice";
-import { ATTRIBUTES, CLASSES } from "./names";
+import { listed, said, t, tn } from "./lang";
+import { ATTRIBUTES, CLASSES, named } from "./names";
 import { assign, type Scores, withPick } from "./picks";
 import { signed } from "./text";
 import type { AttributeChoice } from "./types/AttributeChoice";
@@ -51,18 +52,18 @@ export function StepBody({ step, ...props }: Props & { step: Step }) {
         </>
       );
     case "powers":
-      return slots.length > 0 ? slots : <p>There's no technique to choose.</p>;
+      return slots.length > 0 ? slots : <p>{t("There's no technique to choose.")}</p>;
     case "free_skill":
       return (
         <>
-          <p>One more skill of your choice, as long as it isn't psychic.</p>
+          <p>{t("One more skill of your choice, as long as it isn't psychic.")}</p>
           {slots}
         </>
       );
     case "hit_points":
       return (
         <NumberField
-          label="Hit die, 1d6"
+          label={t("Hit die, 1d6")}
           value={props.creation.hit_die}
           dice={[1, 6]}
           onChange={(hit_die) => props.change(() => ({ hit_die }))}
@@ -99,7 +100,7 @@ function SlotField({ slot, creation, content, change }: Props & { slot: Slot }) 
         return (
           <div key={at}>
             <Choice
-              label={slot.count > 1 ? `${slot.label}: choice ${at + 1}` : slot.label}
+              label={slot.count > 1 ? t("{what}: choice {n}", { what: said(slot.label), n: at + 1 }) : said(slot.label)}
               value={stored[at] ?? null}
               options={slot.options}
               onChange={(name) => change(({ picks }) => ({ picks: withPick(picks, slot.key, at, name ?? "") }))}
@@ -126,16 +127,16 @@ function AttributesStep({ creation, review, change }: Props) {
     set(kind === "array" ? { array: { scores } } : { rolled: { scores, raised } });
   const result = (at: number) => {
     const { score, modifier } = review.sheet.attributes[at];
-    return score && modifier !== null ? `${score.value}, modifier ${signed(modifier)}` : "";
+    return score && modifier !== null ? t("{score}, modifier {modifier}", { score: score.value, modifier: signed(modifier) }) : "";
   };
   return (
     <>
       <Radio
-        label="How to get the scores"
+        label={t("How to get the scores")}
         value={kind}
         options={[
-          { value: "rolled", label: "Roll 3d6 for each, in order", hint: "One of them may be changed to 14." },
-          { value: "array", label: "Assign 14, 12, 11, 10, 9 and 7" },
+          { value: "rolled", label: t("Roll 3d6 for each, in order"), hint: t("One of them may be changed to 14.") },
+          { value: "array", label: t("Assign 14, 12, 11, 10, 9 and 7") },
         ]}
         onChange={(to) =>
           set(
@@ -144,7 +145,7 @@ function AttributesStep({ creation, review, change }: Props) {
         }
       />
       {kind === "rolled" && (
-        <button onClick={() => give(NONE.map(() => roll(3, 6).reduce((a, b) => a + b, 0)) as Scores)}>Roll all six</button>
+        <button onClick={() => give(NONE.map(() => roll(3, 6).reduce((a, b) => a + b, 0)) as Scores)}>{t("Roll all six")}</button>
       )}
       {kind !== null && (
         <div className="scores">
@@ -152,14 +153,14 @@ function AttributesStep({ creation, review, change }: Props) {
             <div key={attribute}>
               {kind === "rolled" ? (
                 <NumberField
-                  label={attribute}
+                  label={t(attribute)}
                   value={scores[at]}
                   dice={[3, 6]}
                   onChange={(score) => give(scores.with(at, score) as Scores)}
                 />
               ) : (
                 <Choice
-                  label={attribute}
+                  label={t(attribute)}
                   value={scores[at] === null ? null : String(scores[at])}
                   options={ARRAY.map(String)}
                   empty="–"
@@ -173,10 +174,10 @@ function AttributesStep({ creation, review, change }: Props) {
       )}
       {kind === "rolled" && (
         <Choice
-          label="Change to 14"
+          label={t("Change to 14")}
           value={raised}
           options={ATTRIBUTES}
-          empty="None"
+          empty={t("None")}
           onChange={(name) => set({ rolled: { scores, raised: name as Attribute | null } })}
         />
       )}
@@ -195,12 +196,12 @@ function BackgroundStep({ creation, content, change }: Props) {
     pick: { pick: { learning: [null, null] } },
     roll: { roll: { rolls: [] } },
   };
-  const numbered = (results: string[]) => results.map((text, at) => ({ value: String(at + 1), label: `${at + 1}. ${text}` }));
+  const numbered = (results: string[]) => results.map((text, at) => ({ value: String(at + 1), label: `${at + 1}. ${named(text)}` }));
   const sides: Record<Table, number> = { growth: 6, learning: 8 };
   return (
     <>
       <Choice
-        label="Background"
+        label={t("Background")}
         value={creation.background}
         options={content.backgrounds.map((b) => b.name)}
         onChange={(background) => change(() => ({ background }))}
@@ -208,14 +209,14 @@ function BackgroundStep({ creation, content, change }: Props) {
       {background && (
         <>
           <Prose text={background.text} />
-          <p>Free skill: {background.free_skill}</p>
+          <p>{t("Free skill: {skill}", { skill: named(background.free_skill) })}</p>
           <Radio
-            label="Other skills"
+            label={t("Other skills")}
             value={kind}
             options={[
-              { value: "quick", label: "Take the quick skills", hint: background.quick_skills.join(", ") },
-              { value: "pick", label: "Pick two from the Learning table", hint: "All but \"Any Skill\"." },
-              { value: "roll", label: "Roll three times", hint: "Each time on the Growth or the Learning table, as you like." },
+              { value: "quick", label: t("Take the quick skills"), hint: listed(background.quick_skills.map(named)) },
+              { value: "pick", label: t("Pick two from the Learning table"), hint: t("All but \"Any Skill\".") },
+              { value: "roll", label: t("Roll three times"), hint: t("Each time on the Growth or the Learning table, as you like.") },
             ]}
             onChange={(to) => set(keep(kind, training, to, fresh[to]))}
           />
@@ -224,7 +225,7 @@ function BackgroundStep({ creation, content, change }: Props) {
               {training.pick.learning.map((result, at) => (
                 <Choice
                   key={at}
-                  label={`Learning pick ${at + 1}`}
+                  label={t("Learning pick {n}", { n: at + 1 })}
                   value={result === null ? null : String(result)}
                   options={numbered(background.learning)}
                   onChange={(to) => {
@@ -238,17 +239,16 @@ function BackgroundStep({ creation, content, change }: Props) {
           )}
           {training !== null && training !== "quick" && "roll" in training && (
             <>
-              <p className="quiet">If you roll real dice, add a roll here and change its result.</p>
+              <p className="quiet">{t("If you roll real dice, add a roll here and change its result.")}</p>
               {training.roll.rolls.map(({ table, result }, at) => {
                 const { rolls } = training.roll;
-                const name = table === "growth" ? "Growth" : "Learning";
                 return (
                   <div className="row" key={at}>
                     <Choice
-                      label={`Roll ${at + 1}, ${name} table`}
+                      label={t(table === "growth" ? "Roll {n}, Growth table" : "Roll {n}, Learning table", { n: at + 1 })}
                       value={String(result)}
                       options={numbered(background[table])}
-                      empty="Remove this roll"
+                      empty={t("Remove this roll")}
                       onChange={(to) =>
                         set({
                           roll: { rolls: to === null ? rolls.toSpliced(at, 1) : rolls.with(at, { table, result: Number(to) }) },
@@ -267,7 +267,7 @@ function BackgroundStep({ creation, content, change }: Props) {
                         set({ roll: { rolls: [...training.roll.rolls, { table, result: roll(1, sides[table])[0] }] } })
                       }
                     >
-                      Roll on {table === "growth" ? "Growth" : "Learning"}, 1d{sides[table]}
+                      {t(table === "growth" ? "Roll on Growth, {dice}" : "Roll on Learning, {dice}", { dice: `1d${sides[table]}` })}
                     </button>
                   ))}
                 </div>
@@ -283,12 +283,12 @@ function BackgroundStep({ creation, content, change }: Props) {
 function ClassStep({ creation, change }: Props) {
   return (
     <Radio
-      label="Class"
+      label={t("Class")}
       value={creation.class}
       options={(Object.keys(CLASSES) as ClassChoice[]).map((value) => ({
         value,
-        label: CLASSES[value].name,
-        hint: CLASSES[value].what,
+        label: t(CLASSES[value].name),
+        hint: t(CLASSES[value].what),
       }))}
       onChange={(to) => change(() => ({ class: to }))}
     />
@@ -301,19 +301,19 @@ function FociStep({ creation, content, change }: Props) {
   const isWarrior = creation.class?.includes("warrior") ?? false;
   const of = (kind: string) => content.foci.filter((f) => f.kind === kind).map((f) => f.name);
   const options: Group[] = [
-    { group: "Combat", options: of("combat") },
-    { group: "Not for combat", options: of("non_combat") },
-    { group: "Psychic", options: of("psychic") },
+    { group: t("Combat"), options: of("combat") },
+    { group: t("Not for combat"), options: of("non_combat") },
+    { group: t("Psychic"), options: of("psychic") },
   ];
   const places: { place: keyof Foci; label: string }[] = [
-    { place: "free", label: "Focus" },
-    ...(isExpert ? [{ place: "expert" as const, label: "Expert focus" }] : []),
-    ...(isWarrior ? [{ place: "warrior" as const, label: "Warrior focus" }] : []),
+    { place: "free", label: t("Focus") },
+    ...(isExpert ? [{ place: "expert" as const, label: t("Expert focus") }] : []),
+    ...(isWarrior ? [{ place: "warrior" as const, label: t("Warrior focus") }] : []),
   ];
   return (
     <>
       {places.length > 1 && (
-        <p>The focus of a class should be related to the background; the GM decides. Choose the same focus twice for its second level.</p>
+        <p>{t("The focus of a class should be related to the background; the GM decides. Choose the same focus twice for its second level.")}</p>
       )}
       {places.map(({ place, label }, at) => {
         const chosen = foci[place];
@@ -335,7 +335,7 @@ function FociStep({ creation, content, change }: Props) {
                   checked={chosen.again}
                   onChange={(e) => set({ name: chosen.name, again: e.target.checked })}
                 />
-                Take level 1 again for another skill, instead of level 2
+                {t("Take level 1 again for another skill, instead of level 2")}
               </label>
             )}
             {focus && (
@@ -367,34 +367,36 @@ function EquipmentStep({ creation, content, change }: Props) {
   };
   const packed = equipment && "package" in equipment ? equipment.package.name : null;
   const pack = content.packages.find((p) => p.name === packed);
-  const shop = <Entry extends { name: string; cost: Price }>(list: Entry[], more: (entry: Entry) => string) =>
+  const shop = <Entry extends { name: string; cost: Price }>(list: Entry[], more: (entry: Entry) => string[]) =>
     list.flatMap((entry) => {
       const price = priceOf(entry.cost);
-      return price === null ? [] : [{ value: entry.name, label: `${entry.name}${more(entry)}, ${price} credits` }];
+      return price === null ? [] : [{ value: entry.name, label: listed([named(entry.name), ...more(entry), tn(price, "{n} credit", "{n} credits")]) }];
     });
   return (
     <>
       <Radio
-        label="Start with"
+        label={t("Start with")}
         value={kind}
         options={[
-          { value: "package", label: "An equipment package" },
-          { value: "credits", label: "2d6 × 100 credits to spend" },
+          { value: "package", label: t("An equipment package") },
+          { value: "credits", label: t("2d6 × 100 credits to spend") },
         ]}
         onChange={(to) => set(keep(kind, equipment, to, fresh[to]))}
       />
       {packed !== null && (
         <>
           <Choice
-            label="Package"
+            label={t("Package")}
             value={packed}
             options={content.packages.map((p) => p.name)}
             onChange={(name) => set({ package: { name: name ?? "" } })}
           />
           {pack && (
             <p>
-              {pack.items.map((i) => `${i.count > 1 ? `${i.count} × ` : ""}${i.called ?? i.item}`).join(", ")}, {pack.credits}{" "}
-              credits
+              {listed([
+                ...pack.items.map((i) => `${i.count > 1 ? `${i.count} × ` : ""}${named(i.called ?? i.item)}`),
+                tn(pack.credits, "{n} credit", "{n} credits"),
+              ])}
             </p>
           )}
         </>
@@ -405,7 +407,7 @@ function EquipmentStep({ creation, content, change }: Props) {
             {equipment.credits.dice.map((die, at) => (
               <NumberField
                 key={at}
-                label={`Credits die ${at + 1}`}
+                label={t("Credits die {n}", { n: at + 1 })}
                 value={die}
                 dice={[1, 6]}
                 onChange={(value) => {
@@ -422,26 +424,26 @@ function EquipmentStep({ creation, content, change }: Props) {
             return (
               <div className="row bought" key={item}>
                 <NumberField
-                  label={item}
+                  label={named(item)}
                   value={count}
                   min={1}
                   max={9999}
                   onChange={(count) => count !== null && buy(bought.with(at, { item, count }))}
                 />
-                <button className="small" aria-label={`Remove ${item}`} onClick={() => buy(bought.toSpliced(at, 1))}>
-                  Remove
+                <button className="small" aria-label={t("Remove {name}", { name: named(item) })} onClick={() => buy(bought.toSpliced(at, 1))}>
+                  {t("Remove")}
                 </button>
               </div>
             );
           })}
           <div className="row">
             <Choice
-              label="Buy"
+              label={t("Buy")}
               value={buying}
               options={[
-                { group: "Armor", options: shop(content.armor, (a) => `, AC ${a.armor_class}`) },
-                { group: "Weapons", options: shop(content.weapons, (w) => `, ${w.damage}`) },
-                { group: "Gear", options: shop(content.gear, () => "") },
+                { group: t("Armor"), options: shop(content.armor, (a) => [t("AC {n}", { n: a.armor_class })]) },
+                { group: t("Weapons"), options: shop(content.weapons, (w) => [w.damage]) },
+                { group: t("Gear"), options: shop(content.gear, () => []) },
               ]}
               onChange={setBuying}
             />
@@ -459,7 +461,7 @@ function EquipmentStep({ creation, content, change }: Props) {
                 setBuying(null);
               }}
             >
-              Add
+              {t("Add")}
             </button>
           </div>
         </>
@@ -473,7 +475,7 @@ function IdentityStep({ creation, change }: Props) {
   return (
     <>
       <div className="field">
-        <label htmlFor={`${id}-name`}>Name</label>
+        <label htmlFor={`${id}-name`}>{t("Name")}</label>
         <input
           id={`${id}-name`}
           value={creation.name}
@@ -482,7 +484,7 @@ function IdentityStep({ creation, change }: Props) {
         />
       </div>
       <div className="field wide">
-        <label htmlFor={`${id}-goal`}>Goal</label>
+        <label htmlFor={`${id}-goal`}>{t("Goal")}</label>
         <input
           id={`${id}-goal`}
           value={creation.goal}

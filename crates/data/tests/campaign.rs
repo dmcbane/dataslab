@@ -240,7 +240,7 @@ fn unreadable_characters_are_reported() {
         ),
         // Leaving one out would change everything after it.
         ("DELETE FROM events WHERE number = 1", "event 1"),
-        ("UPDATE play SET format = 2 WHERE character = 1", "newer"),
+        ("UPDATE play SET format = 3 WHERE character = 1", "newer"),
         (
             "UPDATE play SET deed = '{\"party\": 7}' WHERE character = 1",
             "party",
@@ -488,6 +488,34 @@ fn play_is_the_same_after_reopening() {
     let again = again.character.unwrap();
     assert_eq!(again, made);
     assert_eq!(playing(&again, &content), playing(&made, &content));
+}
+
+/// Deeds had their texts in English alone before there were other languages, and now they have the parts as well.
+#[test]
+fn deeds_from_before_the_translations_are_read() {
+    let (_folder, path) = place();
+    let campaign = Campaign::create(&path, "Test").unwrap();
+    let Stored { id, revision, .. } = campaign.add(scholar()).unwrap();
+    let revision = campaign.play(id, revision, &hurt(1)).unwrap();
+    campaign.play(id, revision, &hurt(1)).unwrap();
+    campaign.close().unwrap();
+    let old = r#"{"deed":{"text":"Old damage","broken":["A rule"],"reason":"Yes","body":null,"effort":null,"gear":null}}"#;
+    tamper(
+        &path,
+        &format!("UPDATE play SET format = 1, deed = '{old}' WHERE number = 1"),
+    );
+
+    let character = Campaign::open(&path).unwrap().character(id).unwrap();
+    let play = character.character.unwrap().play;
+    let [Played::Deed(before), Played::Deed(after)] = &play[..] else {
+        panic!("{play:?}");
+    };
+    assert_eq!(before.text, "Old damage");
+    assert_eq!(before.broken, ["A rule"]);
+    assert_eq!(before.text.template(), "");
+    assert_eq!(after.text, "1 damage, 5 hit points left");
+    assert_eq!(after.text.template(), "{damage}, {n} hit points left");
+    assert_eq!(after.text.args().len(), 2);
 }
 
 #[test]

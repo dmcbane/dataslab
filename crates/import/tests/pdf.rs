@@ -160,7 +160,7 @@ fn a_sheet_of_the_character_creator() {
     // Everything else on the sheet is right.
     assert_eq!(
         differences(&import),
-        ["Evasion: 13, Some(14) 15 base - 1 Dexterity"]
+        ["Evasion save: 13, Some(14) 15 base - 1 Dexterity"]
     );
 }
 

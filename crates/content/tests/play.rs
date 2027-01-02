@@ -58,7 +58,9 @@ fn take(character: &mut Character, action: Action) -> Playing {
 /// Which rules something breaks.
 #[track_caller]
 fn against(character: &Character, action: Action) -> Vec<String> {
-    act(character, &action, &CONTENT).unwrap().against
+    (act(character, &action, &CONTENT).unwrap().against.iter())
+        .map(ToString::to_string)
+        .collect()
 }
 
 /// Does something although it breaks a rule.
@@ -72,7 +74,7 @@ fn force(character: &mut Character, action: Action) -> Playing {
 
 #[track_caller]
 fn fails(character: &Character, action: Action) -> String {
-    act(character, &action, &CONTENT).unwrap_err()
+    act(character, &action, &CONTENT).unwrap_err().to_string()
 }
 
 fn hurt(points: u32) -> Action {
@@ -459,7 +461,7 @@ fn buying_selling_and_credits() {
     };
     assert_eq!(take(&mut vela, pay(1_000)).credits, 1_020);
     assert_eq!(take(&mut vela, pay(-20)).credits, 1_000);
-    assert!(against(&vela, pay(-1_001))[0].contains("credits"));
+    assert!(against(&vela, pay(-1_001))[0].contains("1 credit missing"));
     assert!(fails(&vela, pay(i64::MAX)).contains("credits"));
     assert!(!fails(&vela, buy("Lift", 0, 0)).is_empty());
     assert!(!fails(&vela, buy(" ", 1, 0)).is_empty());

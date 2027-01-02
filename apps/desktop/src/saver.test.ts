@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Saver, type SaveState } from "./saver.ts";
+import { MARKED, use } from "./lang/words.ts";
+import { messageOf, Saver, type SaveState } from "./saver.ts";
+
+const FULL = { english: "The disk is full", template: "The disk is full" };
 
 /** A save that is answered by hand. */
 function slow() {
@@ -39,12 +42,12 @@ test("one save at a time, and the last change is always saved", async () => {
 test("a failed save keeps the change for another try", async () => {
   const { calls, saver, states } = slow();
   saver.change("a");
-  calls[0].fail({ kind: "other", message: "The disk is full" });
+  calls[0].fail({ kind: "other", message: FULL });
   await settle();
-  assert.deepEqual(states.at(-1), { kind: "failed", error: { kind: "other", message: "The disk is full" } });
+  assert.deepEqual(states.at(-1), { kind: "failed", error: { kind: "other", message: FULL } });
   const leaving = saver.flush();
   assert.equal(calls.length, 2);
-  calls[1].fail({ kind: "other", message: "The disk is full" });
+  calls[1].fail({ kind: "other", message: FULL });
   assert.equal(await leaving, false);
   saver.change("ab");
   assert.deepEqual([calls[2].revision, calls[2].value], [1, "ab"]);
@@ -112,6 +115,15 @@ test("nothing happens on top of what couldn't be saved", async () => {
   const { calls, saver } = slow();
   saver.change("a");
   const hit = saver.act(async () => assert.fail("it isn't saved"));
-  calls[0].fail({ kind: "other", message: "The disk is full" });
-  await assert.rejects(hit, { message: "The disk is full" });
+  calls[0].fail({ kind: "other", message: FULL });
+  await assert.rejects(hit, { message: FULL });
+});
+
+test("what went wrong is said in the player's language", () => {
+  use(MARKED, {});
+  assert.equal(messageOf({ kind: "other", message: FULL }), "⟦The disk is full⟧");
+  use("en", {});
+  assert.equal(messageOf({ kind: "other", message: FULL }), "The disk is full");
+  assert.equal(messageOf(new Error("odd")), "odd");
+  assert.equal(messageOf("odd"), "odd");
 });

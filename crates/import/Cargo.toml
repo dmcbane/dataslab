@@ -14,7 +14,6 @@ ts = ["dep:ts-rs", "dataslab-core/ts"]
 dataslab-core.workspace = true
 lopdf.workspace = true
 serde.workspace = true
-thiserror.workspace = true
 ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]

@@ -6,6 +6,8 @@ use std::str::FromStr;
 
 use serde::de::{self, Deserialize, Deserializer, SeqAccess, Visitor};
 
+use crate::said::{Arg, IntoArg, Joint, book, k, list, word};
+use crate::say;
 use crate::{Attribute, Discipline};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
@@ -140,6 +142,19 @@ impl FromStr for SkillPick {
     }
 }
 
+impl IntoArg for SkillPick {
+    fn into_arg(self) -> Arg {
+        match self {
+            Self::Skill(name) => book(name),
+            Self::OneOf(names) => list(names.into_iter().map(book), Joint::Or),
+            Self::Any => word(k("any")),
+            Self::AnyCombat => word(k("any combat")),
+            Self::AnyNonCombat => word(k("any non-combat")),
+            Self::AnyPsychic => word(k("any psychic")),
+        }
+    }
+}
+
 impl fmt::Display for SkillPick {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -212,6 +227,17 @@ pub enum Growth {
     /// Points for Intelligence, Wisdom or Charisma.
     Mental(u8),
     Skill(SkillPick),
+}
+
+impl IntoArg for Growth {
+    fn into_arg(self) -> Arg {
+        match self {
+            Self::AnyAttribute(points) => say!("+{points} any", points).into_arg(),
+            Self::Physical(points) => say!("+{points} physical", points).into_arg(),
+            Self::Mental(points) => say!("+{points} mental", points).into_arg(),
+            Self::Skill(pick) => pick.into_arg(),
+        }
+    }
 }
 
 impl fmt::Display for Growth {

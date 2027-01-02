@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { StatusIcon, Trouble } from "./bits";
 import type { Leaving } from "./Advancement";
+import { rich, said, sentences, t, tn } from "./lang";
 import { STATUS, STEPS } from "./names";
 import { SheetView } from "./SheetView";
 import { SnapshotAreas } from "./SnapshotAreas";
@@ -90,7 +91,7 @@ export function ImportScreen(props: {
 
   const troubled = trouble !== null && (
     <Trouble error={trouble}>
-      <button onClick={() => setTrouble(null)}>Dismiss</button>
+      <button onClick={() => setTrouble(null)}>{t("Dismiss")}</button>
     </Trouble>
   );
   if (found === null) {
@@ -101,15 +102,14 @@ export function ImportScreen(props: {
             <button className="link" onClick={props.onLeave}>
               ← {props.campaign}
             </button>
-            <h1>Import a character</h1>
+            <h1>{t("Import a character")}</h1>
           </div>
         </header>
         {troubled}
         <section className="panel">
-          <h2>From a PDF</h2>
+          <h2>{t("From a PDF")}</h2>
           <p>
-            Sheets saved by swncharactercreator.com or SWN Freebooter, or the official form filled in on a computer. Scans and
-            pictures can't be read.
+            {t("Sheets saved by swncharactercreator.com or SWN Freebooter, or the official form filled in on a computer. Scans and pictures can't be read.")}
           </p>
           <button
             className="main"
@@ -121,7 +121,7 @@ export function ImportScreen(props: {
               })
             }
           >
-            Choose a PDF…
+            {t("Choose a PDF…")}
           </button>
         </section>
         <form
@@ -131,18 +131,17 @@ export function ImportScreen(props: {
             void read(() => api.readLink(link));
           }}
         >
-          <h2>From a share link</h2>
+          <h2>{t("From a share link")}</h2>
           <p>
-            A link to a character on swncharactercreator.com holds every choice, so the steps of level 1 can still be changed
-            here. Nothing is sent to the site.
+            {t("A link to a character on swncharactercreator.com holds every choice, so the steps of level 1 can still be changed here. Nothing is sent to the site.")}
           </p>
           <div className="field wide">
-            <label htmlFor="share-link">Share link</label>
+            <label htmlFor="share-link">{t("Share link")}</label>
             <input id="share-link" value={link} onChange={(e) => setLink(e.target.value)} autoComplete="off" />
           </div>
-          <button disabled={reading || link.trim() === ""}>Read the link</button>
+          <button disabled={reading || link.trim() === ""}>{t("Read the link")}</button>
         </form>
-        <p className="quiet">You'll see what was found before anything is added to the campaign.</p>
+        <p className="quiet">{t("You'll see what was found before anything is added to the campaign.")}</p>
       </main>
     );
   }
@@ -160,8 +159,8 @@ export function ImportScreen(props: {
           <button className="link" onClick={leave}>
             ← {props.campaign}
           </button>
-          <h1>{name || "Unnamed character"}</h1>
-          <p>This isn't in the campaign yet.</p>
+          <h1>{name || t("Unnamed character")}</h1>
+          <p>{t("This isn't in the campaign yet.")}</p>
         </div>
         <div className="row tools">
           <button
@@ -171,19 +170,19 @@ export function ImportScreen(props: {
               setFound(null);
             }}
           >
-            Read another one
+            {t("Read another one")}
           </button>
           <button className="main" disabled={props.busy} onClick={() => props.onAdd(latest.current ?? start)}>
-            Add to the campaign
+            {t("Add to the campaign")}
           </button>
         </div>
       </header>
       {leaving && (
         <div className="trouble" role="alert">
-          <span>This character isn't in the campaign yet. If you leave now, it's gone, with everything you corrected.</span>
+          <span>{t("This character isn't in the campaign yet. If you leave now, it's gone, with everything you corrected.")}</span>
           {/* With the focus, it's also seen from further down the page. */}
           <button autoFocus onClick={() => setLeaving(null)}>
-            Stay here
+            {t("Stay here")}
           </button>
           <button
             className="danger"
@@ -193,7 +192,7 @@ export function ImportScreen(props: {
               leaving();
             }}
           >
-            Leave without adding it
+            {t("Leave without adding it")}
           </button>
         </div>
       )}
@@ -201,11 +200,21 @@ export function ImportScreen(props: {
       <div className="columns">
         <div className="levels">
           <section className="panel found">
-            <h2>What was found</h2>
+            <h2>{t("What was found")}</h2>
             <p>
               {open === 0
-                ? "Everything that's needed is there."
-                : `${open === 1 ? "1 part is" : `${open} parts are`} still open. You can complete ${snapshot ? "them now, or " : "them "}once the character is added.`}
+                ? t("Everything that's needed is there.")
+                : snapshot
+                  ? tn(
+                      open,
+                      "{n} part is still open. You can complete it now, or once the character is added.",
+                      "{n} parts are still open. You can complete them now, or once the character is added.",
+                    )
+                  : tn(
+                      open,
+                      "{n} part is still open. You can complete it once the character is added.",
+                      "{n} parts are still open. You can complete them once the character is added.",
+                    )}
             </p>
             <Differences differences={checked.differences} claims={found.claims.length} />
             <NotTakenOver leftOut={leftOut} />
@@ -238,16 +247,20 @@ export function ImportScreen(props: {
 
 function Differences({ differences, claims }: { differences: Difference[]; claims: number }) {
   if (claims === 0) return null;
-  if (differences.length === 0) return <p>The numbers of the sheet are the same as by the rules.</p>;
+  if (differences.length === 0) return <p>{t("The numbers of the sheet are the same as by the rules.")}</p>;
   return (
     <div>
-      <h3>Different by the rules</h3>
-      <p>These numbers follow from others, so Dataslab works them out itself. The sheet says something else:</p>
+      <h3>{t("Different by the rules")}</h3>
+      <p>{t("These numbers follow from others, so Dataslab works them out itself. The sheet says something else:")}</p>
       <ul className="plain">
         {differences.map(({ what, sheet, here, why }) => (
-          <li key={what}>
-            <strong>{what}</strong>: {sheet} on the sheet, {here ?? "unknown"} here
-            {why && <span className="quiet"> ({why})</span>}
+          <li key={what.english}>
+            {rich("{what}: {sheet} on the sheet, {here} here", {
+              what: <strong>{said(what)}</strong>,
+              sheet,
+              here: here ?? t("unknown"),
+            })}
+            {why.english && <span className="quiet"> ({said(why)})</span>}
           </li>
         ))}
       </ul>
@@ -256,15 +269,15 @@ function Differences({ differences, claims }: { differences: Difference[]; claim
 }
 
 function NotTakenOver({ leftOut }: { leftOut: LeftOut[] }) {
-  if (leftOut.length === 0) return <p>Everything was taken over.</p>;
+  if (leftOut.length === 0) return <p>{t("Everything was taken over.")}</p>;
   return (
     <div>
-      <h3>Not taken over</h3>
-      <p>This wasn't understood, or has no place in Dataslab. It's gone once the character is added:</p>
+      <h3>{t("Not taken over")}</h3>
+      <p>{t("This wasn't understood, or has no place in Dataslab. It's gone once the character is added:")}</p>
       <ul className="plain">
         {leftOut.map(({ label, text }, at) => (
           <li key={at}>
-            <strong>{label}</strong>: {text}
+            <strong>{said(label)}</strong>: {said(text)}
           </li>
         ))}
       </ul>
@@ -279,9 +292,9 @@ function StepList({ review }: { review: Review }) {
       {review.steps.map(({ step, status, notes }) => (
         <li key={step} data-step={step} data-status={status}>
           <StatusIcon status={status} />
-          <span className="title">{STEPS[step]}</span>
-          <span className={`status ${status}`}>{STATUS[status]}</span>
-          <span className="reason">{notes.map((note) => note.text).join(". ")}</span>
+          <span className="title">{t(STEPS[step])}</span>
+          <span className={`status ${status}`}>{t(STATUS[status])}</span>
+          <span className="reason">{sentences(notes.map((note) => said(note.text)))}</span>
         </li>
       ))}
     </ul>

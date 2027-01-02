@@ -1,8 +1,7 @@
-use std::fmt;
-
 use dataslab_core::advance::{Character, Start, career};
 use dataslab_core::content::Content;
-use dataslab_core::{Attribute, Total};
+use dataslab_core::said::Said;
+use dataslab_core::{Attribute, Part, Total, say};
 use serde::{Deserialize, Serialize};
 
 /// A number that the rules work out from others.
@@ -21,17 +20,17 @@ pub enum Stat {
     SystemStrain,
 }
 
-impl fmt::Display for Stat {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Stat {
+    fn said(self) -> Said {
         match self {
-            Self::Modifier(attribute) => write!(f, "{attribute} modifier"),
-            Self::Physical => f.write_str("Physical"),
-            Self::Evasion => f.write_str("Evasion"),
-            Self::Mental => f.write_str("Mental"),
-            Self::AttackBonus => f.write_str("Attack bonus"),
-            Self::Effort => f.write_str("Effort"),
-            Self::ArmorClass => f.write_str("Armor class"),
-            Self::SystemStrain => f.write_str("System Strain"),
+            Self::Modifier(attribute) => say!("{attribute} modifier", attribute),
+            Self::Physical => say!("Physical save"),
+            Self::Evasion => say!("Evasion save"),
+            Self::Mental => say!("Mental save"),
+            Self::AttackBonus => say!("Attack bonus"),
+            Self::Effort => say!("Effort"),
+            Self::ArmorClass => say!("Armor class"),
+            Self::SystemStrain => say!("System Strain"),
         }
     }
 }
@@ -48,23 +47,19 @@ pub struct Claim {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Difference {
-    pub what: String,
+    pub what: Said,
     pub sheet: i32,
     /// Missing if it can't be worked out.
     pub here: Option<i32>,
     /// What that's made of.
-    pub why: String,
+    pub why: Said,
 }
 
 pub fn compare(start: &Start, claims: &[Claim], content: &Content) -> Vec<Difference> {
     let sheet = career(&Character::new(start.clone()), content).sheet;
     let explained = |total: &Option<Total>| match total {
-        Some(total) => {
-            let text = total.to_string();
-            let why = text.split_once(" = ").map_or("", |(_, why)| why);
-            (Some(total.value()), why.to_owned())
-        }
-        None => (None, "it can't be worked out from this".into()),
+        Some(total) => (Some(total.value()), made_of(total)),
+        None => (None, say!("it can't be worked out from this")),
     };
     let line = |attribute: Attribute| &sheet.attributes[attribute as usize];
     let score = |attribute: Attribute| line(attribute).score.as_ref().map(Total::value);
@@ -73,8 +68,8 @@ pub fn compare(start: &Start, claims: &[Claim], content: &Content) -> Vec<Differ
             let (here, why) = match claim.stat {
                 Stat::Modifier(attribute) => (
                     line(attribute).modifier,
-                    score(attribute).map_or("it isn't known yet".into(), |score| {
-                        format!("{attribute} {score}")
+                    score(attribute).map_or(say!("it isn't known yet"), |score| {
+                        say!("{attribute} {score}", attribute, score)
                     }),
                 ),
                 Stat::Physical => explained(&sheet.physical),
@@ -87,18 +82,48 @@ pub fn compare(start: &Start, claims: &[Claim], content: &Content) -> Vec<Differ
                 Stat::ArmorClass => explained(&sheet.armor_class),
                 Stat::SystemStrain => {
                     let constitution = score(Attribute::Constitution);
-                    let why = constitution.map_or("Constitution isn't known yet".into(), |score| {
-                        format!("Constitution {score}")
+                    let why = constitution.map_or(say!("Constitution isn't known yet"), |score| {
+                        say!(
+                            "{attribute} {score}",
+                            attribute = Attribute::Constitution,
+                            score
+                        )
                     });
                     (constitution, why)
                 }
             };
             (here != Some(claim.value)).then(|| Difference {
-                what: claim.stat.to_string(),
+                what: claim.stat.said(),
                 sheet: claim.value,
                 here,
                 why,
             })
         })
         .collect()
+}
+
+/// Such as "10 base + 1 Dexterity".
+fn made_of(total: &Total) -> Said {
+    let mut all: Option<Said> = None;
+    for Part { source, value } in total.parts() {
+        let source = source.said();
+        all = Some(match all {
+            None => say!("{value} {source}", value = *value, source),
+            Some(before) if *value < 0 => {
+                say!(
+                    "{before} - {value} {source}",
+                    before,
+                    value = -value,
+                    source
+                )
+            }
+            Some(before) => say!(
+                "{before} + {value} {source}",
+                before,
+                value = *value,
+                source
+            ),
+        });
+    }
+    all.unwrap_or_default()
 }

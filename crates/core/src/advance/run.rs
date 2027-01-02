@@ -7,9 +7,10 @@ use crate::content::{Audience, Content, Effect, Focus, SkillKind, SkillPick};
 use crate::creation::picks::{discipline, skills_for};
 use crate::creation::review::{Notes, Taken, make, wild_techniques};
 use crate::creation::sheet::State;
-use crate::creation::{ClassChoice, FocusChoice, Sheet, StepReport};
+use crate::creation::{ClassChoice, FocusChoice, Sheet, SlotKind, StepReport};
+use crate::said::{IntoArg, Joint, Said, book, k, list};
 use crate::snapshot;
-use crate::{Attribute, Discipline, HitPointRoll, Source, Total};
+use crate::{Attribute, Discipline, Error, HitPointRoll, Source, Total, say, say_n};
 
 pub(crate) const HIGHEST_SKILL: u8 = 4;
 pub(crate) const MOST_BOOSTS: u8 = 5;
@@ -34,7 +35,7 @@ pub(super) struct Outcome<'a> {
     pub steps: Vec<StepReport<AdvanceStep>>,
     pub gains: Vec<GainReport>,
     /// For the history.
-    pub lines: Vec<String>,
+    pub lines: Vec<Said>,
 }
 
 /// What points are spent on, which decides which ones can be.
@@ -105,14 +106,15 @@ impl<'a> Progress<'a> {
     }
 
     /// Why a discipline can't be learned.
-    fn closed(&self, wanted: Discipline) -> Option<String> {
+    fn closed(&self, wanted: Discipline) -> Option<Said> {
         if !self.is(ClassChoice::is_psychic) {
-            return Some("Only psychics learn psychic skills".into());
+            return Some(say!("Only psychics learn psychic skills"));
         }
         match self.state.own {
-            Some(own) if self.is_partial_psychic() && own != wanted => {
-                Some(format!("A partial psychic has no discipline but {own}"))
-            }
+            Some(own) if self.is_partial_psychic() && own != wanted => Some(say!(
+                "A partial psychic has no discipline but {own}",
+                own = book(own)
+            )),
             _ => None,
         }
     }
@@ -160,6 +162,18 @@ fn per_level(taken: &Taken<'_>) -> u32 {
     taken.effects().map(of).sum()
 }
 
+/// What's still to be chosen, for [`Run::choose`].
+const TECHNIQUE: fn(&Said) -> Said = |label| SlotKind::Technique.wanted(label);
+const DISCIPLINE: fn(&Said) -> Said = |label| SlotKind::Discipline.wanted(label);
+
+fn which(label: &Said) -> Said {
+    say!("{label}: choose which one", label)
+}
+
+fn another(label: &Said) -> Said {
+    say!("{label}: choose another skill", label)
+}
+
 struct Run<'a> {
     content: &'a Content,
     now: Progress<'a>,
@@ -197,7 +211,7 @@ pub(super) fn run<'a>(before: &Progress<'a>, event: &Event, content: &'a Content
         }
         Event::Training { gains, accepted } => {
             if gains.is_empty() {
-                (run.notes).missing(AdvanceStep::Points, "Choose what to learn");
+                (run.notes).missing(AdvanceStep::Points, say!("Choose what to learn"));
             }
             (&gains[..], accepted)
         }
@@ -213,7 +227,7 @@ pub(super) fn run<'a>(before: &Progress<'a>, event: &Event, content: &'a Content
     if run.foci > 0 || wanted.count() > 0 {
         steps.push(AdvanceStep::Focus);
     }
-    let mut lines: Vec<String> = Vec::new();
+    let mut lines: Vec<Said> = Vec::new();
     if let Event::Harm {
         attribute,
         points,
@@ -228,24 +242,28 @@ pub(super) fn run<'a>(before: &Progress<'a>, event: &Event, content: &'a Content
 
     let reports: Vec<GainReport> = gains.iter().map(|gain| run.gain(gain)).collect();
     if run.foci > 0 {
-        run.notes.missing(AdvanceStep::Focus, "Choose a focus");
+        run.notes
+            .missing(AdvanceStep::Focus, say!("Choose a focus"));
     }
     if run.short > 0 {
-        let text = match run.short {
-            1 => "1 skill point too many is spent".to_owned(),
-            short => format!("{short} skill points too many are spent"),
-        };
+        let text = say_n!(
+            run.short,
+            "{n} skill point too many is spent",
+            "{n} skill points too many are spent"
+        );
         let key = format!("points/{}", run.short);
         run.notes.broken(AdvanceStep::Points, key, text);
     }
 
     if let Event::LevelUp { dice, .. } = event {
-        let dice: Vec<String> = dice.iter().flatten().map(u8::to_string).collect();
+        let dice = list(dice.iter().flatten(), Joint::And);
+
         if let Some(total) = Sheet::new(&run.now.state, content).hit_points {
-            lines.push(format!(
-                "Rolled {}: {} hit points",
-                listed(&dice),
-                total.value()
+            lines.push(say_n!(
+                total.value(),
+                "Rolled {dice}: {n} hit point",
+                "Rolled {dice}: {n} hit points",
+                dice
             ));
         }
     }
@@ -258,27 +276,27 @@ pub(super) fn run<'a>(before: &Progress<'a>, event: &Event, content: &'a Content
     }
 }
 
-/// Such as "1, 2 and 3".
-fn listed(all: &[String]) -> String {
-    match all {
-        [] => String::new(),
-        [one] => one.clone(),
-        [first @ .., last] => format!("{} and {last}", first.join(", ")),
-    }
+/// A skill, discipline or focus with its level, such as "Shoot-2".
+fn at_level(name: &str, level: u8) -> Said {
+    say!("{name}-{level}", name = book(name), level)
 }
 
-fn points(number: u32) -> String {
-    match number {
-        1 => "1 point".into(),
-        _ => format!("{number} points"),
-    }
+/// What was gained for so many points.
+fn paid(gain: impl IntoArg, cost: u32) -> Said {
+    say_n!(
+        cost,
+        "{gain} for {n} point",
+        "{gain} for {n} points",
+        gain = gain
+    )
 }
 
 impl<'a> Run<'a> {
     fn level_up(&mut self, dice: &[Option<u8>]) {
         const STEP: AdvanceStep = AdvanceStep::HitPoints;
         let Some(level) = self.now.state.level.checked_add(1) else {
-            self.notes.missing(STEP, "Dataslab has no higher level");
+            self.notes
+                .missing(STEP, say!("Dataslab has no higher level"));
             return;
         };
         self.now.state.level = level;
@@ -288,7 +306,10 @@ impl<'a> Run<'a> {
             self.notes.broken(
                 STEP,
                 format!("level/{level}"),
-                format!("Levels beyond {LAST_LEVEL} are at the GM's discretion"),
+                say!(
+                    "Levels beyond {last_level} are at the GM's discretion",
+                    last_level = LAST_LEVEL
+                ),
             );
         }
 
@@ -299,17 +320,31 @@ impl<'a> Run<'a> {
         let wanted = usize::from(level);
         match wanted.checked_sub(rolled.len()) {
             Some(0) => {}
-            Some(1) => self.notes.missing(STEP, "1 hit die left to roll"),
-            Some(open) => (self.notes).missing(STEP, format!("{open} hit dice left to roll")),
+
+            Some(open) => (self.notes).missing(
+                STEP,
+                say_n!(
+                    open,
+                    "{n} hit die left to roll",
+                    "{n} hit dice left to roll"
+                ),
+            ),
             None => self.notes.missing(
                 STEP,
-                format!("There are {} hit dice instead of {wanted}", rolled.len()),
+                say!(
+                    "There are {dice} hit dice instead of {wanted}",
+                    dice = rolled.len(),
+                    wanted
+                ),
             ),
         }
         // From before this event, as the hit points are rolled first.
         let constitution = self.now.state.modifier(Attribute::Constitution);
         match HitPointRoll::new(&rolled, constitution.unwrap_or(0)) {
-            Err(error) => self.notes.missing(STEP, error.to_string()),
+            Err(Error::HitDie(die)) => {
+                (self.notes).missing(STEP, say!("A hit die shows 1 to 6, not {die}", die));
+            }
+            Err(error) => (self.notes).missing(STEP, Said::untranslated(error.to_string())),
             Ok(roll) if rolled.len() == wanted && constitution.is_some() => {
                 self.now.state.rolls.push(roll);
             }
@@ -318,29 +353,33 @@ impl<'a> Run<'a> {
     }
 
     /// Returns what came of it, unless it makes no sense.
-    fn harm(&mut self, attribute: Attribute, points: i32, what: &str) -> Option<String> {
+    fn harm(&mut self, attribute: Attribute, points: i32, what: &str) -> Option<Said> {
         const STEP: AdvanceStep = AdvanceStep::Harm;
         self.notes.start(STEP);
         let Some(score) = self.now.score(attribute) else {
-            let text = format!("{attribute} isn't known yet");
+            let text = say!("{attribute} isn't known yet", attribute);
             self.notes.missing(STEP, text);
             return None;
         };
         let lost = self.now.state.lost[attribute as usize];
         let after = score.saturating_sub(points);
         let problem = if points == 0 {
-            "0 points change nothing".into()
+            say!("0 points change nothing")
         } else if after < 3 {
-            format!("With {attribute} below 3, nobody can go on")
+            say!("With {attribute} below 3, nobody can go on", attribute)
         } else if points < 0 && lost.saturating_add(points) < 0 {
-            format!("Only {lost} points of {attribute} are lost")
+            say!(
+                "Only {lost} points of {attribute} are lost",
+                lost,
+                attribute
+            )
         } else if after > 18 {
-            format!("{attribute} can't rise above 18")
+            say!("{attribute} can't rise above 18", attribute)
         } else {
             self.now.state.lose(attribute, points);
             return Some(match what {
-                "" => format!("{attribute} {after}"),
-                _ => format!("{attribute} {after}: {what}"),
+                "" => say!("{attribute} {after}", attribute, after),
+                _ => say!("{attribute} {after}: {what}", attribute, after, what),
             });
         };
         self.notes.missing(STEP, problem);
@@ -358,7 +397,8 @@ impl<'a> Run<'a> {
             What::Focus(choice) => self.focus(choice),
         };
         if !self.techniques.is_empty() {
-            text += &format!(", with {}", listed(&self.techniques));
+            let techniques = list(self.techniques.drain(..).map(book), Joint::And);
+            text = say!("{gain}, with {techniques}", gain = text, techniques);
         }
         GainReport {
             text,
@@ -371,8 +411,8 @@ impl<'a> Run<'a> {
         &mut self,
         step: AdvanceStep,
         key: String,
-        label: String,
-        what: &str,
+        label: Said,
+        wanted: fn(&Said) -> Said,
         options: Vec<String>,
     ) -> Option<String> {
         if options.len() < 2 {
@@ -383,10 +423,14 @@ impl<'a> Run<'a> {
         match (made, &chosen) {
             (_, Some(_)) => {}
             (Some(made), None) => {
-                let text = format!("{label}: {made} can't be chosen here");
+                let text = say!(
+                    "{label}: {made} can't be chosen here",
+                    label,
+                    made = book(made)
+                );
                 self.notes.missing(step, text);
             }
-            (None, None) => self.notes.missing(step, format!("{label}: choose {what}")),
+            (None, None) => self.notes.missing(step, wanted(&label)),
         }
         self.slots.push(Pick {
             key,
@@ -403,19 +447,23 @@ impl<'a> Run<'a> {
         }
     }
 
-    fn skill(&mut self, name: &str) -> String {
+    fn skill(&mut self, name: &str) -> Said {
         const STEP: AdvanceStep = AdvanceStep::Points;
         self.notes.start(STEP);
         let Some(purpose) = purpose(name, self.content) else {
-            let text = format!("There's no skill called {name}");
+            let text = say!("There's no skill called {name}", name = book(name));
             self.notes.missing(STEP, text);
-            return name.to_owned();
+            return Said::of(book(name));
         };
         let next = self.now.next(name);
         if next > HIGHEST_SKILL {
-            let text = format!("{name} is at level {HIGHEST_SKILL} already");
+            let text = say!(
+                "{name} is at level {highest_skill} already",
+                name = book(name),
+                highest_skill = HIGHEST_SKILL
+            );
             self.notes.missing(STEP, text);
-            return name.to_owned();
+            return Said::of(book(name));
         }
         if let Purpose::Psychic(own) = purpose {
             self.check_discipline(STEP, own);
@@ -425,17 +473,22 @@ impl<'a> Run<'a> {
             self.notes.broken(
                 STEP,
                 format!("skill-level/{name}/{next}"),
-                format!("{name}-{next} needs character level {minimum}"),
+                say!(
+                    "{name}-{next} needs character level {minimum}",
+                    name = book(name),
+                    next,
+                    minimum
+                ),
             );
         }
         let (cost, credit) = self.now.cost(name);
         self.use_credit(name, credit);
         self.short += self.now.points.pay(cost - credit, purpose);
         self.raise(STEP, name, next);
-        let text = format!("{name}-{next} for {}", points(cost));
+        let text = paid(at_level(name, next), cost);
         match credit {
             0 => text,
-            _ => format!("{text}, {credit} of them from a focus"),
+            _ => say!("{gain}, {credit} of them from a focus", gain = text, credit),
         }
     }
 
@@ -470,8 +523,8 @@ impl<'a> Run<'a> {
         }
         let options = of_level(&|of| (1..=level).contains(&of));
         let key = format!("technique/{name}/{level}");
-        let label = format!("{name}-{level}");
-        if let Some(free) = self.choose(step, key, label, "a technique", options) {
+        let label = at_level(name, level);
+        if let Some(free) = self.choose(step, key, label, TECHNIQUE, options) {
             self.techniques.push(free.clone());
             self.know(free);
         }
@@ -482,19 +535,28 @@ impl<'a> Run<'a> {
         self.now.state.techniques.sort();
     }
 
-    fn technique(&mut self, name: &str) -> String {
+    fn technique(&mut self, name: &str) -> Said {
         const STEP: AdvanceStep = AdvanceStep::Points;
         self.notes.start(STEP);
         let found = self.content.techniques.iter().find(|t| t.name == name);
         let problem = match found {
-            None => Some(format!("There's no technique called {name}")),
-            Some(_) if self.now.knows(name) => Some(format!("{name} is known already")),
-            Some(t) if t.level == 0 => Some(format!("{name} comes with {} itself", t.discipline)),
+            None => Some(say!(
+                "There's no technique called {name}",
+                name = book(name)
+            )),
+            Some(_) if self.now.knows(name) => {
+                Some(say!("{name} is known already", name = book(name)))
+            }
+            Some(t) if t.level == 0 => Some(say!(
+                "{name} comes with {discipline} itself",
+                name = book(name),
+                discipline = t.discipline
+            )),
             Some(_) => None,
         };
         let (Some(technique), None) = (found, &problem) else {
             self.notes.missing(STEP, problem.unwrap_or_default());
-            return name.to_owned();
+            return Said::of(book(name));
         };
         let (own, level) = (technique.discipline, technique.level);
         self.check_discipline(STEP, own);
@@ -502,29 +564,34 @@ impl<'a> Run<'a> {
             self.notes.broken(
                 STEP,
                 format!("technique-level/{name}"),
-                format!("{name} needs {own}-{level}"),
+                say!(
+                    "{name} needs {own}-{level}",
+                    name = book(name),
+                    own = book(own),
+                    level
+                ),
             );
         }
         let cost = u32::from(level);
         self.short += self.now.points.pay(cost, Purpose::Psychic(own));
         self.know(name.to_owned());
-        format!("{name} for {}", points(cost))
+        paid(book(name), cost)
     }
 
-    fn attribute(&mut self, attribute: Attribute) -> String {
+    fn attribute(&mut self, attribute: Attribute) -> Said {
         const STEP: AdvanceStep = AdvanceStep::Points;
         self.notes.start(STEP);
         let score = match self.now.score(attribute) {
             Some(score) if score < 18 => score + 1,
             Some(score) => {
-                let text = format!("{attribute} is {score} already");
+                let text = say!("{attribute} is {score} already", attribute, score);
                 self.notes.missing(STEP, text);
-                return attribute.to_string();
+                return Said::of(attribute);
             }
             None => {
-                let text = format!("{attribute} isn't known yet");
+                let text = say!("{attribute} isn't known yet", attribute);
                 self.notes.missing(STEP, text);
-                return attribute.to_string();
+                return Said::of(attribute);
             }
         };
         let number = self.now.boosts.saturating_add(1);
@@ -533,24 +600,30 @@ impl<'a> Run<'a> {
             None => self.notes.broken(
                 STEP,
                 format!("boosts/{number}"),
-                format!("Attributes can be raised {MOST_BOOSTS} times at most"),
+                say!(
+                    "Attributes can be raised {most_boosts} times at most",
+                    most_boosts = MOST_BOOSTS
+                ),
             ),
             Some(minimum) if self.now.state.level < *minimum => self.notes.broken(
                 STEP,
                 format!("boost-level/{number}"),
-                format!("Raising attributes for time {number} needs character level {minimum}"),
+                say!(
+                    "Raising attributes for time {number} needs character level {minimum}",
+                    number,
+                    minimum
+                ),
             ),
             Some(_) => {}
         }
         let cost = u32::from(number);
         self.short += self.now.points.pay(cost, Purpose::Attribute);
         let total = &mut self.now.state.scores[attribute as usize];
-        *total =
-            (total.take()).map(|total: Total| total.plus(Source::Named("skill points".into()), 1));
-        format!("{attribute} {score} for {}", points(cost))
+        *total = (total.take()).map(|total: Total| total.plus(Source::Own(k("skill points")), 1));
+        paid(say!("{attribute} {score}", attribute, score), cost)
     }
 
-    fn focus(&mut self, choice: &FocusChoice) -> String {
+    fn focus(&mut self, choice: &FocusChoice) -> Said {
         const STEP: AdvanceStep = AdvanceStep::Focus;
         self.notes.start(STEP);
         let name = &choice.name;
@@ -559,14 +632,17 @@ impl<'a> Run<'a> {
             None => self.notes.broken(
                 STEP,
                 format!("extra-focus/{name}"),
-                format!("There's no focus to gain here for {name}"),
+                say!(
+                    "There's no focus to gain here for {name}",
+                    name = book(name)
+                ),
             ),
         }
         let content = self.content;
         let Some(focus) = content.foci.iter().find(|focus| focus.name == *name) else {
-            let text = format!("There's no focus called {name}");
+            let text = say!("There's no focus called {name}", name = book(name));
             self.notes.missing(STEP, text);
-            return name.clone();
+            return Said::of(book(name));
         };
         let had: Vec<usize> = (self.now.state.foci.iter().enumerate())
             .filter(|(_, taken)| taken.focus.name == *name)
@@ -582,18 +658,18 @@ impl<'a> Run<'a> {
             self.now.state.foci.len() - 1
         } else {
             let Some(at) = self.which(focus, &had) else {
-                return name.clone();
+                return Said::of(book(name));
             };
             self.now.state.foci[at].level += 1;
             at
         };
         let level = self.now.state.foci[at].level;
-        let mut text = format!("{name} {level}");
+        let mut text = say!("{name} {level}", name = book(name), level);
         for effect in &focus.levels[level - 1].effects {
             match effect {
                 Effect::BonusSkill(pick) => {
                     if let Some(rise) = self.bonus_skill(at, pick) {
-                        text += &format!(": {rise}");
+                        text = say!("{gain}: {rise}", gain = text, rise);
                     }
                 }
                 Effect::LoneTechniques(number) => {
@@ -628,13 +704,15 @@ impl<'a> Run<'a> {
             .collect();
         let (name, next) = (&focus.name, focus.levels.len() + 1);
         if open.is_empty() {
-            self.notes
-                .missing(STEP, format!("{name} has no level {next}"));
+            self.notes.missing(
+                STEP,
+                say!("{name} has no level {next}", name = book(name), next),
+            );
             return None;
         }
         let skill = |at: &usize| foci[*at].skill.clone().unwrap_or_default();
         let options: Vec<String> = open.iter().map(skill).collect();
-        let chosen = self.choose(STEP, "which".into(), name.clone(), "which one", options)?;
+        let chosen = self.choose(STEP, "which".into(), Said::of(book(name)), which, options)?;
         let foci = &self.now.state.foci;
         (open.into_iter()).find(|at| foci[*at].skill.clone().unwrap_or_default() == chosen)
     }
@@ -647,7 +725,7 @@ impl<'a> Run<'a> {
     }
 
     /// Three points for a skill, whatever the character's level. What they don't pay for yet stays with the skill.
-    fn bonus_skill(&mut self, at: usize, pick: &SkillPick) -> Option<String> {
+    fn bonus_skill(&mut self, at: usize, pick: &SkillPick) -> Option<Said> {
         const STEP: AdvanceStep = AdvanceStep::Focus;
         let name = self.now.state.foci[at].focus.name.clone();
         let options = match (pick, self.now.state.own) {
@@ -656,11 +734,11 @@ impl<'a> Run<'a> {
             }
             _ => skills_for(self.content, pick),
         };
-        let what = match pick {
-            SkillPick::AnyPsychic => "a discipline",
-            _ => "a skill",
+        let wanted = match pick {
+            SkillPick::AnyPsychic => DISCIPLINE,
+            _ => |label: &Said| SlotKind::Skill.wanted(label),
         };
-        let chosen = self.choose(STEP, "skill".into(), name.clone(), what, options)?;
+        let chosen = self.choose(STEP, "skill".into(), Said::of(book(&name)), wanted, options)?;
         let again = |taken: &Taken<'_>| {
             taken.focus.name == name && taken.skill.as_deref() == Some(chosen.as_str())
         };
@@ -668,13 +746,21 @@ impl<'a> Run<'a> {
             self.notes.broken(
                 STEP,
                 format!("twice/{name}/{chosen}"),
-                format!("{name} in {chosen} is taken twice"),
+                say!(
+                    "{name} in {chosen} is taken twice",
+                    name = book(&name),
+                    chosen = book(&chosen)
+                ),
             );
         }
         self.now.state.foci[at].skill = Some(chosen.clone());
 
         let skill = if self.now.next(&chosen) > HIGHEST_SKILL {
-            let label = format!("{name}, instead of {chosen}");
+            let label = say!(
+                "{name}, instead of {chosen}",
+                name = book(&name),
+                chosen = book(&chosen)
+            );
             let disciplines = (Discipline::ALL.iter())
                 .filter(|own| self.now.closed(**own).is_none())
                 .map(ToString::to_string);
@@ -682,7 +768,7 @@ impl<'a> Run<'a> {
                 .chain(disciplines)
                 .filter(|skill| self.now.next(skill) <= HIGHEST_SKILL)
                 .collect();
-            self.choose(STEP, "instead".into(), label, "another skill", options)?
+            self.choose(STEP, "instead".into(), label, another, options)?
         } else {
             chosen
         };
@@ -696,21 +782,24 @@ impl<'a> Run<'a> {
             self.raise(STEP, &skill, next);
         }
         let level = self.now.state.skills.get(&skill)?;
-        Some(format!("{skill}-{level}"))
+        Some(at_level(&skill, *level))
     }
 
     fn wild_talent(&mut self, focus: &str, number: u32) {
         const STEP: AdvanceStep = AdvanceStep::Focus;
         let (key, label) = match number {
-            1 => (String::new(), focus.to_owned()),
-            _ => (format!("/{number}"), format!("{focus}, {number}")),
+            1 => (String::new(), Said::of(book(focus))),
+            _ => (
+                format!("/{number}"),
+                say!("{focus}, {number}", focus, number),
+            ),
         };
         let all = skills_for(self.content, &SkillPick::AnyPsychic);
         let chosen = self.choose(
             STEP,
             format!("discipline{key}"),
             label.clone(),
-            "a discipline",
+            DISCIPLINE,
             all,
         );
         let Some(own) = chosen.and_then(|name| discipline(&name)) else {
@@ -720,19 +809,24 @@ impl<'a> Run<'a> {
         let options = wild_techniques(self.content, own, state.wild, &state.techniques);
         self.now.state.wild = state.wild.or(Some(own));
         let key = format!("ability{key}/{own}");
-        let label = format!("{label}, {own}");
-        if let Some(ability) = self.choose(STEP, key, label, "a technique", options) {
+        let label = say!("{label}, {own}", label, own = book(own));
+        if let Some(ability) = self.choose(STEP, key, label, TECHNIQUE, options) {
             self.techniques.push(ability.clone());
             self.know(ability);
         }
     }
 }
 
-fn audience(focus: &Focus, now: &Progress<'_>) -> Option<String> {
+fn audience(focus: &Focus, now: &Progress<'_>) -> Option<Said> {
     let psychic = now.is(ClassChoice::is_psychic);
     match focus.audience {
-        Audience::Psychics if !psychic => Some(format!("{} is only for psychics", focus.name)),
-        Audience::NotPsychics if psychic => Some(format!("{} isn't for psychics", focus.name)),
+        Audience::Psychics if !psychic => Some(say!(
+            "{name} is only for psychics",
+            name = book(&focus.name)
+        )),
+        Audience::NotPsychics if psychic => {
+            Some(say!("{name} isn't for psychics", name = book(&focus.name)))
+        }
         _ => None,
     }
 }
@@ -741,7 +835,7 @@ pub(super) fn foci(before: &Progress<'_>, content: &Content) -> Vec<Offer> {
     let mut offers = Vec::new();
     for focus in &content.foci {
         let name = &focus.name;
-        let mut offer = |again: bool, label: String| {
+        let mut offer = |again: bool, label: Said| {
             offers.push(Offer {
                 what: What::Focus(FocusChoice {
                     name: name.clone(),
@@ -754,14 +848,17 @@ pub(super) fn foci(before: &Progress<'_>, content: &Content) -> Vec<Offer> {
         };
         let had = || (before.state.foci.iter()).filter(|taken| taken.focus.name == *name);
         if had().next().is_none() {
-            offer(false, format!("{name} 1"));
+            offer(false, say!("{name} 1", name = book(name)));
             continue;
         }
         if let Some(taken) = had().find(|taken| taken.level < focus.levels.len()) {
-            offer(false, format!("{name} {}", taken.level + 1));
+            offer(
+                false,
+                say!("{name} {level}", name = book(name), level = taken.level + 1),
+            );
         }
         if focus.repeatable {
-            offer(true, format!("{name} 1, for another skill"));
+            offer(true, say!("{name} 1, for another skill", name = book(name)));
         }
     }
     offers
@@ -771,9 +868,9 @@ pub(super) fn offers(now: &Progress<'_>, content: &Content) -> Vec<Offer> {
     let offer = |what, label, cost: u32, minimum: u8, purpose| {
         let short = now.points.clone().pay(cost, purpose);
         let problem = if now.state.level < minimum {
-            Some(format!("from character level {minimum}"))
+            Some(say!("from character level {minimum}", minimum))
         } else if short > 0 {
-            Some(format!("{} missing", points(short)))
+            Some(say_n!(short, "{n} point missing", "{n} points missing"))
         } else {
             None
         };
@@ -797,7 +894,7 @@ pub(super) fn offers(now: &Progress<'_>, content: &Content) -> Vec<Offer> {
             && let Some(purpose) = purpose(&name, content)
         {
             let (cost, credit) = now.cost(&name);
-            let label = format!("{name}-{next}");
+            let label = at_level(&name, next);
             offers.push(offer(
                 What::Skill(name),
                 label,
@@ -818,7 +915,7 @@ pub(super) fn offers(now: &Progress<'_>, content: &Content) -> Vec<Offer> {
             {
                 offers.push(offer(
                     What::Technique(technique.name.clone()),
-                    technique.name.clone(),
+                    Said::of(book(&technique.name)),
                     technique.level.into(),
                     1,
                     Purpose::Psychic(own),
@@ -831,7 +928,7 @@ pub(super) fn offers(now: &Progress<'_>, content: &Content) -> Vec<Offer> {
             if let Some(score) = now.score(attribute).filter(|score| *score < 18) {
                 offers.push(offer(
                     What::Attribute(attribute),
-                    format!("{attribute} {}", score + 1),
+                    say!("{attribute} {score}", attribute, score = score + 1),
                     u32::from(now.boosts) + 1,
                     *minimum,
                     Purpose::Attribute,
