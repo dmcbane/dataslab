@@ -57,12 +57,12 @@ function main([mode, language, ...paths]) {
     return;
   }
   console.log(`${keys.size} texts can be translated.`);
-  for (const { code, complete } of all) {
+  for (const { code } of all) {
     const found = check(code, read(code), keys);
     problems.push(...found.problems);
     const done = keys.size - found.missing.length;
     console.log(`  ${code}: ${done} of ${keys.size} (${Math.floor((done / keys.size) * 100)} %)`);
-    if (complete && found.missing.length > 0) problems.push(`${code} is called complete, but ${found.missing.length} texts are missing`);
+    if (found.missing.length > 0) problems.push(`${code}: ${found.missing.length} texts are missing`);
     if (done === 0) continue;
     const folders = {};
     for (const key of found.missing) folders[folderOf(keys.get(key)[0])] = (folders[folderOf(keys.get(key)[0])] ?? 0) + 1;

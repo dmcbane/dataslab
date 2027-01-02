@@ -114,6 +114,16 @@ fn everything_can_be_translated() {
     drive("e2e/run.mjs", "x-marked");
 }
 
+/// The same character, made in each language.
+#[test]
+#[ignore = "needs Chrome, Node and the built screens: run `make test-app`"]
+fn every_language_stores_the_same() {
+    let languages = include_str!("../../src/lang/languages.json");
+    for language in serde_json::from_str::<Vec<Value>>(languages).unwrap() {
+        drive("e2e/languages.mjs", language["code"].as_str().unwrap());
+    }
+}
+
 fn drive(script: &str, language: &str) {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     let dist = here.join("../dist");

@@ -6,7 +6,7 @@ export const COLOURS = [
   { value: "ink", label: k("Text") },
   { value: "quiet", label: k("Less important text") },
   { value: "panel", label: k("Panels") },
-  { value: "ground", label: k("Background") },
+  { value: "ground", label: k("Behind the panels") },
   { value: "accent", label: k("Buttons and links") },
   { value: "on-accent", label: k("Text on buttons") },
   { value: "edge", label: k("Edges of buttons and fields") },
