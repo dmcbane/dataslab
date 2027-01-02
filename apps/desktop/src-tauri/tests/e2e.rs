@@ -19,13 +19,20 @@ use tauri::webview::InvokeRequest;
 
 type Window = tauri::WebviewWindow<MockRuntime>;
 
+/// Where Tauri serves the app's own pages. Only those may call its commands.
+const PAGE: &str = if cfg!(windows) {
+    "http://tauri.localhost"
+} else {
+    "tauri://localhost"
+};
+
 fn call(window: &Window, body: &[u8]) -> (u16, Vec<u8>) {
     let request: Value = serde_json::from_slice(body).unwrap();
     let request = InvokeRequest {
         cmd: request["cmd"].as_str().unwrap().to_owned(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
-        url: "tauri://localhost".parse().unwrap(),
+        url: PAGE.parse().unwrap(),
         body: InvokeBody::Json(request["args"].clone()),
         headers: Default::default(),
         invoke_key: INVOKE_KEY.to_string(),

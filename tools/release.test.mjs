@@ -101,6 +101,12 @@ test("a library without a licence isn't passed over", () => {
   assert.throws(() => licenceOf({ ...plain, licence: "Apache-2.0 AND BSD-3-Clause" }, standard), /odd 1\.0\.0/);
 });
 
+test("only GitHub's own actions touch what people download", () => {
+  const used = [...read(".github/workflows/release.yml").matchAll(/uses: (\S+)/g)].map(([, name]) => name);
+  assert.ok(used.length >= 5);
+  for (const name of used) assert.match(name, /^actions\//);
+});
+
 test("nobody but the last job can write, and it only makes drafts", () => {
   const workflow = read(".github/workflows/release.yml");
   assert.equal(workflow.match(/contents: write/g).length, 1);

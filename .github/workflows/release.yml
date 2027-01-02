@@ -39,17 +39,15 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.system == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      # Only GitHub's own actions here, and no cache, as this makes what people download.
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          ${{ matrix.system == 'macos' && 'rustup target add aarch64-apple-darwin x86_64-apple-darwin' || '' }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.os }}
       - name: Install what Tauri needs
         if: matrix.system == 'linux'
         run: |
@@ -61,7 +59,7 @@ jobs:
       - name: Collect them
         run: |
           mkdir installers
-          find target -path '*/release/bundle/*' -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' -o -name '*-setup.exe' \) -exec cp {} installers/ \;
+          find target -path '*/release/bundle/*' -type f \( -name 'Dataslab*.AppImage' -o -name 'Dataslab*.deb' -o -name 'Dataslab*.rpm' -o -name 'Dataslab*.dmg' -o -name 'Dataslab*-setup.exe' \) -exec cp {} installers/ \;
           ls -l installers
           test "$(ls installers | wc -l)" -eq ${{ matrix.system == 'linux' && 3 || 1 }}
       - name: Install and start it

@@ -16,6 +16,13 @@ use tauri::test::{
 use tauri::webview::InvokeRequest;
 use tauri::{App, WebviewWindow, WebviewWindowBuilder};
 
+/// Where Tauri serves the app's own pages. Only those may call its commands.
+const PAGE: &str = if cfg!(windows) {
+    "http://tauri.localhost"
+} else {
+    "tauri://localhost"
+};
+
 struct Desk {
     _app: App<MockRuntime>,
     window: WebviewWindow<MockRuntime>,
@@ -37,7 +44,7 @@ impl Desk {
             cmd: command.into(),
             callback: CallbackFn(0),
             error: CallbackFn(1),
-            url: "tauri://localhost".parse().unwrap(),
+            url: PAGE.parse().unwrap(),
             body: InvokeBody::Json(args),
             headers: Default::default(),
             invoke_key: INVOKE_KEY.to_string(),
@@ -319,8 +326,9 @@ fn what_cannot_be_read_is_refused() {
     let fields = sheets::form(&[("Name", ""), ("Strength Score", "")]);
     std::fs::write(&blank, fields).unwrap();
     let huge = folder.path().join("huge.pdf");
+    // Windows really sets this much aside.
     (std::fs::File::create(&huge).unwrap())
-        .set_len(1 << 40)
+        .set_len(1 << 30)
         .unwrap();
     let gone = folder.path().join("gone.pdf");
     for path in [&letter, &blank, &huge, &gone, &folder.path().to_owned()] {

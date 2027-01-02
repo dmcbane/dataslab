@@ -24,7 +24,7 @@ installers: apps/desktop/node_modules ## Build the installers for this system: t
 test: screens ## Run the tests
 	node --test "tools/*.test.mjs"
 	cd apps/desktop && npm test
-	cargo test --workspace
+	cargo test --workspace --no-fail-fast
 
 test-app: screens ## Make characters in the app's screens (needs Chrome)
 	cargo test -p dataslab-desktop --test e2e -- --ignored --nocapture
