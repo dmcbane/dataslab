@@ -1,7 +1,7 @@
 // Makes characters in the real screens, with the real commands and a real file. Started by
 // src-tauri/tests/e2e.rs, which serves the app. Screenshots go to $E2E_SHOTS if set.
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { rmSync, appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch } from "./browser.mjs";
 
@@ -973,6 +973,62 @@ const scenarios = {
     await page.click("Back to how it was at first");
     await page.click("Done");
     assert.deepEqual(await looks(), first);
+  },
+
+  async "recent campaigns and a new name"() {
+    const recent = () => page.evaluate(() => [...document.querySelectorAll(".recent .campaign strong")].map((e) => e.textContent));
+    const made = async (name) => {
+      await page.evaluate((path) => void (window.target = path), join(temp, `${name}.slab`));
+      await page.fill("Name of the campaign", name);
+      await page.click("Choose where to keep it…");
+      await page.text("No characters yet");
+      await page.click("Close campaign");
+      await page.text("Start a campaign");
+    };
+    await page.click("Close campaign");
+    await page.text("Start a campaign");
+    assert.deepEqual(await recent(), ["Long Haul"]);
+    for (const name of ["Second", "Third"]) await made(name);
+    assert.deepEqual(await recent(), ["Third", "Second", "Long Haul"]);
+    await made("Fourth");
+    assert.deepEqual(await recent(), ["Fourth", "Third", "Second"]);
+    await shot("38-recent");
+
+    // They're there after a restart, and one that's gone says so.
+    await page.send("Page.navigate", { url });
+    await page.text("Recent campaigns");
+    assert.deepEqual(await recent(), ["Fourth", "Third", "Second"]);
+    rmSync(join(temp, "Third.slab"));
+    await page.click("Third");
+    await page.text("There's no file");
+    await page.click("Dismiss");
+    await page.click("Take Third off the list");
+    await page.until("two of them", () => document.querySelectorAll(".recent li").length === 2);
+
+    await page.click("Second");
+    await page.text("No characters yet");
+    await page.click("Rename campaign");
+    await page.fill("New name of the campaign", "Nothing");
+    await page.click("Cancel");
+    await page.click("Rename campaign");
+    assert.equal(await page.valueOf("New name of the campaign"), "Second");
+    await page.fill("New name of the campaign", "  ");
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "Rename it").disabled), true);
+    await page.fill("New name of the campaign", "Renamed");
+    await shot("39-rename");
+    await page.click("Rename it");
+    await page.until("the new name", () => document.querySelector("h1").textContent === "Renamed");
+    assert.equal((await call("current_campaign")).name, "Renamed");
+    await page.click("Close campaign");
+    await page.text("Start a campaign");
+    assert.deepEqual(await recent(), ["Renamed", "Fourth"]);
+
+    await page.evaluate(() => localStorage.setItem("dataslab-recent", "["));
+    await page.send("Page.navigate", { url });
+    await page.text("The list of recent campaigns can't be read");
+    await page.click("Dismiss");
+    await page.click("Open a file…");
+    await page.text("New character");
   },
 
   async "deleting asks first"() {

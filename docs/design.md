@@ -102,6 +102,7 @@ can't disagree.
 
 Theme, font, size of the text and paper belong to the person at the computer. So they're kept in the app's own storage, and not in campaign files, which get passed around.
 
+- **The last three campaigns** are kept the same way, by name and path. A file that was moved stays in the list until it's taken off or pushed out.
 - **Like the system is the default.** The other themes only replace the colors in `style.css`.
 - **Tests read the colors from `style.css`.** They check the contrast of every theme, and simulate color blindness to check that good and bad stay apart in the themes made for it.
 - **The layout uses container queries, not media queries.** In media queries, `rem` ignores the chosen size of the text.

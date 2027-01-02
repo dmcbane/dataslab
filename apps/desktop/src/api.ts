@@ -25,6 +25,7 @@ export const content = () => invoke<Content>("content");
 export const currentCampaign = () => invoke<OpenCampaign | null>("current_campaign");
 export const createCampaign = (path: string, name: string) => invoke<OpenCampaign>("create_campaign", { path, name });
 export const openCampaign = (path: string) => invoke<OpenCampaign>("open_campaign", { path });
+export const renameCampaign = (name: string) => invoke<OpenCampaign>("rename_campaign", { name });
 export const closeCampaign = () => invoke<null>("close_campaign");
 /** A new one without `start`, or one that was read from elsewhere. */
 export const addCharacter = (start: Start | null) => invoke<Draft>("add_character", { start });

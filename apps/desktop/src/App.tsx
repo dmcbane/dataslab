@@ -6,6 +6,7 @@ import { ImportScreen } from "./ImportScreen";
 import slab from "./images/slab.webp";
 import { CLASSES } from "./names";
 import { PreferencesButton } from "./PreferencesDialog";
+import { keepRecent, loadRecent, type Recent, withRecent, without } from "./recent";
 import { fileName } from "./text";
 import type { CharacterLine } from "./types/CharacterLine";
 import type { Content } from "./types/Content";
@@ -17,6 +18,7 @@ export function App(props: { unread: Error | null }) {
   const [unread, setUnread] = useState(props.unread);
   const [content, setContent] = useState<Content | null>(null);
   const [campaign, setCampaign] = useState<OpenCampaign | null>(null);
+  const [recent, setRecent] = useState<Recent[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [importing, setImporting] = useState(false);
   const [tab, setTab] = useState<Tab>("creation");
@@ -26,6 +28,16 @@ export function App(props: { unread: Error | null }) {
   const open = (draft: Draft) => {
     setDraft(draft);
     setTab(firstTab(draft));
+  };
+
+  const list = (recent: Recent[]) => {
+    setRecent(recent);
+    keepRecent(recent);
+  };
+  /** After it was opened, made or renamed. */
+  const show = (campaign: OpenCampaign) => {
+    setCampaign(campaign);
+    list(withRecent(recent, campaign));
   };
 
   /** Does one thing at a time and shows what goes wrong. */
@@ -47,6 +59,7 @@ export function App(props: { unread: Error | null }) {
       const [content, campaign] = await Promise.all([api.content(), api.currentCampaign()]);
       setContent(content);
       setCampaign(campaign);
+      setRecent(loadRecent());
     });
   }, []);
 
@@ -75,15 +88,18 @@ export function App(props: { unread: Error | null }) {
           onNew={(name) =>
             run(async () => {
               const path = await api.askWhereToSave(`${fileName(name)}.slab`);
-              if (path !== null) setCampaign(await api.createCampaign(path, name));
+              if (path !== null) show(await api.createCampaign(path, name));
             })
           }
           onOpen={() =>
             run(async () => {
               const path = await api.askWhatToOpen();
-              if (path !== null) setCampaign(await api.openCampaign(path));
+              if (path !== null) show(await api.openCampaign(path));
             })
           }
+          recent={recent}
+          onRecent={(path) => run(async () => show(await api.openCampaign(path)))}
+          onForget={(path) => run(async () => list(without(recent, path)))}
         />
       )}
       {content && campaign && !draft && !importing && (
@@ -93,6 +109,7 @@ export function App(props: { unread: Error | null }) {
           onAdd={() => run(async () => open(await api.addCharacter(null)))}
           onImport={() => setImporting(true)}
           onRead={(id) => run(async () => open(await api.readCharacter(id)))}
+          onRename={(name) => run(async () => show(await api.renameCampaign(name)))}
           onDelete={(line) =>
             run(async () => {
               try {
@@ -158,7 +175,15 @@ export function App(props: { unread: Error | null }) {
   );
 }
 
-function Start({ busy, onNew, onOpen }: { busy: boolean; onNew: (name: string) => void; onOpen: () => void }) {
+function Start(props: {
+  busy: boolean;
+  recent: Recent[];
+  onNew: (name: string) => void;
+  onOpen: () => void;
+  onRecent: (path: string) => void;
+  onForget: (path: string) => void;
+}) {
+  const { busy, recent, onNew, onOpen } = props;
   const [name, setName] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -174,6 +199,29 @@ function Start({ busy, onNew, onOpen }: { busy: boolean; onNew: (name: string) =
           <button disabled={busy} onClick={onOpen}>
             Open a file…
           </button>
+          {recent.length > 0 && (
+            <>
+              <h3>Recent campaigns</h3>
+              <ul className="recent">
+                {recent.map(({ name, path }) => (
+                  <li key={path}>
+                    <button className="campaign" disabled={busy} onClick={() => props.onRecent(path)}>
+                      <strong>{name}</strong>
+                      <span className="quiet">{path}</span>
+                    </button>
+                    <button
+                      disabled={busy}
+                      title="Take it off this list. The campaign stays."
+                      aria-label={`Take ${name} off the list`}
+                      onClick={() => props.onForget(path)}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
         <form className="panel" onSubmit={submit}>
           <h2>Start a campaign</h2>
@@ -196,12 +244,21 @@ function Characters(props: {
   busy: boolean;
   onAdd: () => void;
   onImport: () => void;
+  onRename: (name: string) => void;
   onRead: (id: number) => void;
   onDelete: (line: CharacterLine) => void;
   onClose: () => void;
 }) {
   const { campaign, busy } = props;
   const [deleting, setDeleting] = useState<number | null>(null);
+  /** The new name, as it's typed. */
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const rename = (e: FormEvent) => {
+    e.preventDefault();
+    if (renaming === null || renaming.trim() === "") return;
+    setRenaming(null);
+    props.onRename(renaming);
+  };
   return (
     <main className="narrow">
       <header className="top">
@@ -209,10 +266,34 @@ function Characters(props: {
           <h1>{campaign.name}</h1>
           <p className="quiet">{campaign.path}</p>
         </div>
-        <button disabled={busy} onClick={props.onClose}>
-          Close campaign
-        </button>
+        <div className="row tools">
+          {renaming === null && (
+            <button disabled={busy} onClick={() => setRenaming(campaign.name)}>
+              Rename campaign
+            </button>
+          )}
+          <button disabled={busy} onClick={props.onClose}>
+            Close campaign
+          </button>
+        </div>
       </header>
+      {renaming !== null && (
+        <form className="panel" onSubmit={rename}>
+          <div className="field">
+            <label htmlFor="new-name">New name of the campaign</label>
+            <input id="new-name" autoFocus value={renaming} onChange={(e) => setRenaming(e.target.value)} autoComplete="off" />
+          </div>
+          <p className="quiet">The file keeps its name and place.</p>
+          <div className="row">
+            <button className="main" disabled={busy || renaming.trim() === ""}>
+              Rename it
+            </button>
+            <button type="button" onClick={() => setRenaming(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
       {campaign.characters.length === 0 && <p>No characters yet.</p>}
       <ul className="characters">
         {campaign.characters.map((line) => {

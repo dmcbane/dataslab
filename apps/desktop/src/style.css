@@ -437,6 +437,30 @@ button.random {
   align-items: center;
 }
 
+.start h3 {
+  justify-self: stretch;
+}
+
+.recent {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  list-style: none;
+}
+
+.recent li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
+.recent .campaign {
+  display: grid;
+  gap: 0.125rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 /* Preferences */
 
 .bar {

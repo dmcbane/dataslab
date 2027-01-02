@@ -317,6 +317,18 @@ fn open_campaign(desk: State<'_, Desk>, path: PathBuf) -> Answer<OpenCampaign> {
 }
 
 #[tauri::command(async)]
+fn rename_campaign(desk: State<'_, Desk>, name: String) -> Answer<OpenCampaign> {
+    let open = desk.lock();
+    let open = there(&open)?;
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(Failure::other("A campaign needs a name"));
+    }
+    open.1.rename(name)?;
+    listed(open, &desk.content)
+}
+
+#[tauri::command(async)]
 fn close_campaign(desk: State<'_, Desk>) -> Answer<()> {
     match desk.lock().take() {
         Some((_, campaign)) => Ok(campaign.close()?),
@@ -615,6 +627,7 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             current_campaign,
             create_campaign,
             open_campaign,
+            rename_campaign,
             close_campaign,
             add_character,
             read_character,

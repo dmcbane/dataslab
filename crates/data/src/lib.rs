@@ -154,6 +154,12 @@ impl Campaign {
         Ok(self.connection.query_row(sql, [], |row| row.get(0))?)
     }
 
+    /// The file keeps its own name.
+    pub fn rename(&self, name: &str) -> Result<()> {
+        (self.connection).execute("UPDATE campaign SET name = ?1", [name])?;
+        Ok(())
+    }
+
     /// In the order they were added.
     pub fn characters(&self) -> Result<Vec<Stored>> {
         // All from the same moment.

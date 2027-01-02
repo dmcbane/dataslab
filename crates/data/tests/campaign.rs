@@ -95,6 +95,18 @@ fn the_name_is_kept() {
 }
 
 #[test]
+fn a_new_name_is_kept_and_changes_nothing_else() {
+    let (_folder, path) = place();
+    let campaign = Campaign::create(&path, "Before").unwrap();
+    let added = campaign.add(of_class(ClassChoice::Expert)).unwrap();
+    campaign.rename("After").unwrap();
+    campaign.close().unwrap();
+    let campaign = Campaign::open(&path).unwrap();
+    assert_eq!(campaign.name().unwrap(), "After");
+    assert_eq!(campaign.characters().unwrap(), [added]);
+}
+
+#[test]
 fn a_new_campaign_overwrites_nothing() {
     let (_folder, path) = place();
     std::fs::write(&path, "my notes").unwrap();

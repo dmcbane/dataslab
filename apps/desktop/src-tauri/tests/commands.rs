@@ -354,6 +354,22 @@ fn a_new_file_gets_a_folder_to_start_in() {
 }
 
 #[test]
+fn a_campaign_gets_another_name() {
+    let folder = tempfile::tempdir().unwrap();
+    let desk = Desk::new();
+    assert_eq!(
+        desk.fails("rename_campaign", json!({"name": "None"})),
+        "other"
+    );
+    let before = create(&desk, folder.path());
+    let after = desk.ok("rename_campaign", json!({"name": "  Long Haul "}));
+    assert_eq!(after["name"], "Long Haul");
+    assert_eq!(after["path"], before["path"]);
+    assert_eq!(desk.fails("rename_campaign", json!({"name": " "})), "other");
+    assert_eq!(desk.ok("current_campaign", json!({})), after);
+}
+
+#[test]
 fn files_get_their_extension() {
     for (given, made) in [
         ("plain", "plain.slab"),
