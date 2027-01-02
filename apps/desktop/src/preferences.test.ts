@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { DEFAULTS, FONTS, parse, SIZES, THEMES } from "./preferences.ts";
+import { contrast, linear, type Rgb } from "./colours.ts";
+import { DEFAULTS, FONTS, parse, SIZES, THEMES, withoutTheme } from "./preferences.ts";
+import { COLOURS, PAIRS } from "./themes.ts";
 
 test("what was kept is read again", () => {
-  const kept = { theme: "contrast", font: "dyslexic", size: "xl", paper: "letter" };
+  const kept = { theme: "contrast", font: "dyslexic", size: "xl", paper: "letter", own: [] };
   assert.deepEqual(parse(JSON.stringify(kept)), kept);
   assert.deepEqual(parse(null), DEFAULTS);
 });
@@ -16,6 +18,32 @@ test("what makes no sense is left out, and the rest counts", () => {
 
 test("what's damaged isn't taken for nothing", () => {
   for (const damaged of ["", "{", "light"]) assert.throws(() => parse(damaged), SyntaxError, damaged);
+});
+
+const mine = (id: number) => ({
+  id: `own-${id}` as const,
+  name: `Mine ${id}`,
+  picture: true,
+  font: null,
+  colours: Object.fromEntries(COLOURS.map(({ value }) => [value, "#123456"])) as Record<(typeof COLOURS)[number]["value"], string>,
+});
+
+test("an own theme counts as long as it's there", () => {
+  const kept = { ...DEFAULTS, theme: "own-2" as const, own: [mine(1), mine(2)] };
+  assert.deepEqual(parse(JSON.stringify(kept)), kept);
+  assert.equal(parse(JSON.stringify({ ...kept, own: [mine(1)] })).theme, "system");
+});
+
+test("without the theme that's shown, it's the default again", () => {
+  const now = { ...DEFAULTS, theme: "own-2" as const, own: [mine(1), mine(2)] };
+  assert.deepEqual(withoutTheme(now, "own-2"), { theme: DEFAULTS.theme, own: [mine(1)] });
+  assert.deepEqual(withoutTheme(now, "own-1"), { theme: "own-2", own: [mine(2)] });
+});
+
+test("the editor has every colour of the style sheet", () => {
+  const { panels, ...colours } = block(":root");
+  assert.ok(panels);
+  assert.deepEqual(COLOURS.map(({ value }) => value).sort(), Object.keys(colours).sort());
 });
 
 // The colours, as they're in the style sheet.
@@ -47,36 +75,13 @@ const looks = THEMES.flatMap(({ value: theme }) => {
   }));
 });
 
-type Rgb = [number, number, number];
-const linear = (hex: string) =>
-  [1, 3, 5].map((at) => {
-    const part = parseInt(hex.slice(at, at + 2), 16) / 255;
-    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
-  }) as Rgb;
-const luminance = (hex: string) => {
-  const [r, g, b] = linear(hex);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a: string, b: string) => {
-  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
-  return (high + 0.05) / (low + 0.05);
-};
-
 test("everything can be read in every theme", () => {
   assert.equal(looks.length, THEMES.length + 1);
   for (const { name, theme, colour } of looks) {
     // What WCAG asks of text at levels AA and AAA, and of the edges of buttons and fields.
     const least = theme === "contrast" ? 7 : 4.5;
-    const pairs: [string, string, number][] = [
-      ...["ink", "quiet", "accent", "bad", "good", "allowed"].map((of): [string, string, number] => [of, "panel", least]),
-      ["ink", "bad-ground", least],
-      ["on-accent", "accent", least],
-      ["on-accent", "bad", least],
-      ["edge", "panel", 3],
-      ["accent", "ground", 3],
-      ["bad", "ground", 3],
-    ];
-    for (const [ink, ground, wanted] of pairs) {
+    for (const [ink, ground, level] of PAIRS) {
+      const wanted = level === 3 ? 3 : least;
       const found = contrast(colour(ink), colour(ground));
       assert.ok(found >= wanted, `${name}: ${ink} on ${ground} has ${found.toFixed(2)}, not ${wanted}`);
     }

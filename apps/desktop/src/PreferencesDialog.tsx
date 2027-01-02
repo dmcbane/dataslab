@@ -3,15 +3,20 @@ import { Radio, Trouble } from "./bits";
 import {
   DEFAULTS,
   FONTS,
+  looksOf,
   onPreferences,
   PAPERS,
   paperOf,
   prefer,
   type Preferences,
   preferences,
+  rescue,
   SIZES,
   THEMES,
+  withoutTheme,
 } from "./preferences";
+import { ThemeEditor } from "./ThemeEditor";
+import { copyOf, type OwnTheme } from "./themes";
 
 export const usePreferences = () => useSyncExternalStore(onPreferences, preferences);
 
@@ -19,13 +24,14 @@ export const usePreferences = () => useSyncExternalStore(onPreferences, preferen
 export function PreferencesButton() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const now = usePreferences();
   const close = () => {
     setOpen(false);
     // The browser only goes back to what had the keyboard, and not every system gives it to what's clicked.
     button.current?.focus();
   };
   return (
-    <div className="bar">
+    <div className="bar" style={rescue(now)}>
       <button ref={button} className="small" onClick={() => setOpen(true)}>
         Preferences
       </button>
@@ -37,6 +43,11 @@ export function PreferencesButton() {
 function PreferencesDialog({ onClose }: { onClose: () => void }) {
   const now = usePreferences();
   const [trouble, setTrouble] = useState<unknown>(null);
+  /** The theme that's edited, as it was before. */
+  const [before, setBefore] = useState<OwnTheme | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const own = now.own.find(({ id }) => id === now.theme);
+  const nameOf = (theme: OwnTheme) => theme.name.trim() || "Unnamed theme";
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     // The browser keeps the keyboard inside, and closes it with Escape.
@@ -46,8 +57,25 @@ function PreferencesDialog({ onClose }: { onClose: () => void }) {
   }, []);
   const choose = (change: Partial<Preferences>) => {
     setTrouble(null);
+    setDeleting(false);
     try {
       prefer(change);
+    } catch (error) {
+      setTrouble(error);
+    }
+  };
+  const edit = (theme: OwnTheme) => {
+    setBefore(theme);
+    // From its beginning, as the dialog may be scrolled down.
+    dialog.current?.scrollTo(0, 0);
+  };
+  const clone = () => {
+    const builtIn = THEMES.find(({ value }) => value === now.theme);
+    try {
+      if (!own && !builtIn) throw new Error("This theme isn't there anymore");
+      const copy = own ? copyOf(nameOf(own), own, now.own) : copyOf(builtIn!.label, looksOf(builtIn!.value), now.own);
+      choose({ own: [...now.own, copy], theme: copy.id });
+      edit(copy);
     } catch (error) {
       setTrouble(error);
     }
@@ -64,24 +92,63 @@ function PreferencesDialog({ onClose }: { onClose: () => void }) {
     >
       <div className="panel">
         <header className="top">
-          <h2 id="preferences-title">Preferences</h2>
+          <h2 id="preferences-title">{before ? "Edit a theme" : "Preferences"}</h2>
           <button onClick={() => dialog.current?.close()}>Done</button>
         </header>
-        <p className="quiet">They count at once, for this computer only.</p>
+        <p className="quiet">Changes count at once, for this computer only.</p>
         {trouble !== null && (
           <Trouble error={trouble}>
             <span>It counts until the app is closed.</span>
           </Trouble>
         )}
-        <div className="groups">
-          <Radio label="Theme" value={now.theme} options={THEMES} onChange={(theme) => choose({ theme })} />
-          <div className="groups stacked">
-            <Radio label="Font" value={now.font} options={FONTS} onChange={(font) => choose({ font })} />
-            <Radio label="Size of the text" value={now.size} options={SIZES} onChange={(size) => choose({ size })} />
-            <Radio label="Paper to print on" value={paperOf(now)} options={PAPERS} onChange={(paper) => choose({ paper })} />
-          </div>
-        </div>
-        <button onClick={() => choose(DEFAULTS)}>Back to how it was at first</button>
+        {before && own ? (
+          <ThemeEditor
+            theme={own}
+            before={before}
+            rescued={rescue(now) !== undefined}
+            onChange={(theme) => choose({ own: now.own.map((one) => (one.id === theme.id ? theme : one)) })}
+            onBack={() => setBefore(null)}
+          />
+        ) : (
+          <>
+            <div className="groups">
+              <div>
+                <Radio
+                  label="Theme"
+                  value={now.theme}
+                  options={[...THEMES, ...now.own.map((one) => ({ value: one.id, label: nameOf(one), hint: "Your own" }))]}
+                  onChange={(theme) => choose({ theme })}
+                />
+                {deleting && own ? (
+                  <div className="theme-tools" role="alert">
+                    <p>Delete “{nameOf(own)}” for good?</p>
+                    <div className="row">
+                      <button className="danger" onClick={() => choose(withoutTheme(now, own.id))}>
+                        Delete the theme
+                      </button>
+                      <button autoFocus onClick={() => setDeleting(false)}>
+                        Keep it
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="row theme-tools">
+                    <button onClick={clone}>Clone this theme</button>
+                    {own && <button onClick={() => edit(own)}>Edit</button>}
+                    {own && <button onClick={() => setDeleting(true)}>Delete</button>}
+                  </div>
+                )}
+              </div>
+              <div className="groups stacked">
+                <Radio label="Font" value={now.font} options={FONTS} onChange={(font) => choose({ font })} />
+                {own && own.font !== null && <p className="quiet">The theme has its own font, so this one counts in the others.</p>}
+                <Radio label="Size of the text" value={now.size} options={SIZES} onChange={(size) => choose({ size })} />
+                <Radio label="Paper to print on" value={paperOf(now)} options={PAPERS} onChange={(paper) => choose({ paper })} />
+              </div>
+            </div>
+            <button onClick={() => choose({ ...DEFAULTS, own: now.own })}>Back to how it was at first</button>
+          </>
+        )}
       </div>
     </dialog>
   );

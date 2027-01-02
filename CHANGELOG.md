@@ -3,6 +3,14 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2027-01-01
+
+### Added
+
+- **A theme editor** in the preferences. Any theme can be cloned, and the copies can be named, changed, cloned again and deleted. Without the theme that's shown, the app goes back to
+  *Like the system*.
+- A theme of one's own has twelve colors, the picture or none, and a font if wanted: one of the app's or any that's installed. The editor names colors that are hard to read together, and stays readable itself.
+
 ## [0.11.0] - 2027-01-01
 
 ### Added

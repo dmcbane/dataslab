@@ -29,3 +29,6 @@ bundled WebKit looks for its helpers from there.
 
 **Follow-up.** To use a build without a desktop: Xvfb for the screen, `xdotool` for the mouse, `xwd` for pictures, and `dbus-run-session`. Take the AppImage from a trial, as one built here
 has the same libraries as this computer and hides the mistake.
+
+**It can be much worse than nothing opening.** Where `/usr/bin/open` is another name of `xdg-open`, the two called each other without end in those surroundings. A test of the unfixed AppImage left
+34,000 processes behind within an hour, until nothing could be started anymore ("Cannot fork"). After trying a viewer by hand, look at what's still running.

@@ -4,6 +4,7 @@
 mod appimage;
 mod pages;
 
+use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
@@ -583,6 +584,22 @@ fn print_sheet(desk: State<'_, Desk>, id: i64, paper: Paper, texts: bool) -> Ans
     Ok(missing)
 }
 
+/// The names of the fonts on this computer, for the themes.
+#[tauri::command(async)]
+fn fonts() -> Vec<String> {
+    let mut all = fontdb::Database::new();
+    all.load_system_fonts();
+    // By the English name, which comes first and which style sheets know on every system.
+    let names: BTreeSet<&str> = (all.faces())
+        .filter_map(|face| Some(face.families.first()?.0.as_str()))
+        // macOS hides those with a dot.
+        .filter(|name| !name.trim().is_empty() && !name.starts_with('.'))
+        .collect();
+    let mut names: Vec<String> = names.into_iter().map(str::to_owned).collect();
+    names.sort_by_key(|name| name.to_lowercase());
+    names
+}
+
 /// Where a dialog for a new file starts. On Linux it would be the folder that the program runs in, and that of an
 /// AppImage can't be written to. On other systems, the dialogs remember the last folder.
 #[tauri::command(async)]
@@ -639,6 +656,7 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             save_sheet,
             print_sheet,
             suggested,
+            fonts,
             delete_character,
             random_choices,
             read_sheet,

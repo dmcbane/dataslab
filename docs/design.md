@@ -104,6 +104,12 @@ Theme, font, size of the text and paper belong to the person at the computer. So
 
 - **The last three campaigns** are kept the same way, by name and path. A file that was moved stays in the list until it's taken off or pushed out.
 - **Like the system is the default.** The other themes only replace the colors in `style.css`.
+- **Themes of one's own** are complete copies, so a later version of the built-in one doesn't change them. Cloning asks the browser for the colors, so they're only in `style.css`.
+  `themes.ts` sets them as styles of the page. Dark or light follows from the color of the panels.
+- **What's directly on the picture is always light**, as the picture is dark. In an own theme with light panels, the accent is lightened there until it can be read. Without the picture, its
+  colors count everywhere.
+- **Colors that are hard to read are named, not refused.** The built-in themes have to pass the same check in the tests.
+- **The preferences stay usable in every theme.** If its colors would hide them, they and their button have those of the dark theme. They never have an installed font, which could be one of pictures.
 - **Tests read the colors from `style.css`.** They check the contrast of every theme, and simulate color blindness to check that good and bad stay apart in the themes made for it.
 - **The layout uses container queries, not media queries.** In media queries, `rem` ignores the chosen size of the text.
 - **What can't be saved still counts** until the app is closed, and the app says that it wasn't saved. What can't be read is said too, and the app starts without it.

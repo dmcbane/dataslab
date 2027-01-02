@@ -972,7 +972,100 @@ const scenarios = {
     await page.click("Preferences");
     await page.click("Back to how it was at first");
     await page.click("Done");
+    await page.until("the dialog to be gone", () => !document.querySelector("dialog"));
     assert.deepEqual(await looks(), first);
+  },
+
+  async "a theme of one's own"() {
+    const style = (of, what) => page.evaluate((o, w) => getComputedStyle(document.querySelector(o))[w], of, what);
+    const themes = () => page.evaluate(() => [...document.querySelectorAll("dialog fieldset")].find((f) => f.querySelector("legend").textContent === "Theme").innerText);
+    const theme = () => page.evaluate(() => JSON.parse(localStorage.getItem("dataslab-preferences")).theme);
+    await page.click("Preferences");
+    await page.click("Back to how it was at first");
+    await page.tick("Light");
+    const light = await style("main .panel", "backgroundColor");
+    await page.click("Clone this theme");
+    await page.until("the editor", () => document.querySelector("dialog h2").textContent === "Edit a theme");
+    // A copy looks the same until it's changed.
+    assert.deepEqual([await page.valueOf("Name of the theme"), await style("main .panel", "backgroundColor")], ["Light (copy)", light]);
+    await shot("40-theme-editor");
+    await page.fill("Name of the theme", "Mars");
+    await page.fill("Panels", "#ffe8dc");
+    await page.fill("Buttons and links", "#8a1f00");
+    await page.until("the new colour", () => getComputedStyle(document.querySelector("main .panel")).backgroundColor === "rgb(255, 232, 220)");
+    assert.equal(await page.evaluate(() => document.querySelector("dialog .warning")), null);
+    await page.fill("Text", "#ddccbb");
+    await page.text("Text on panels: contrast 1.");
+    // Whatever the theme looks like, it can be changed back.
+    await page.text("has the colors of the dark theme");
+    const readable = ["rgb(17, 34, 45)", "rgb(228, 236, 232)"];
+    for (const of of ["dialog .panel", ".bar > button"]) {
+      assert.deepEqual([await style(of, "backgroundColor"), await style(of, "color")], readable, of);
+    }
+    assert.equal(await style("main .panel", "color"), "rgb(221, 204, 187)");
+    await shot("41-theme-hard-to-read");
+    await page.fill("Text", "#331100");
+    await page.select("Font", "Monospace");
+    await page.until("the font", () => getComputedStyle(document.documentElement).fontFamily.includes("monospace"));
+    // One of the computer's, whichever it has.
+    const font = await page.evaluate(() => [...document.querySelectorAll("dialog select optgroup option")][0].textContent);
+    await page.select("Font", font);
+    await page.until("that font", (f) => getComputedStyle(document.documentElement).fontFamily.includes(f), font);
+    assert.equal(await style("dialog .panel", "backgroundColor"), "rgb(255, 232, 220)");
+    // It may be one of pictures. So there's only a sample of it here.
+    assert.ok((await style("dialog .sample", "fontFamily")).includes(font));
+    for (const of of ["dialog select", ".bar > button"]) assert.ok(!(await style(of, "fontFamily")).includes(font), of);
+    await page.tick("With the picture behind it");
+    await page.until("no picture", () => getComputedStyle(document.body, "::before").content === "none");
+    await shot("42-theme-mars");
+    await page.click("Back to the preferences");
+    assert.match(await themes(), /Mars\s+Your own/);
+    await page.text("The theme has its own font");
+
+    // It's there the next time.
+    await page.send("Page.navigate", { url });
+    await page.text("New character");
+    assert.equal(await style("main .panel", "backgroundColor"), "rgb(255, 232, 220)");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), "light");
+
+    // A copy of a copy changes alone, and a change can be undone.
+    await page.click("Preferences");
+    await page.click("Clone this theme");
+    assert.equal(await page.valueOf("Name of the theme"), "Mars (copy)");
+    await page.fill("Panels", "#000000");
+    await page.until("the new colour", () => getComputedStyle(document.querySelector("main .panel")).backgroundColor === "rgb(0, 0, 0)");
+    await page.click("Undo changes");
+    await page.until("the old colour", () => getComputedStyle(document.querySelector("main .panel")).backgroundColor === "rgb(255, 232, 220)");
+    for (const width of [420, 1000]) {
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+      assert.ok(await page.evaluate(() => document.querySelector("dialog .panel").scrollWidth <= document.querySelector("dialog .panel").clientWidth), `${width}`);
+      if (width === 420) await shot("43-theme-editor-narrow");
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    await page.click("Back to the preferences");
+
+    // Without the theme that's shown, it's the default again.
+    await page.click("Delete");
+    await page.click("Keep it");
+    await page.click("Delete");
+    await shot("44-theme-delete");
+    await page.click("Delete the theme");
+    await page.until("the default", () => document.documentElement.dataset.theme === "system");
+    assert.equal(await theme(), "system");
+    assert.doesNotMatch(await themes(), /Mars \(copy\)/);
+    assert.match(await themes(), /Mars/);
+    assert.equal(await page.evaluate(() => document.documentElement.getAttribute("style") || ""), "");
+    // Going back to how it was keeps what somebody made.
+    await page.click("Back to how it was at first");
+    assert.match(await themes(), /Mars/);
+    await page.tick("Mars");
+    await page.click("Edit");
+    await page.click("Back to the preferences");
+    await page.click("Delete");
+    await page.click("Delete the theme");
+    await page.until("no theme of one's own", () => !document.querySelector("dialog").innerText.includes("Your own"));
+    await page.click("Done");
+    await page.until("the dialog to be gone", () => !document.querySelector("dialog"));
   },
 
   async "recent campaigns and a new name"() {

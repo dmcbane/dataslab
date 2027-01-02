@@ -17,7 +17,7 @@ sibling, and is a companion project to [personafix](https://github.com/dmcbane/p
 - **Explain its numbers**: every total shows what it is made of
 - **Warn instead of forbid**: the GM can allow anything, with a note of why
 - **Print a sheet**, or write one as Markdown for an Obsidian vault
-- **Suit your eyes**: light, dark and high contrast, themes for color blindness, a font for people with dyslexia, and four sizes of text
+- **Suit your eyes**: light, dark and high contrast, themes for color blindness, a theme editor, a font for people with dyslexia, and four sizes of text
 
 Ships, factions and GM tools aren't part of the first version.
 

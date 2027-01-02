@@ -132,7 +132,8 @@ body::before {
     url("./images/cockpit.webp") var(--from-left) center / cover;
 }
 
-:root[data-theme="contrast"] body::before {
+:root[data-theme="contrast"] body::before,
+:root[data-picture="none"] body::before {
   content: none;
 }
 
@@ -236,6 +237,10 @@ main.start + footer {
 .start .choices > p,
 footer {
   text-shadow: 0 1px 4px rgb(0 0 0 / 0.9);
+}
+
+:root[data-picture="none"] :is(.start h1, .start .choices > p, footer) {
+  text-shadow: none;
 }
 
 .slab {
@@ -469,6 +474,13 @@ button.random {
   margin: 0 auto;
   padding: 0.5rem 1rem 0;
   max-width: 78rem;
+  /* Again, as it can have other colours than the page: see rescue() in preferences.ts. */
+  color: var(--ink);
+}
+
+/* It may be a font of pictures, and this is the way to another one. */
+:root[data-font="installed"] .bar {
+  font-family: system-ui, sans-serif;
 }
 
 .bar + main,
@@ -503,6 +515,33 @@ dialog.preferences .panel > button {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   align-items: start;
   gap: 1.25rem;
+}
+
+.theme-tools {
+  margin-top: 0.75rem;
+}
+
+.colours {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.5rem 1.25rem;
+}
+
+.colour {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) 6.5rem;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.colour input[type="color"] {
+  width: 100%;
+  height: 2.25rem;
+  padding: 0.125rem;
+}
+
+.colour input[aria-invalid="true"] {
+  border-color: var(--bad);
 }
 
 .groups.stacked {

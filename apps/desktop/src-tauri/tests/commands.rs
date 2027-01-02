@@ -370,6 +370,25 @@ fn a_campaign_gets_another_name() {
 }
 
 #[test]
+fn the_fonts_of_the_computer_are_listed_once() {
+    let fonts = Desk::new().ok("fonts", json!({}));
+    let names: Vec<&str> = (fonts.as_array().unwrap().iter())
+        .map(|name| name.as_str().unwrap())
+        .collect();
+    assert!(!names.is_empty(), "this computer has no fonts");
+    let lower: Vec<String> = names.iter().map(|name| name.to_lowercase()).collect();
+    assert!(lower.is_sorted(), "{names:?}");
+    let once: std::collections::BTreeSet<_> = names.iter().collect();
+    assert_eq!(once.len(), names.len());
+    // macOS hides those from people.
+    assert!(
+        names
+            .iter()
+            .all(|name| !name.is_empty() && !name.starts_with('.'))
+    );
+}
+
+#[test]
 fn files_get_their_extension() {
     for (given, made) in [
         ("plain", "plain.slab"),

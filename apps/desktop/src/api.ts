@@ -53,6 +53,9 @@ export const readSheet = (path: string) => invoke<Import>("read_sheet", { path }
 export const readLink = (link: string) => invoke<Import>("read_link", { link });
 export const checkImport = (start: Start, claims: Claim[]) => invoke<Checked>("check_import", { start, claims });
 
+/** The names of those that are installed. */
+export const fonts = () => invoke<string[]>("fonts");
+
 /** Without a step, everything is chosen. */
 export const randomChoices = (creation: Creation, step: Step | null) =>
   invoke<Creation>("random_choices", { creation, step });
