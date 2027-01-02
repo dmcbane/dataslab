@@ -1,4 +1,4 @@
-.PHONY: help screens run app test test-app types lint fmt check-wasm check-content check-book sheets test-sheets show-sheets
+.PHONY: help screens run app installers test test-app types lint fmt check-wasm check-content check-book sheets test-sheets show-sheets
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-14s %s\n", $$1, $$2}'
@@ -16,7 +16,13 @@ run: apps/desktop/node_modules ## Start the app for development
 app: apps/desktop/node_modules ## Build the app: target/release/dataslab
 	cd apps/desktop && npm run tauri build -- --no-bundle
 
+ARGS ?=
+installers: apps/desktop/node_modules ## Build the installers for this system: target/release/bundle
+	node tools/release.mjs licences target/licences
+	cd apps/desktop && npm run tauri build -- --config src-tauri/tauri.installers.conf.json $(ARGS)
+
 test: screens ## Run the tests
+	node --test "tools/*.test.mjs"
 	cd apps/desktop && npm test
 	cargo test --workspace
 

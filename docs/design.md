@@ -108,6 +108,18 @@ Theme, font, size of the text and paper belong to the person at the computer. So
 - **What can't be saved still counts** until the app is closed, and the app says that it wasn't saved. What can't be read is said too, and the app starts without it.
 - The app is in English only, so there's no choice of language.
 
+## Releases
+
+1. Raise the version in `Cargo.toml` and write its part of the changelog.
+2. Start the workflow *Release* by hand. It builds, tests, installs and starts the app on all three systems, and makes no release. Look at the pictures it took.
+3. Push the tag, such as `v0.9.0`. That does the same again and makes a **draft** with the installers, their checksums and the changelog. Somebody looks at it and publishes it.
+
+- **Only the last job can write** to the repository, and it runs no code of the libraries.
+- **Linux is built on the oldest Ubuntu there is**, as a program doesn't start on systems older than its own.
+- **Macs get a signature without a certificate.** With none at all, macOS calls the app damaged and offers no way to open it.
+- **macOS 14.5** is the first that surely knows the CSS function `light-dark()`.
+- **The licences are collected by `tools/release.mjs`** when the installers are built. A library without one stops the build.
+
 ## Rules that shape the model
 
 Checked against the Revised rulebook. These are the places where a simple model would go wrong.
@@ -230,7 +242,7 @@ unusable, so content comes early here.
 | 8 | **Preferences.** Themes, fonts, text sizes and paper | Every screen can be read in every theme, and fits at the largest size |
 | 9 | **Installers** for Linux, Windows and macOS, with the licences of the fonts and the content | Somebody without Rust or Node can install the app |
 
-**So far:** steps 1 to 8 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
+**So far:** steps 1 to 9 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
 Vehicles, drones and services aren't part of it, as version 1 is about characters.
 
 Not tracked: experience points, as groups award them in different ways (the app only shows how many the next level takes), dates, the rounds since somebody went down,

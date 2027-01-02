@@ -3,6 +3,18 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2027-01-01
+
+### Added
+
+- **Installers** for Linux (AppImage, deb and rpm), Windows and macOS (14.5 or newer, for Apple's processors and Intel's). They aren't signed, so Windows and macOS warn
+  when the app is opened for the first time. The [README](https://github.com/dmcbane/dataslab#install) says what to do then.
+- They come with the licences of the game content, the pictures, the fonts and every library in the app.
+
+### Changed
+
+- The program is a quarter smaller.
+
 ## [0.8.1] - 2027-01-01
 
 ### Fixed

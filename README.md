@@ -6,8 +6,7 @@ A character manager for *Stars Without Number: Revised Edition*. It's named afte
 sibling, and is a companion project to [personafix](https://github.com/dmcbane/personafix), which does the same for Shadowrun.
 
 > **Status: early development.** The app makes characters of every class, imports them from other tools, levels them up, tracks them during play, keeps them in campaign files, and puts them on paper or into notes.
-> The plan is in [docs/design.md](docs/design.md), and how unclear rules are read is in [docs/rulings.md](docs/rulings.md). There are no downloads yet,
-> so you have to build it yourself.
+> The plan is in [docs/design.md](docs/design.md), and how unclear rules are read is in [docs/rulings.md](docs/rulings.md).
 
 ## What it will do
 
@@ -21,6 +20,25 @@ sibling, and is a companion project to [personafix](https://github.com/dmcbane/p
 - **Suit your eyes**: light, dark and high contrast, themes for color blindness, a font for people with dyslexia, and four sizes of text
 
 Ships, factions and GM tools aren't part of the first version.
+
+## Install
+
+The installers are on the [releases page](https://github.com/dmcbane/dataslab/releases):
+
+| System | File |
+|---|---|
+| Windows | `Dataslab_…_x64-setup.exe` |
+| macOS 14.5 or newer | `Dataslab_…_universal.dmg` |
+| Debian, Ubuntu and Mint | `Dataslab_…_amd64.deb` |
+| Fedora and openSUSE | `Dataslab-….x86_64.rpm` |
+| Other Linux | `Dataslab_…_amd64.AppImage`. Allow it to be executed, then start it |
+
+They aren't signed, as that costs money every year. So the system warns the first time:
+
+- **Windows:** choose *More info*, then *Run anyway*.
+- **macOS:** try to open it once. Then go to *System Settings*, *Privacy & Security*, and choose *Open Anyway*.
+
+`SHA256SUMS.txt` has the checksums, to see whether a download is complete.
 
 ## Rules content
 
@@ -36,6 +54,7 @@ Needs [Rust](https://rustup.rs/), [Node](https://nodejs.org/) 22 or newer, and [
 ```sh
 make app    # Build the app: target/release/dataslab
 make run    # Start it for development
+make installers  # Build the installers for your system: target/release/bundle
 make test   # Run the tests
 make lint   # Clippy and formatting
 make help   # Show all commands
