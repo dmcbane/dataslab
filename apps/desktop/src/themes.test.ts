@@ -84,18 +84,38 @@ test("a light theme without the picture is light everywhere", () => {
 });
 
 test("colours that are hard to read are named", () => {
-  assert.deepEqual(problemsOf(night), []);
-  assert.deepEqual(problemsOf(day), []);
-  const [problem, behind, ...more] = problemsOf({ ...night, quiet: "#33444d" });
+  assert.deepEqual(problemsOf(own(1, "Mine")), []);
+  assert.deepEqual(problemsOf(own(1, "Mine", day)), []);
+  const [problem, behind, ...more] = problemsOf(own(1, "Mine", { ...night, quiet: "#33444d" }, false));
   assert.deepEqual(more, []);
   assert.match(behind!, /^Less important text on the background: /);
   assert.match(problem!, /^Less important text on panels: contrast 1\.\d, better 4\.5 or more$/);
   // Headings are directly on it when there's no picture.
-  assert.match(problemsOf({ ...night, ground: night.ink }).join("\n"), /^Text on the background: /m);
+  assert.match(problemsOf(own(1, "Mine", { ...night, ground: night.ink }, false)).join("\n"), /^Text on the background: /m);
   // In words that make sense for each of them.
-  const all = problemsOf(Object.fromEntries(COLOURS.map(({ value }) => [value, "#808080"])) as Colours).join("\n");
+  const all = problemsOf(own(1, "Mine", Object.fromEntries(COLOURS.map(({ value }) => [value, "#808080"])) as Colours)).join("\n");
   assert.match(all, /^Text of warnings: /m);
   assert.match(all, /^Text on buttons: /m);
+});
+
+test("nothing is said about a background that's behind the picture", () => {
+  for (const colours of [night, day]) {
+    const same = { ...colours, ground: colours.ink };
+    const about = (picture: boolean) => problemsOf(own(1, "Mine", same, picture)).filter((one) => one.includes("text on the background") || one.startsWith("Text on the background"));
+    assert.deepEqual(about(true), []);
+    assert.equal(about(false).length, 2);
+  }
+  // Bars have it too, and those are in the panels.
+  for (const picture of [true, false]) {
+    assert.match(problemsOf(own(1, "Mine", { ...night, ground: night.accent }, picture)).join("\n"), /^Filled part of bars: /m);
+  }
+});
+
+test("a theme is dark if its text is lighter than its panels, as the system draws some fields itself", () => {
+  const scheme = (panel: string, ink: string) => propertiesOf(own(1, "Mine", { ...night, panel, ink }), night)["--panels"];
+  assert.equal(scheme("#767676", "#ffffff"), "dark");
+  assert.equal(scheme("#808080", "#ffffff"), "dark");
+  assert.equal(scheme("#757575", "#000000"), "light");
 });
 
 test("with some colours, the preferences couldn't be used to change them back", () => {

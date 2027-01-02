@@ -59,8 +59,8 @@ export const PAIRS: [Colour, Colour, number, string][] = [
   ["ink", "ground", 4.5, "Text on the background"],
   ["quiet", "ground", 4.5, "Less important text on the background"],
   ["edge", "panel", 3, "Edges of buttons and fields"],
-  ["accent", "ground", 3, "Links on the background"],
-  ["bad", "ground", 3, "Warnings on the background"],
+  ["accent", "ground", 3, "Filled part of bars"],
+  ["bad", "ground", 3, "Filled part of bars that warn"],
 ];
 
 export const isHex = (text: unknown): text is string => typeof text === "string" && /^#[0-9a-f]{6}$/i.test(text);
@@ -99,7 +99,8 @@ export function parseOwn(kept: unknown, otherwise: Colours): OwnTheme[] {
 
 /** The styles of an own theme, for the whole page. `night` has the colours of the built-in dark theme. */
 export function propertiesOf({ colours, picture }: OwnTheme, night: Colours): Record<string, string> {
-  const scheme = luminance(colours.panel) > 0.18 ? "light" : "dark";
+  // Some systems draw some fields themselves, light or dark, with the text of the theme on them.
+  const scheme = luminance(colours.ink) > luminance(colours.panel) ? "dark" : "light";
   // The picture is dark. So what's directly on it can't have the colours of a light theme.
   const onPicture: Colours =
     scheme === "dark" ? colours : { ...night, accent: lighten(colours.accent, [night.ground, night["on-accent"]], 4.5) };
@@ -111,8 +112,10 @@ export function propertiesOf({ colours, picture }: OwnTheme, night: Colours): Re
 }
 
 /** What's hard to read. It's allowed, as everybody sees differently. */
-export function problemsOf(colours: Colours): string[] {
+export function problemsOf({ colours, picture }: Pick<Look, "colours" | "picture">): string[] {
   return PAIRS.flatMap(([ink, ground, wanted, what]) => {
+    // Text is only directly on the background when the picture isn't. Bars have it in the panels too.
+    if (picture && ground === "ground" && (ink === "ink" || ink === "quiet")) return [];
     const found = contrast(colours[ink], colours[ground]);
     if (found >= wanted) return [];
     // Rounded down, so it never says that it has what it needs.

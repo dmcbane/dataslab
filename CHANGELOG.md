@@ -3,6 +3,13 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.1] - 2027-01-01
+
+### Fixed
+
+- In themes of one's own with medium panels, drop-downs could have light text on a light ground on Linux.
+- The theme editor no longer warns about text on the background when the picture covers it, and says what bars are.
+
 ## [0.12.0] - 2027-01-01
 
 ### Added

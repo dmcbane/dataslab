@@ -14,7 +14,7 @@ export function ThemeEditor(props: {
   onBack: () => void;
 }) {
   const { theme, before, onChange } = props;
-  const problems = problemsOf(theme.colours);
+  const problems = problemsOf(theme);
   const changed = JSON.stringify(theme) !== JSON.stringify(before);
   return (
     <>

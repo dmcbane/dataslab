@@ -105,7 +105,7 @@ Theme, font, size of the text and paper belong to the person at the computer. So
 - **The last three campaigns** are kept the same way, by name and path. A file that was moved stays in the list until it's taken off or pushed out.
 - **Like the system is the default.** The other themes only replace the colors in `style.css`.
 - **Themes of one's own** are complete copies, so a later version of the built-in one doesn't change them. Cloning asks the browser for the colors, so they're only in `style.css`.
-  `themes.ts` sets them as styles of the page. Dark or light follows from the color of the panels.
+  `themes.ts` sets them as styles of the page. It counts as dark if the text is lighter than the panels.
 - **What's directly on the picture is always light**, as the picture is dark. In an own theme with light panels, the accent is lightened there until it can be read. Without the picture, its
   colors count everywhere.
 - **Colors that are hard to read are named, not refused.** The built-in themes have to pass the same check in the tests.
