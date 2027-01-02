@@ -12,3 +12,6 @@
 **Fix.** The tests take the address of their system and a file of 1 GiB, and the workflow only collects files named after the app.
 
 **Follow-up.** Always start the workflow by hand before a tag, and look at the pictures it takes of the running app.
+
+**And again.** The second trial was green, but the pictures from Linux were black. The app ran and had drawn nothing yet. The check now waits until there's something on the
+screen, and fails if nothing comes. So "it's still running" says little: look at the pictures.

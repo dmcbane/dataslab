@@ -27,6 +27,21 @@ start() {
   local app=$!
   sleep 20
   picture "$shots/$name.png"
+  # There's nothing else on this screen, so it's black until the app draws its window.
+  if [ "$system" = linux ]; then
+    for _ in $(seq 20); do
+      colours=$(identify -format %k "$shots/$name.png")
+      echo "$name: $colours colours"
+      if [ "$colours" -gt 1000 ]; then break; fi
+      sleep 5
+      picture "$shots/$name.png"
+    done
+    if [ "$colours" -le 1000 ]; then
+      cat "$shots/$name.log"
+      echo "$name drew nothing"
+      exit 1
+    fi
+  fi
   cat "$shots/$name.log"
   if ! kill -0 $app; then
     echo "$name didn't keep running"
@@ -43,10 +58,10 @@ case $system in
     sleep 2
     sudo apt-get install -y "./$(ls "$installers"/*.deb)"
     test -s /usr/lib/Dataslab/licences/Libraries.txt
-    start deb dataslab
+    start deb dbus-run-session -- dataslab
     image=$(ls "$PWD/$installers"/*.AppImage)
     chmod +x "$image"
-    start appimage env APPIMAGE_EXTRACT_AND_RUN=1 "$image"
+    start appimage dbus-run-session -- env APPIMAGE_EXTRACT_AND_RUN=1 "$image"
     ;;
   macos)
     volume=$(hdiutil attach -nobrowse "$installers"/*.dmg | grep -o '/Volumes/.*')
