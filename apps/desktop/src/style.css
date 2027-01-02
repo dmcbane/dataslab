@@ -38,7 +38,12 @@
   --bad-ground: light-dark(#fbe9e0, #3a221a);
   --good: light-dark(#2a6a3c, #86c997);
   --allowed: light-dark(#6a4d99, #c0a6ea);
-  font: 16px/1.5 system-ui, sans-serif;
+  /* The one that's set in the system. WebKit on Linux doesn't know system-ui, and would take any without serifs. */
+  font: menu;
+  font-size: 16px;
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1.5;
   color: var(--ink);
   background: var(--ground);
 }
@@ -480,7 +485,11 @@ button.random {
 
 /* It may be a font of pictures, and this is the way to another one. */
 :root[data-font="installed"] .bar {
-  font-family: system-ui, sans-serif;
+  font: menu;
+  font-size: 1rem;
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1.5;
 }
 
 .bar + main,

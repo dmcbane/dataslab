@@ -1005,9 +1005,25 @@ const scenarios = {
     assert.equal(await style("main .panel", "color"), "rgb(221, 204, 187)");
     await shot("41-theme-hard-to-read");
     await page.fill("Text", "#331100");
+    // The system's, whichever font is in the preferences.
+    const system = await page.evaluate(() => {
+      const probe = document.createElement("p");
+      probe.style.font = "menu";
+      document.body.append(probe);
+      const family = getComputedStyle(probe).fontFamily;
+      probe.remove();
+      return family;
+    });
+    await page.click("Back to the preferences");
+    await page.tick("OpenDyslexic");
+    await page.until("the font", () => getComputedStyle(document.documentElement).fontFamily.includes("OpenDyslexic"));
+    await page.click("Edit");
+    await page.select("Font", "The system font");
+    await page.until("the system font", (f) => getComputedStyle(document.documentElement).fontFamily === f, system);
     await page.select("Font", "Monospace");
     await page.until("the font", () => getComputedStyle(document.documentElement).fontFamily.includes("monospace"));
     // One of the computer's, whichever it has.
+    await page.until("the list of fonts", () => document.querySelector("dialog select optgroup option") !== null);
     const font = await page.evaluate(() => [...document.querySelectorAll("dialog select optgroup option")][0].textContent);
     await page.select("Font", font);
     await page.until("that font", (f) => getComputedStyle(document.documentElement).fontFamily.includes(f), font);

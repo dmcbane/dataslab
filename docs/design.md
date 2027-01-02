@@ -109,6 +109,7 @@ Theme, font, size of the text and paper belong to the person at the computer. So
 - **What's directly on the picture is always light**, as the picture is dark. In an own theme with light panels, the accent is lightened there until it can be read. Without the picture, its
   colors count everywhere.
 - **Colors that are hard to read are named, not refused.** The built-in themes have to pass the same check in the tests.
+- **The system font is `font: menu`** in `style.css`. WebKit on Linux doesn't know the name `system-ui`, and takes any font without serifs for it.
 - **The preferences stay usable in every theme.** If its colors would hide them, they and their button have those of the dark theme. They never have an installed font, which could be one of pictures.
 - **Tests read the colors from `style.css`.** They check the contrast of every theme, and simulate color blindness to check that good and bad stay apart in the themes made for it.
 - **The layout uses container queries, not media queries.** In media queries, `rem` ignores the chosen size of the text.

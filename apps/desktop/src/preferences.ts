@@ -41,7 +41,7 @@ export const THEMES: Choices<BuiltIn> = [
   { value: "blue-yellow", label: "No blue and yellow", hint: "For tritanopia" },
 ];
 export const FONTS: Choices<Font> = [
-  { value: "system", label: "The system's" },
+  { value: "system", label: "The system font", hint: "The one that's set on this computer" },
   { value: "mono", label: "Monospace" },
   { value: "dyslexic", label: "OpenDyslexic", hint: "Made for people with dyslexia" },
 ];

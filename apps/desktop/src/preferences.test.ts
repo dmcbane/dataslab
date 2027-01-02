@@ -139,6 +139,15 @@ test("colours with a meaning differ for those the theme is for", () => {
   }
 });
 
+test("the system font is the one that's set in the system", () => {
+  // WebKit on Linux doesn't know the name system-ui, and would take any font without serifs.
+  for (const rule of [":root {", ':root[data-font="installed"] .bar {']) {
+    const from = css.indexOf(`\n${rule}`);
+    assert.ok(from >= 0, rule);
+    assert.match(css.slice(from, css.indexOf("\n}", from)), /\n  font: menu;\n/, rule);
+  }
+});
+
 test("every font and size has its styles", () => {
   for (const { value } of FONTS) if (value !== DEFAULTS.font) assert.ok(css.includes(`:root[data-font="${value}"] {`), value);
   for (const { value } of SIZES) if (value !== DEFAULTS.size) assert.ok(css.includes(`:root[data-size="${value}"] {`), value);
