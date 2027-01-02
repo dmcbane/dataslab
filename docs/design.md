@@ -20,7 +20,9 @@ Status: **draft for review**, 2027-01-01, fifth version. Steps 1 to 7 are done. 
 
 **Later, maybe:** ships, factions, GM tools, and the deluxe edition's extra chapters (transhumans, space magic, true AIs).
 
-**Not planned:** a hub, plugins, translations, a phone app. Personafix has or plans these; Dataslab should earn them first.
+**Planned for later:** [translations](#translations), like those in personafix.
+
+**Not planned:** a hub, plugins, a phone app. Personafix has or plans these; Dataslab should earn them first.
 
 ## Architecture
 
@@ -114,7 +116,7 @@ Theme, font, size of the text and paper belong to the person at the computer. So
 - **Tests read the colors from `style.css`.** They check the contrast of every theme, and simulate color blindness to check that good and bad stay apart in the themes made for it.
 - **The layout uses container queries, not media queries.** In media queries, `rem` ignores the chosen size of the text.
 - **What can't be saved still counts** until the app is closed, and the app says that it wasn't saved. What can't be read is said too, and the app starts without it.
-- The app is in English only, so there's no choice of language.
+- The app is in English only so far, so there's no choice of language. See [translations](#translations).
 
 ## Releases
 
@@ -262,6 +264,23 @@ and what drugs and powers do beyond hit points, System Strain and Effort. Dice a
 shows what the import reads. They're marked as ignored with the reason, so nobody takes them for passed. The encumbrance that Freebooter
 prints is compared too. The book decides when they disagree, since sheets contain mistakes. Committed tests use made-up characters.
 
+## Translations
+
+Not started. They should work like those in personafix, which has English, German, French, Japanese, Brazilian Portuguese and Chinese. Its
+[guide](https://github.com/dmcbane/personafix/blob/main/docs/translations.md) has the details. What to take over:
+
+- **Only what's shown is translated.** Campaign files and comparisons stay in English, so a campaign opens the same in every language.
+- **The English text in the code is the key**, and each language has JSON files for the rest. Sentences are never joined from pieces.
+- **The rules don't know the language.** They return messages with their parts, and the screens and sheets translate them.
+- **A check in `make lint` and CI** finds missing and unused texts, and a made-up language marks what can't be translated yet.
+- **The choice of language** goes into the preferences.
+
+What's different here:
+
+- **The game's texts need their own answer.** Crawford's permission is for the free edition's text as written, and doesn't mention translations. Until he's asked, only Dataslab's own texts
+  can be translated. Personafix takes translated names from Chummer's files, and there's no such source here.
+- **Fonts:** Noto Sans, which the printed sheets use, has no Japanese or Chinese, and neither has OpenDyslexic.
+
 ## Open questions
 
-None at the moment.
+- May the free edition's texts be translated? See [translations](#translations).
