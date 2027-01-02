@@ -1,12 +1,13 @@
 import { useState } from "react";
 import * as api from "./api";
 import { Radio, Trouble } from "./bits";
-import { fileName, paperFor } from "./text";
-import type { Paper } from "./types/Paper";
+import { PAPERS, paperOf, prefer } from "./preferences";
+import { usePreferences } from "./PreferencesDialog";
+import { fileName } from "./text";
 
 /** Puts the character on paper, or into a note. It's saved by now, and nothing here changes it. */
 export function Export({ id, name }: { id: number; name: string }) {
-  const [paper, setPaper] = useState<Paper>(() => paperFor(navigator.language));
+  const paper = paperOf(usePreferences());
   const [texts, setTexts] = useState(true);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ text: string; missing: string } | null>(null);
@@ -62,11 +63,14 @@ export function Export({ id, name }: { id: number; name: string }) {
         <Radio
           label="Paper"
           value={paper}
-          options={[
-            { value: "a4", label: "A4" },
-            { value: "letter", label: "Letter" },
-          ]}
-          onChange={setPaper}
+          options={PAPERS}
+          onChange={(paper) => {
+            try {
+              prefer({ paper });
+            } catch (error) {
+              setTrouble(error);
+            }
+          }}
         />
         <div className="row">
           <button disabled={busy} onClick={print}>

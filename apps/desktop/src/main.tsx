@@ -2,6 +2,7 @@ import { Component, type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { Trouble } from "./bits";
+import { loadPreferences } from "./preferences";
 import "./style.css";
 
 /** Without it, a mistake in the app would leave an empty window. */
@@ -21,6 +22,8 @@ class Guard extends Component<{ children: ReactNode }, { error: unknown }> {
     );
   }
 }
+
+loadPreferences();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

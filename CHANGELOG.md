@@ -3,6 +3,20 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2027-01-01
+
+### Added
+
+- **Preferences**, in the top right corner of every screen. They count at once, and are kept on this computer, not in the campaign files.
+  - Themes: like the system, light, dark, high contrast, and one each for people who can't tell red from green or blue from yellow.
+  - Fonts: the system's, monospace, and OpenDyslexic.
+  - Four sizes of text.
+  - The paper to print on, which is also remembered when it's chosen while printing.
+
+### Changed
+
+- The layout follows the size of the text as well as the width of the window, so large text doesn't run out of its column.
+
 ## [0.7.1] - 2027-01-01
 
 ### Fixed

@@ -1,6 +1,31 @@
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("./fonts/OpenDyslexic-Regular.otf");
+}
+
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("./fonts/OpenDyslexic-Bold.otf");
+  font-weight: 700;
+}
+
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("./fonts/OpenDyslexic-Italic.otf");
+  font-style: italic;
+}
+
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("./fonts/OpenDyslexic-Bold-Italic.otf");
+  font-weight: 700;
+  font-style: italic;
+}
+
 :root {
-  /* What's directly on the picture is always light on dark. Panels follow the system, see below. */
+  /* What's directly on the picture is always light on dark. Panels have the schemes of the theme, see below. */
   color-scheme: dark;
+  --panels: light dark;
   --ground: light-dark(#e9efe9, #0a1620);
   --panel: light-dark(#fbfdfa, #11222d);
   --ink: light-dark(#14262b, #e4ece8);
@@ -18,12 +43,82 @@
   background: var(--ground);
 }
 
+/* Themes: see preferences.ts, and its test for how far apart these colours have to be. */
+
+:root[data-theme="light"] {
+  --panels: light;
+}
+
+:root[data-theme="dark"] {
+  --panels: dark;
+}
+
+:root[data-theme="contrast"] {
+  --panels: dark;
+  --ground: #000000;
+  --panel: #000000;
+  --ink: #ffffff;
+  --quiet: #dcdcdc;
+  --line: #a0a0a0;
+  --edge: #ffffff;
+  --accent: #6fe8ff;
+  --on-accent: #000000;
+  --bad: #ffa48a;
+  --bad-ground: #330a00;
+  --good: #7dff9b;
+  --allowed: #d9c2ff;
+}
+
+/* Blue and orange instead of green and red. */
+:root[data-theme="red-green"] {
+  --panels: dark;
+  --bad: #ffa733;
+  --bad-ground: #36260f;
+  --good: #5aaeff;
+  --allowed: #f2f0e6;
+}
+
+:root[data-theme="blue-yellow"] {
+  --panels: dark;
+  --bad: #ff7f7f;
+  --bad-ground: #3a1c1f;
+  --good: #4fd6b0;
+  --allowed: #f4eef2;
+}
+
+:root[data-font="mono"] {
+  font-family: ui-monospace, "Fira Code", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+:root[data-font="dyslexic"] {
+  font-family: "OpenDyslexic", system-ui, sans-serif;
+}
+
+/* Everything is measured by this. */
+:root[data-size="s"] {
+  font-size: 14px;
+}
+
+:root[data-size="l"] {
+  font-size: 18px;
+}
+
+:root[data-size="xl"] {
+  font-size: 21px;
+}
+
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
+}
+
+/* Its width decides the layout, measured in the size of the text that's chosen. The window's would be measured in the
+   size that the system has. */
+#root {
+  container-type: inline-size;
 }
 
 /* The picture stays in place while the page scrolls. */
@@ -35,6 +130,10 @@ body::before {
   background:
     linear-gradient(rgb(8 18 27 / var(--dim)), rgb(8 18 27 / var(--dim))),
     url("./images/cockpit.webp") var(--from-left) center / cover;
+}
+
+:root[data-theme="contrast"] body::before {
+  content: none;
 }
 
 body {
@@ -53,7 +152,7 @@ body:has(.start) {
 .sheet,
 .trouble,
 footer details[open] {
-  color-scheme: light dark;
+  color-scheme: var(--panels);
   color: var(--ink);
 }
 
@@ -338,6 +437,58 @@ button.random {
   align-items: center;
 }
 
+/* Preferences */
+
+.bar {
+  display: flex;
+  justify-content: end;
+  margin: 0 auto;
+  padding: 0.5rem 1rem 0;
+  max-width: 78rem;
+}
+
+.bar + main,
+.bar + .trouble + main {
+  padding-top: 0.5rem;
+}
+
+dialog.preferences {
+  width: min(44rem, 100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+
+dialog.preferences::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+dialog.preferences .panel {
+  justify-items: stretch;
+  gap: 1rem;
+}
+
+dialog.preferences .panel > button {
+  justify-self: start;
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.groups.stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.groups legend {
+  font-weight: 600;
+}
+
 /* Fields */
 
 .field {
@@ -595,6 +746,7 @@ input:disabled {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
@@ -909,7 +1061,7 @@ summary {
   cursor: pointer;
 }
 
-@media (max-width: 62rem) {
+@container (max-width: 62rem) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -920,7 +1072,7 @@ summary {
   }
 }
 
-@media (max-width: 48rem) {
+@container (max-width: 48rem) {
   main.start {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -930,7 +1082,7 @@ summary {
   }
 }
 
-@media (max-width: 40rem) {
+@container (max-width: 40rem) {
   .editor .top > div:first-child {
     flex-basis: 100%;
   }

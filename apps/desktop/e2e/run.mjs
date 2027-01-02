@@ -785,6 +785,98 @@ const scenarios = {
     await back();
   },
 
+  async "preferences"() {
+    const looks = () =>
+      page.evaluate(() => {
+        const style = (of) => getComputedStyle(document.querySelector(of));
+        return {
+          ...document.documentElement.dataset,
+          panel: style("main .panel").backgroundColor,
+          picture: getComputedStyle(document.body, "::before").content !== "none",
+          text: style("html").fontSize,
+        };
+      });
+    const fits = async (what) => {
+      const [page_, window_] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      const wide = await page.evaluate(() =>
+        [...document.querySelectorAll("#root *")]
+          .filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+          .map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 20)}`),
+      );
+      assert.ok(page_ <= window_, `${what}: ${page_} wide in ${window_}, by ${wide.slice(-4).join("; ")}`);
+    };
+    const isOpen = () => page.evaluate(() => document.querySelector("dialog")?.open ?? false);
+    await page.click("Open Adventurer: Psychic and Warrior");
+    await page.click("Play");
+    await page.fill("Credits for", "Not lost");
+    const first = await looks();
+    await page.click("Preferences");
+    assert.equal(await isOpen(), true);
+    for (const [label, theme, panel] of [
+      ["Light", "light", "rgb(251, 253, 250)"],
+      ["Dark", "dark", "rgb(17, 34, 45)"],
+      ["High contrast", "contrast", "rgb(0, 0, 0)"],
+      ["No red and green", "red-green", "rgb(17, 34, 45)"],
+      ["No blue and yellow", "blue-yellow", "rgb(17, 34, 45)"],
+    ]) {
+      await page.tick(label);
+      const now = await looks();
+      assert.deepEqual([now.theme, now.panel, now.picture], [theme, panel, theme !== "contrast"]);
+      await shot(`30-theme-${theme}`);
+    }
+    await page.tick("High contrast");
+    await page.tick("OpenDyslexic");
+    await page.tick("Very large");
+    await page.tick("A4");
+    // Only then is the font there, which the content security policy could refuse.
+    assert.equal(await page.evaluate(async () => (await document.fonts.load("16px OpenDyslexic")).length), 1);
+    assert.equal((await looks()).text, "21px");
+    await shot("31-preferences");
+    await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await page.until("the dialog to be gone", () => !document.querySelector("dialog"));
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Preferences");
+    assert.equal(await page.valueOf("Credits for"), "Not lost");
+
+    // Nothing is cut off, however large it is.
+    for (const width of [420, 700, 1000, 1200]) {
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+      for (const tab of ["Level 1", "Levels and training", "Play", "Print or export"]) {
+        await page.click(tab);
+        await page.until(tab, (t) => document.querySelector(".tabs [aria-current=page]")?.textContent === t, tab);
+        await fits(`${tab} at ${width}`);
+        if (tab === "Play") await shot(`32-very-large-${width}`);
+      }
+      await page.click("Preferences");
+      await fits(`Preferences at ${width}`);
+      if (width === 420) await shot("33-preferences-narrow");
+      await page.click("Done");
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
+    assert.equal(await page.evaluate(() => document.querySelector("[aria-label='On paper'] input[type=radio]:checked").labels[0].textContent), "A4");
+
+    // They're there the next time, from the first picture on.
+    await page.send("Page.navigate", { url });
+    await page.text("New character");
+    const again = await looks();
+    assert.deepEqual([again.theme, again.font, again.size], ["contrast", "dyslexic", "xl"]);
+    await fits("the characters");
+    await shot("34-characters-contrast");
+
+    // What can't be kept still counts, and it's said.
+    await page.click("Preferences");
+    await page.evaluate(() => (Storage.prototype.setItem = () => { throw new Error("No room left"); }));
+    await page.tick("Light");
+    await page.text("No room left");
+    assert.equal((await looks()).theme, "light");
+    await page.evaluate(() => void delete Storage.prototype.setItem);
+    await page.send("Page.navigate", { url });
+    await page.text("New character");
+    await page.click("Preferences");
+    await page.click("Back to how it was at first");
+    await page.click("Done");
+    assert.deepEqual(await looks(), first);
+  },
+
   async "deleting asks first"() {
     await page.click("Delete Ruled");
     await page.click("Keep");
@@ -841,6 +933,7 @@ const scenarios = {
     await back();
     await page.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 900, deviceScaleFactor: 1, mobile: false });
     await page.click("Import a character");
+    await chooseSheet("sheet.pdf");
     await page.click("Choose a PDF…");
     await page.text("This isn't in the campaign yet");
     await shot("9-narrow-import");

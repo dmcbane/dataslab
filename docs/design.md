@@ -98,6 +98,16 @@ can't disagree.
 - **How pages look can't be tested**, only what's on them and how many there are.
   `SHEETS=folder cargo test -p dataslab-desktop --lib -- --ignored` writes some to look at.
 
+## Preferences
+
+Theme, font, size of the text and paper belong to the person at the computer. So they're kept in the app's own storage, and not in campaign files, which get passed around.
+
+- **Like the system is the default.** The other themes only replace the colors in `style.css`.
+- **Tests read the colors from `style.css`.** They check the contrast of every theme, and simulate color blindness to check that good and bad stay apart in the themes made for it.
+- **The layout uses container queries, not media queries.** In media queries, `rem` ignores the chosen size of the text.
+- **What can't be saved still counts** until the app is closed, and the app says that it wasn't saved.
+- The app is in English only, so there's no choice of language.
+
 ## Rules that shape the model
 
 Checked against the Revised rulebook. These are the places where a simple model would go wrong.

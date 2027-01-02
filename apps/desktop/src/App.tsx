@@ -5,6 +5,7 @@ import { Editor, firstTab, type Tab } from "./Editor";
 import { ImportScreen } from "./ImportScreen";
 import slab from "./images/slab.webp";
 import { CLASSES } from "./names";
+import { PreferencesButton } from "./PreferencesDialog";
 import { fileName } from "./text";
 import type { CharacterLine } from "./types/CharacterLine";
 import type { Content } from "./types/Content";
@@ -55,6 +56,7 @@ export function App() {
 
   return (
     <>
+      <PreferencesButton />
       {error !== null && (
         <Trouble error={error}>
           <button onClick={() => setError(null)}>Dismiss</button>

@@ -18,6 +18,7 @@ sibling, and is a companion project to [personafix](https://github.com/dmcbane/p
 - **Explain its numbers**: every total shows what it is made of
 - **Warn instead of forbid**: the GM can allow anything, with a note of why
 - **Print a sheet**, or write one as Markdown for an Obsidian vault
+- **Suit your eyes**: light, dark and high contrast, themes for color blindness, a font for people with dyslexia, and four sizes of text
 
 Ships, factions and GM tools aren't part of the first version.
 
@@ -46,4 +47,5 @@ The code is dual-licensed under [MIT](LICENSE-MIT) and [Apache 2.0](LICENSE-APAC
 
 - **Game content**, which belongs to Sine Nomine Publishing. See [content/LICENSE.md](content/LICENSE.md).
 - **The font of the printed sheets**, Noto Sans, which has [its own licence](apps/desktop/src-tauri/fonts/OFL.txt).
+- **The font for people with dyslexia**, OpenDyslexic, which also has [its own licence](apps/desktop/src/fonts/OFL.txt).
 - **The two pictures**, the cockpit and the slab. See [docs/images/LICENSE.md](docs/images/LICENSE.md).
