@@ -155,7 +155,7 @@ const scenarios = {
     await page.click("Choose where to keep it…");
     await page.text("No characters yet");
     const [dialog] = await page.evaluate(() => window.dialogs);
-    assert.equal(dialog.options.defaultPath, "Long Haul.slab");
+    assert.match(dialog.options.defaultPath, process.platform === "linux" ? /^\/.+\/Long Haul\.slab$/ : /^Long Haul\.slab$/);
   },
 
   async "every class can be finished"() {
@@ -752,7 +752,7 @@ const scenarios = {
     await page.text("Vela.pdf");
     assert.equal(readFileSync(join(temp, "Vela.pdf")).subarray(0, 5).toString(), "%PDF-");
     const { defaultPath } = (await page.evaluate(() => window.dialogs.at(-1))).options;
-    assert.equal(defaultPath, "Adventurer- Psychic and Warrior.pdf");
+    assert.match(defaultPath, process.platform === "linux" ? /^\/.+\/Adventurer- Psychic and Warrior\.pdf$/ : /^Adventurer- Psychic and Warrior\.pdf$/);
 
     await target("Vela.md");
     await page.click("Save as Markdown…");

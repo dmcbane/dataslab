@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The program is a quarter smaller.
+- On Linux, dialogs for new files start in the documents folder, and not wherever the program runs.
 
 ## [0.8.1] - 2027-01-01
 

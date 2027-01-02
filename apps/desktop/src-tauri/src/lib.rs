@@ -1,5 +1,7 @@
 //! The app's commands. They're thin: rules are in `dataslab-core`, files in `dataslab-data`.
 
+#[cfg(target_os = "linux")]
+mod appimage;
 mod pages;
 
 use std::fs::File;
@@ -21,7 +23,7 @@ use dataslab_data::{Campaign, Error, Stored};
 use dataslab_import::{Claim, Difference, Import, compare, from_link, from_pdf};
 use pages::Paper;
 use serde::{Deserialize, Serialize};
-use tauri::{Builder, Runtime, State};
+use tauri::{AppHandle, Builder, Manager, Runtime, State};
 
 /// What the app has open.
 struct Desk {
@@ -562,8 +564,25 @@ fn print_sheet(desk: State<'_, Desk>, id: i64, paper: Paper, texts: bool) -> Ans
     file.write_all(&bytes).map_err(about)?;
     // The other program reads it after this command is done, so it stays.
     let (_, path) = file.keep().map_err(|e| about(e.error))?;
+    #[cfg(target_os = "linux")]
+    appimage::open(path.as_os_str()).map_err(about)?;
+    #[cfg(not(target_os = "linux"))]
     open::that_detached(path).map_err(about)?;
     Ok(missing)
+}
+
+/// Where a dialog for a new file starts. On Linux it would be the folder that the program runs in, and that of an
+/// AppImage can't be written to. On other systems, the dialogs remember the last folder.
+#[tauri::command(async)]
+fn suggested<R: Runtime>(app: AppHandle<R>, name: String) -> PathBuf {
+    if !cfg!(target_os = "linux") {
+        return name.into();
+    }
+    [app.path().document_dir(), app.path().home_dir()]
+        .into_iter()
+        .flatten()
+        .find(|folder| folder.is_dir())
+        .map_or_else(|| name.clone().into(), |folder| folder.join(&name))
 }
 
 #[tauri::command(async)]
@@ -606,6 +625,7 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             undo_play,
             save_sheet,
             print_sheet,
+            suggested,
             delete_character,
             random_choices,
             read_sheet,

@@ -118,6 +118,8 @@ Theme, font, size of the text and paper belong to the person at the computer. So
 - **Linux is built on the oldest Ubuntu there is**, as a program doesn't start on systems older than its own.
 - **Macs get a signature without a certificate.** With none at all, macOS calls the app damaged and offers no way to open it.
 - **macOS 14.5** is the first that surely knows the CSS function `light-dark()`.
+- **An AppImage sets paths to its own libraries**, and other programs break with them. So `appimage.rs` takes them away from the program that opens a sheet. The working folder has to
+  stay, as WebKit is found from there.
 - **The licences are collected by `tools/release.mjs`** when the installers are built. A library without one stops the build.
 
 ## Rules that shape the model

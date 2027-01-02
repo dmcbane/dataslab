@@ -33,6 +33,8 @@ The installers are on the [releases page](https://github.com/dmcbane/dataslab/re
 | Fedora and openSUSE | `Dataslab-….x86_64.rpm` |
 | Other Linux | `Dataslab_…_amd64.AppImage`. Allow it to be executed, then start it |
 
+The Linux packages are built on Ubuntu 22.04, and don't start on systems older than that (glibc 2.35).
+
 They aren't signed, as that costs money every year. So the system warns the first time:
 
 - **Windows:** choose *More info*, then *Run anyway*.

@@ -56,12 +56,15 @@ export const checkImport = (start: Start, claims: Claim[]) => invoke<Checked>("c
 export const randomChoices = (creation: Creation, step: Step | null) =>
   invoke<Creation>("random_choices", { creation, step });
 
+const suggested = (name: string) => invoke<string>("suggested", { name });
+
 /** `null` if the dialog was cancelled. */
-export const askWhereToSave = (defaultPath: string) => save({ title: "New campaign", defaultPath, filters });
-export const askWhereToSaveSheet = (name: string, kind: "pdf" | "md") =>
+export const askWhereToSave = async (name: string) =>
+  save({ title: "New campaign", defaultPath: await suggested(name), filters });
+export const askWhereToSaveSheet = async (name: string, kind: "pdf" | "md") =>
   save({
     title: kind === "pdf" ? "Save the sheet as PDF" : "Save the sheet as a note",
-    defaultPath: `${name}.${kind}`,
+    defaultPath: await suggested(`${name}.${kind}`),
     filters: [kind === "pdf" ? { name: "PDF", extensions: ["pdf"] } : { name: "Markdown", extensions: ["md"] }],
   });
 export const askWhatToOpen = () => open({ title: "Open a campaign", multiple: false, directory: false, filters });

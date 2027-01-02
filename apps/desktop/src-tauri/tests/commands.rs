@@ -338,6 +338,21 @@ fn what_cannot_be_read_is_refused() {
     assert_eq!(desk.fails("read_link", link), "other");
 }
 
+/// A dialog without a folder starts where the program runs, which can be anywhere on Linux.
+#[test]
+fn a_new_file_gets_a_folder_to_start_in() {
+    let suggested = Desk::new().ok("suggested", json!({"name": "Long Haul.slab"}));
+    let path = Path::new(suggested.as_str().unwrap());
+    if cfg!(target_os = "linux") {
+        assert!(path.is_absolute() && path.ends_with("Long Haul.slab"));
+        assert!(path.parent().unwrap().is_dir());
+        assert_ne!(path.parent(), std::env::current_dir().ok().as_deref());
+    } else {
+        // Those dialogs remember the last folder.
+        assert_eq!(path, Path::new("Long Haul.slab"));
+    }
+}
+
 #[test]
 fn files_get_their_extension() {
     for (given, made) in [

@@ -15,3 +15,17 @@
 
 **And again.** The second trial was green, but the pictures from Linux were black. The app ran and had drawn nothing yet. The check now waits until there's something on the
 screen, and fails if nothing comes. So "it's still running" says little: look at the pictures.
+
+# The AppImage opened no sheets
+
+**Symptom.** None in any test. Using the built AppImage by hand, *Print…* opened nothing, and the dialog for a new campaign started in the AppImage's own folder, which can't be
+written to.
+
+**Root cause.** An AppImage sets `LD_LIBRARY_PATH`, `GTK_PATH`, `PYTHONHOME` and a dozen more for itself, and runs in its own folder. Each program it starts gets all of that:
+the PDF viewer loaded libraries of Ubuntu 22.04 and stopped with "undefined symbol".
+
+**Fix.** `appimage.rs` starts other programs without those paths, and the command `suggested` gives dialogs a folder. Don't change the working folder instead: the
+bundled WebKit looks for its helpers from there.
+
+**Follow-up.** To use a build without a desktop: Xvfb for the screen, `xdotool` for the mouse, `xwd` for pictures, and `dbus-run-session`. Take the AppImage from a trial, as one built here
+has the same libraries as this computer and hides the mistake.
