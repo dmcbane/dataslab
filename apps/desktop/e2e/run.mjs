@@ -13,9 +13,13 @@ const file = join(temp, "Long Haul.slab");
 await page.send("Page.addScriptToEvaluateOnNewDocument", {
   source: `
     window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
+    const callbacks = [];
+    const closing = new Set();
+    // What the window's own button does. The app then closes it with "destroy", or doesn't.
+    window.askToClose = () => closing.size === 0 ? void (window.closed_ = true) : closing.forEach((id) => callbacks[id]({ event: "tauri://close-requested", id, payload: null }));
     window.__TAURI_INTERNALS__ = {
       metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
-      transformCallback: () => 1,
+      transformCallback: (callback) => callbacks.push(callback) - 1,
       invoke: async (cmd, args = {}) => {
         if (cmd === "plugin:dialog|save" || cmd === "plugin:dialog|open") {
           (window.dialogs ??= []).push(args);
@@ -24,7 +28,13 @@ await page.send("Page.addScriptToEvaluateOnNewDocument", {
           const isSheet = args.options.filters[0].extensions.includes("pdf");
           return isSheet ? window.sheet : ${JSON.stringify(file)};
         }
-        if (cmd.startsWith("plugin:event|")) return 1;
+        if (cmd === "plugin:event|listen") {
+          if (args.event === "tauri://close-requested") closing.add(args.handler);
+          return args.handler;
+        }
+        if (cmd === "plugin:event|unlisten") return void closing.delete(args.eventId);
+        if (cmd === "plugin:window|close") return window.askToClose();
+        if (cmd === "plugin:window|destroy") return void (window.closed_ = true);
         // It would open a program on the computer that runs the test.
         if (cmd === "print_sheet") {
           window.printed = args;
@@ -570,6 +580,51 @@ const scenarios = {
     await back();
   },
 
+  async "leaving an import that isn't added"() {
+    const warning = "This character isn't in the campaign yet";
+    const warned = () => page.evaluate((w) => document.querySelector("[role=alert]")?.textContent.includes(w) ?? false, warning);
+    const closed = () => page.evaluate(() => window.closed_ ?? false);
+    // With nothing read, there's nothing to lose.
+    await page.click("Import a character");
+    await page.text("From a PDF");
+    await back();
+    await page.text("New character");
+
+    await page.click("Import a character");
+    await chooseSheet("sheet.pdf");
+    await page.click("Choose a PDF…");
+    await page.text("Add to the campaign");
+    await step("attributes");
+    await page.fill("Dexterity", 14);
+    assert.equal(await warned(), false);
+    await back();
+    await page.until("the warning", (w) => document.querySelector("[role=alert]")?.textContent.includes(w), warning);
+    await shot("24-import-leaving");
+    await page.click("Stay here");
+    assert.equal(await warned(), false);
+    assert.equal(await page.valueOf("Dexterity"), "14");
+
+    await page.evaluate(() => window.askToClose());
+    await page.until("the warning", (w) => document.querySelector("[role=alert]")?.textContent.includes(w), warning);
+    assert.equal(await closed(), false);
+    await page.click("Leave without adding it");
+    await page.until("the window to close", () => window.closed_ === true);
+    await page.evaluate(() => void (window.closed_ = false));
+
+    // Another one is read, so there's something to lose again.
+    await page.click("Read another one");
+    await page.click("Choose a PDF…");
+    await page.text("Add to the campaign");
+    const characters = (await call("current_campaign")).characters.length;
+    await back();
+    await page.click("Leave without adding it");
+    await page.text("New character");
+    assert.equal((await call("current_campaign")).characters.length, characters);
+    await page.evaluate(() => window.askToClose());
+    await page.until("the window to close", () => window.closed_ === true);
+    await page.evaluate(() => void (window.closed_ = false));
+  },
+
   async "a share link"() {
     await page.click("Import a character");
     await page.fill("Share link", "https://example.com/?name=Test");
@@ -984,6 +1039,8 @@ const scenarios = {
     await page.evaluate(() => document.querySelector("[data-step=equipment]").scrollIntoView());
     await shot("9-narrow-equipment");
     await back();
+    await shot("9-narrow-import-leaving");
+    await page.click("Leave without adding it");
     await page.send("Emulation.clearDeviceMetricsOverride");
     await page.click("Close campaign");
     await page.text("Start a campaign");

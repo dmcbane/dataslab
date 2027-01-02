@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { StatusIcon, Trouble } from "./bits";
+import type { Leaving } from "./Advancement";
 import { STATUS, STEPS } from "./names";
 import { SheetView } from "./SheetView";
 import { SnapshotAreas } from "./SnapshotAreas";
@@ -30,10 +31,32 @@ export function ImportScreen(props: {
   const [link, setLink] = useState("");
   /** What's wanted, which can be ahead of what's been checked. */
   const latest = useRef<Start | null>(null);
+  /** Whether leaving would lose what was read. */
+  const unadded = useRef(false);
+  const [leaving, setLeaving] = useState<Leaving>(null);
   const isRead = found !== null;
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [isRead]);
+  useEffect(() => {
+    const asking = api.beforeClosing(async () => {
+      if (!unadded.current) return true;
+      setLeaving(() => () => {
+        api.closeWindow().catch((error) => {
+          // It's still here, so it can still be lost.
+          unadded.current = true;
+          setTrouble(error);
+        });
+      });
+      return false;
+    });
+    asking.catch(setTrouble);
+    return () => void asking.then((stop) => stop());
+  }, []);
+  const leave = () => {
+    if (unadded.current) setLeaving(() => props.onLeave);
+    else props.onLeave();
+  };
 
   const read = async (from: () => Promise<Awaited<ReturnType<typeof api.readSheet>> | null>) => {
     setReading(true);
@@ -45,6 +68,7 @@ export function ImportScreen(props: {
       const checked = await api.checkImport(start, claims);
       latest.current = start;
       setFound({ start, checked, claims, leftOut: left_out });
+      unadded.current = true;
     } catch (error) {
       setTrouble(error);
     } finally {
@@ -133,19 +157,46 @@ export function ImportScreen(props: {
     <main>
       <header className="top">
         <div>
-          <button className="link" onClick={props.onLeave}>
+          <button className="link" onClick={leave}>
             ← {props.campaign}
           </button>
           <h1>{name || "Unnamed character"}</h1>
           <p>This isn't in the campaign yet.</p>
         </div>
         <div className="row tools">
-          <button onClick={() => setFound(null)}>Read another one</button>
+          <button
+            onClick={() => {
+              unadded.current = false;
+              setLeaving(null);
+              setFound(null);
+            }}
+          >
+            Read another one
+          </button>
           <button className="main" disabled={props.busy} onClick={() => props.onAdd(latest.current ?? start)}>
             Add to the campaign
           </button>
         </div>
       </header>
+      {leaving && (
+        <div className="trouble" role="alert">
+          <span>This character isn't in the campaign yet. If you leave now, it's gone, with everything you corrected.</span>
+          {/* With the focus, it's also seen from further down the page. */}
+          <button autoFocus onClick={() => setLeaving(null)}>
+            Stay here
+          </button>
+          <button
+            className="danger"
+            onClick={() => {
+              unadded.current = false;
+              setLeaving(null);
+              leaving();
+            }}
+          >
+            Leave without adding it
+          </button>
+        </div>
+      )}
       {troubled}
       <div className="columns">
         <div className="levels">
