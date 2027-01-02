@@ -23,12 +23,12 @@ class Guard extends Component<{ children: ReactNode }, { error: unknown }> {
   }
 }
 
-loadPreferences();
+const unread = loadPreferences();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Guard>
-      <App />
+      <App unread={unread} />
     </Guard>
   </StrictMode>,
 );

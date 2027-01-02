@@ -7,4 +7,4 @@ font size (16 px), whatever `<html>` says. So the layout changed at the same win
 
 **Fix.** `#root` is a size container, and the width rules are `@container` queries. There, `rem` follows `<html>`.
 
-**Follow-up.** The e2e scenario "preferences" checks four window widths at the largest size for sideways scrolling.
+**Follow-up.** The e2e scenario "preferences" checks every screen and creation step at four window widths and the largest size for sideways scrolling.

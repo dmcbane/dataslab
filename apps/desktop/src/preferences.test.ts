@@ -11,7 +11,11 @@ test("what was kept is read again", () => {
 
 test("what makes no sense is left out, and the rest counts", () => {
   assert.deepEqual(parse('{"theme":"neon","font":"mono","size":7,"paper":null,"more":1}'), { ...DEFAULTS, font: "mono" });
-  for (const odd of ["", "{", "null", "[]", "3", '"light"', '{"theme":"toString"}']) assert.deepEqual(parse(odd), DEFAULTS, odd);
+  for (const odd of ["null", "[]", "3", '"light"', '{"theme":"toString"}']) assert.deepEqual(parse(odd), DEFAULTS, odd);
+});
+
+test("what's damaged isn't taken for nothing", () => {
+  for (const damaged of ["", "{", "light"]) assert.throws(() => parse(damaged), SyntaxError, damaged);
 });
 
 // The colours, as they're in the style sheet.

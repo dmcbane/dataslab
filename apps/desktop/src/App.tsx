@@ -12,7 +12,9 @@ import type { Content } from "./types/Content";
 import type { Draft } from "./types/Draft";
 import type { OpenCampaign } from "./types/OpenCampaign";
 
-export function App() {
+/** `unread`: why the preferences couldn't be read. */
+export function App(props: { unread: Error | null }) {
+  const [unread, setUnread] = useState(props.unread);
   const [content, setContent] = useState<Content | null>(null);
   const [campaign, setCampaign] = useState<OpenCampaign | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -57,6 +59,11 @@ export function App() {
   return (
     <>
       <PreferencesButton />
+      {unread !== null && (
+        <Trouble error={unread}>
+          <button onClick={() => setUnread(null)}>Dismiss</button>
+        </Trouble>
+      )}
       {error !== null && (
         <Trouble error={error}>
           <button onClick={() => setError(null)}>Dismiss</button>

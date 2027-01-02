@@ -42,14 +42,9 @@ export const PAPERS: Choices<Paper> = [
 
 export const DEFAULTS: Preferences = { theme: "system", font: "system", size: "m", paper: null };
 
-/** What makes no sense counts as not chosen, such as a theme of a newer version. */
+/** What makes no sense counts as not chosen, such as a theme of a newer version. Fails if it's damaged. */
 export function parse(text: string | null): Preferences {
-  let kept: unknown = null;
-  try {
-    kept = JSON.parse(text ?? "null");
-  } catch {
-    // Somebody changed it by hand. There's nothing in it to save.
-  }
+  const kept: unknown = JSON.parse(text ?? "null");
   const all = (typeof kept === "object" && kept !== null ? kept : {}) as Record<string, unknown>;
   const one = <Key extends string, Other>(choices: Choices<Key>, value: unknown, otherwise: Other) =>
     choices.find((choice) => choice.value === value)?.value ?? otherwise;
@@ -70,10 +65,16 @@ const show = () => {
   Object.assign(document.documentElement.dataset, { theme: now.theme, font: now.font, size: now.size });
 };
 
-/** Before anything is drawn, so the window doesn't change its looks. */
-export function loadPreferences() {
-  now = parse(localStorage.getItem(KEY));
+/** Before anything is drawn, so the window doesn't change its looks. Returns what went wrong, as the app works without them. */
+export function loadPreferences(): Error | null {
+  let trouble = null;
+  try {
+    now = parse(localStorage.getItem(KEY));
+  } catch (cause) {
+    trouble = new Error(`Your preferences can't be read, so choose them again. ${cause}`, { cause });
+  }
   show();
+  return trouble;
 }
 
 /** They count at once. Fails if they can't be kept for the next time. */

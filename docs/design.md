@@ -105,7 +105,7 @@ Theme, font, size of the text and paper belong to the person at the computer. So
 - **Like the system is the default.** The other themes only replace the colors in `style.css`.
 - **Tests read the colors from `style.css`.** They check the contrast of every theme, and simulate color blindness to check that good and bad stay apart in the themes made for it.
 - **The layout uses container queries, not media queries.** In media queries, `rem` ignores the chosen size of the text.
-- **What can't be saved still counts** until the app is closed, and the app says that it wasn't saved.
+- **What can't be saved still counts** until the app is closed, and the app says that it wasn't saved. What can't be read is said too, and the app starts without it.
 - The app is in English only, so there's no choice of language.
 
 ## Rules that shape the model
@@ -227,8 +227,10 @@ unusable, so content comes early here.
 | 5 | **Import.** Share links, form PDFs, Freebooter PDFs | Every sample in `vendor/characters/` is read, except scans, and its differences are listed |
 | 6 | **Play.** Hit points, System Strain, Effort, gear, ammunition, credits | A whole session can be tracked without paper |
 | 7 | **Sheets.** Print, and Markdown for an Obsidian vault | A sheet can replace one kept by hand |
+| 8 | **Preferences.** Themes, fonts, text sizes and paper | Every screen can be read in every theme, and fits at the largest size |
+| 9 | **Installers** for Linux, Windows and macOS, with the licences of the fonts and the content | Somebody without Rust or Node can install the app |
 
-**So far:** steps 1 to 7 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
+**So far:** steps 1 to 8 are done. Step 2 is the [file format](content-format.md), its loader and the free edition's content.
 Vehicles, drones and services aren't part of it, as version 1 is about characters.
 
 Not tracked: experience points, as groups award them in different ways (the app only shows how many the next level takes), dates, the rounds since somebody went down,

@@ -844,6 +844,12 @@ const scenarios = {
         await page.click(tab);
         await page.until(tab, (t) => document.querySelector(".tabs [aria-current=page]")?.textContent === t, tab);
         await fits(`${tab} at ${width}`);
+        if (tab === "Level 1") {
+          for (const name of ["attributes", "background", "class", "foci", "free_skill", "powers", "hit_points", "equipment", "identity"]) {
+            await step(name);
+            await fits(`${name} at ${width}`);
+          }
+        }
         if (tab === "Play") await shot(`32-very-large-${width}`);
       }
       await page.click("Preferences");
@@ -859,8 +865,28 @@ const scenarios = {
     await page.text("New character");
     const again = await looks();
     assert.deepEqual([again.theme, again.font, again.size], ["contrast", "dyslexic", "xl"]);
-    await fits("the characters");
     await shot("34-characters-contrast");
+    for (const width of [420, 700, 1000, 1200]) {
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+      await fits(`the characters at ${width}`);
+      await page.click("Import a character");
+      await page.text("From a PDF");
+      await fits(`the import at ${width}`);
+      await chooseSheet("sheet.pdf");
+      await page.click("Choose a PDF…");
+      await page.text("This isn't in the campaign yet");
+      await fits(`a sheet to import at ${width}`);
+      if (width === 420) await shot("35-very-large-import");
+      await page.send("Page.navigate", { url });
+      await page.text("New character");
+      await page.click("Close campaign");
+      await page.text("Start a campaign");
+      await fits(`the start at ${width}`);
+      if (width === 420) await shot("36-very-large-start");
+      await page.click("Open a file…");
+      await page.text("New character");
+    }
+    await page.send("Emulation.clearDeviceMetricsOverride");
 
     // What can't be kept still counts, and it's said.
     await page.click("Preferences");
@@ -868,7 +894,24 @@ const scenarios = {
     await page.tick("Light");
     await page.text("No room left");
     assert.equal((await looks()).theme, "light");
-    await page.evaluate(() => void delete Storage.prototype.setItem);
+
+    // What can't be read is said too, and the app works without it.
+    await page.send("Page.navigate", { url });
+    await page.text("New character");
+    await page.evaluate(() => localStorage.setItem("dataslab-preferences", "{"));
+    await page.send("Page.navigate", { url });
+    await page.text("New character");
+    await page.text("Your preferences can't be read");
+    assert.equal((await looks()).theme, "system");
+    const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: "Storage.prototype.getItem = () => { throw new Error('Out of reach'); };",
+    });
+    await page.send("Page.navigate", { url });
+    await page.text("New character");
+    await page.text("Out of reach");
+    await shot("37-unreadable");
+    await page.click("Dismiss");
+    await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
     await page.send("Page.navigate", { url });
     await page.text("New character");
     await page.click("Preferences");
